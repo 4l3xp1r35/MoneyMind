@@ -34,9 +34,17 @@ export async function GET(request: NextRequest) {
 
   // Optional ?month=YYYY-MM param (for report page)
   const monthParam = request.nextUrl.searchParams.get("month");
-  const now = monthParam
-    ? new Date(Number(monthParam.split("-")[0]), Number(monthParam.split("-")[1]) - 1, 1)
-    : new Date();
+  let now = new Date();
+  if (monthParam) {
+    const monthMatch = monthParam.match(/^(\d{4})-(\d{2})$/);
+    if (!monthMatch)
+      return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
+    const y = parseInt(monthMatch[1]);
+    const m = parseInt(monthMatch[2]);
+    if (m < 1 || m > 12)
+      return NextResponse.json({ error: "Invalid month value" }, { status: 400 });
+    now = new Date(y, m - 1, 1);
+  }
 
   // --- Current month stats ---
   const [incomeAgg, expenseAgg] = await Promise.all([

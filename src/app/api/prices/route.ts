@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getCryptoPrices } from "@/lib/prices/coingecko";
 import { getStockPrices } from "@/lib/prices/yahoo";
 import { getMexcPairPrices } from "@/lib/prices/mexc-public";
@@ -10,6 +12,9 @@ import { getMexcFuturesPrices } from "@/lib/prices/mexc-futures";
 const PRICES_SERVICE_URL = process.env.PRICES_SERVICE_URL;
 
 export async function GET(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id)
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { searchParams } = new URL(request.url);
 
   if (PRICES_SERVICE_URL) {

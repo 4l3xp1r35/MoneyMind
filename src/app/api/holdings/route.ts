@@ -42,6 +42,12 @@ export async function POST(request: NextRequest) {
   if (!symbol || !assetClass || quantity == null || avgCost == null)
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
 
+  if (typeof quantity !== "number" || !isFinite(quantity) || quantity <= 0)
+    return NextResponse.json({ error: "quantity must be a positive finite number" }, { status: 400 });
+
+  if (typeof avgCost !== "number" || !isFinite(avgCost) || avgCost < 0)
+    return NextResponse.json({ error: "avgCost must be a non-negative finite number" }, { status: 400 });
+
   const cls = assetClass.toUpperCase() as AssetClass;
   if (!Object.values(AssetClass).includes(cls))
     return NextResponse.json({ error: "Invalid assetClass" }, { status: 400 });

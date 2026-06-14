@@ -22,13 +22,19 @@ export async function GET(request: NextRequest) {
   const categoryId = searchParams.get("categoryId");
   const search = searchParams.get("search");
   const month = searchParams.get("month"); // "2025-03" format
-  const page = parseInt(searchParams.get("page") ?? "1");
-  const limit = parseInt(searchParams.get("limit") ?? "20");
+  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
+  const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "20")));
 
   // Build date filter from month param
   let dateFilter: { gte?: Date; lte?: Date } | undefined;
   if (month) {
-    const [y, m] = month.split("-").map(Number);
+    const monthMatch = month.match(/^(\d{4})-(\d{2})$/);
+    if (!monthMatch)
+      return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
+    const y = parseInt(monthMatch[1]);
+    const m = parseInt(monthMatch[2]);
+    if (m < 1 || m > 12)
+      return NextResponse.json({ error: "Invalid month value" }, { status: 400 });
     dateFilter = {
       gte: new Date(y, m - 1, 1),
       lte: new Date(y, m, 0, 23, 59, 59, 999),

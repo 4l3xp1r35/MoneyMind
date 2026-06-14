@@ -91,7 +91,18 @@ export async function POST(request: NextRequest) {
     const file = form.get("file") as File | null;
     if (!file) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
 
+    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+    if (file.size > MAX_FILE_SIZE)
+      return NextResponse.json({ error: "File too large. Maximum size is 10 MB" }, { status: 413 });
+
+    if (!file.type.includes("pdf") && !file.name.toLowerCase().endsWith(".pdf"))
+      return NextResponse.json({ error: "Only PDF files are allowed" }, { status: 400 });
+
     const buffer = Buffer.from(await file.arrayBuffer());
+
+    // Verify PDF magic bytes (%PDF-)
+    if (buffer.length < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-")
+      return NextResponse.json({ error: "Invalid PDF file" }, { status: 400 });
     const pdfParse = (await import("pdf-parse")).default;
     const data = await pdfParse(buffer);
 
@@ -106,8 +117,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ rows, pageCount: data.numpages });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
     console.error("PDF parse error:", err);
-    return NextResponse.json({ error: `Failed to parse PDF: ${msg}` }, { status: 500 });
+    return NextResponse.json({ error: "Failed to parse PDF" }, { status: 500 });
   }
 }

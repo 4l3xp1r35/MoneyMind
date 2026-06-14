@@ -19,21 +19,64 @@ interface Props {
 }
 
 export default function BudgetModal({ open, item, month, onClose, onSaved }: Props) {
-  const [amount, setAmount] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [mode,        setMode]        = useState<"fixed" | "percent">("fixed");
+  const [amount,      setAmount]      = useState("");
+  const [percent,     setPercent]     = useState("");
+  const [monthIncome, setMonthIncome] = useState<number | null>(null);
+  const [saving,      setSaving]      = useState(false);
+  const [error,       setError]       = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Fetch previous month's income (salary arrives end-of-month, so last month = this month's budget base)
+  useEffect(() => {
+    if (!open) return;
+    const [y, m] = month.split("-").map(Number);
+    const prev = new Date(y, m - 2, 1);
+    const prevParam = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    fetch(`/api/dashboard?month=${prevParam}`)
+      .then((r) => r.json())
+      .then((d) => setMonthIncome(d?.currentMonth?.income ?? null))
+      .catch(() => setMonthIncome(null));
+  }, [open, month]);
 
   useEffect(() => {
     if (!open) return;
+    setMode("fixed");
     setAmount(item?.limit ? item.limit.toFixed(2) : "");
+    setPercent("");
     setError("");
     setTimeout(() => inputRef.current?.focus(), 50);
   }, [open, item]);
 
+  // Sync percent → amount and vice versa
+  function handlePercentChange(val: string) {
+    setPercent(val);
+    const p = parseFloat(val);
+    if (!isNaN(p) && monthIncome) {
+      setAmount(((p / 100) * monthIncome).toFixed(2));
+    }
+  }
+
+  function handleAmountChange(val: string) {
+    setAmount(val);
+    if (mode === "percent" && monthIncome) {
+      const a = parseFloat(val);
+      if (!isNaN(a) && monthIncome > 0) setPercent(((a / monthIncome) * 100).toFixed(1));
+    }
+  }
+
+  function switchMode(m: "fixed" | "percent") {
+    setMode(m);
+    if (m === "percent" && monthIncome && amount) {
+      const a = parseFloat(amount);
+      if (!isNaN(a) && monthIncome > 0) setPercent(((a / monthIncome) * 100).toFixed(1));
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!amount || parseFloat(amount) <= 0) {
+    const finalAmount = parseFloat(amount);
+    if (!amount || finalAmount <= 0) {
       setError("Enter a valid amount.");
       return;
     }
@@ -43,7 +86,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
       const res = await fetch("/api/budget", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ categoryId: item?.categoryId, amount: parseFloat(amount), month }),
+        body: JSON.stringify({ categoryId: item?.categoryId, amount: finalAmount, month }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       onSaved();
@@ -56,6 +99,9 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
   }
 
   if (!open || !item) return null;
+
+  const computedAmount = parseFloat(amount);
+  const hasIncome = monthIncome !== null && monthIncome > 0;
 
   return (
     <div
@@ -79,23 +125,85 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
         </div>
 
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          {/* Mode toggle */}
+          <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => switchMode("fixed")}
+              className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+            >
+              € Fixed
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("percent")}
+              disabled={!hasIncome}
+              className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+              title={!hasIncome ? "No income recorded this month" : undefined}
+            >
+              % of Income
+            </button>
+          </div>
+
+          {/* Income context */}
+          {hasIncome && (
+            <p className="text-xs text-slate-400">
+              Last month&apos;s income: <span className="font-medium text-slate-600 dark:text-slate-300">€{monthIncome!.toFixed(2)}</span>
+            </p>
+          )}
+          {!hasIncome && mode === "percent" && (
+            <p className="text-xs text-amber-500">No income recorded for last month — switch to fixed amount.</p>
+          )}
+
+          {/* Percent input (shown in percent mode) */}
+          {mode === "percent" && (
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                % of monthly income
+              </label>
+              <div className="relative">
+                <input
+                  ref={inputRef}
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  max="100"
+                  placeholder="10"
+                  value={percent}
+                  onChange={(e) => handlePercentChange(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 pr-8 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
+              </div>
+            </div>
+          )}
+
+          {/* Amount (always shown) */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Monthly limit (€)
+              {mode === "percent" ? "Calculated limit (€)" : "Monthly limit (€)"}
             </label>
-            <input
-              ref={inputRef}
-              type="number"
-              step="0.01"
-              min="0.01"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
-              required
-            />
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">€</span>
+              <input
+                ref={mode === "fixed" ? inputRef : undefined}
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => handleAmountChange(e.target.value)}
+                readOnly={mode === "percent" && !!percent}
+                className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-7 pr-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 ${mode === "percent" && percent ? "text-slate-400 bg-slate-50 dark:bg-slate-800/50" : ""}`}
+              />
+            </div>
             {item.spent > 0 && (
               <p className="text-xs text-slate-400 mt-1">Already spent €{item.spent.toFixed(2)} this month</p>
+            )}
+            {mode === "percent" && hasIncome && percent && !isNaN(computedAmount) && (
+              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                {percent}% of €{monthIncome!.toFixed(2)} = €{computedAmount.toFixed(2)}
+              </p>
             )}
           </div>
 

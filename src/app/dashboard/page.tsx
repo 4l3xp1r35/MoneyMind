@@ -43,30 +43,38 @@ interface Holding {
 function fmt(n: number) {
   return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);
 }
-function currentMonthLabel() {
-  return new Date().toLocaleString("default", { month: "long", year: "numeric" });
+function monthLabel(d: Date) {
+  return d.toLocaleString("default", { month: "long", year: "numeric" });
 }
-function currentMonthParam() {
-  const d = new Date();
+function monthParam(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function addMonths(d: Date, n: number) {
+  return new Date(d.getFullYear(), d.getMonth() + n, 1);
 }
 
 export default function DashboardPage() {
-  const [data,     setData]     = useState<DashboardData | null>(null);
-  const [holdings, setHoldings] = useState<Holding[]>([]);
-  const [loading,  setLoading]  = useState(true);
+  const [data,       setData]       = useState<DashboardData | null>(null);
+  const [holdings,   setHoldings]   = useState<Holding[]>([]);
+  const [loading,    setLoading]    = useState(true);
+  const [activeMonth, setActiveMonth] = useState<Date>(() => {
+    const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+
+  const isCurrentMonth = monthParam(activeMonth) === monthParam(new Date());
 
   const prices = useLivePrices(holdings);
 
   useEffect(() => {
+    setLoading(true);
     Promise.all([
-      fetch("/api/dashboard").then((r) => r.json()),
+      fetch(`/api/dashboard?month=${monthParam(activeMonth)}`).then((r) => r.json()),
       fetch("/api/holdings").then((r) => r.json()),
     ])
       .then(([dash, hs]) => { setData(dash); setHoldings(Array.isArray(hs) ? hs : []); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [activeMonth]);
 
   // Live portfolio value
   const portfolioValue = useMemo(() => {
@@ -110,10 +118,28 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between mb-7">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Dashboard</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{currentMonthLabel()}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <button
+              onClick={() => setActiveMonth((m) => addMonths(m, -1))}
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span className="text-sm text-slate-500 min-w-[130px] text-center">{monthLabel(activeMonth)}</span>
+            <button
+              onClick={() => setActiveMonth((m) => addMonths(m, 1))}
+              disabled={isCurrentMonth}
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            {!isCurrentMonth && (
+              <button onClick={() => setActiveMonth(new Date())} className="text-xs text-emerald-600 hover:underline ml-1">Today</button>
+            )}
+          </div>
         </div>
         <Link
-          href={`/reports/${currentMonthParam()}`}
+          href={`/reports/${monthParam(activeMonth)}`}
           className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

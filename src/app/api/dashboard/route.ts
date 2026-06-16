@@ -49,11 +49,11 @@ export async function GET(request: NextRequest) {
   // --- Current month stats ---
   const [incomeAgg, expenseAgg] = await Promise.all([
     prisma.transaction.aggregate({
-      where: { userId, direction: "INCOME", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
+      where: { userId, isTransfer: false, direction: "INCOME", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
       _sum: { amount: true },
     }),
     prisma.transaction.aggregate({
-      where: { userId, direction: "EXPENSE", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
+      where: { userId, isTransfer: false, direction: "EXPENSE", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
       _sum: { amount: true },
     }),
   ]);
@@ -69,11 +69,11 @@ export async function GET(request: NextRequest) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const [inc, exp] = await Promise.all([
       prisma.transaction.aggregate({
-        where: { userId, direction: "INCOME",  occurredAt: { gte: startOfMonth(d), lte: endOfMonth(d) } },
+        where: { userId, isTransfer: false, direction: "INCOME",  occurredAt: { gte: startOfMonth(d), lte: endOfMonth(d) } },
         _sum: { amount: true },
       }),
       prisma.transaction.aggregate({
-        where: { userId, direction: "EXPENSE", occurredAt: { gte: startOfMonth(d), lte: endOfMonth(d) } },
+        where: { userId, isTransfer: false, direction: "EXPENSE", occurredAt: { gte: startOfMonth(d), lte: endOfMonth(d) } },
         _sum: { amount: true },
       }),
     ]);
@@ -114,7 +114,7 @@ export async function GET(request: NextRequest) {
   // Fetch all transactions and trades from the beginning to build running totals
   const [allTxs, allTrades] = await Promise.all([
     prisma.transaction.findMany({
-      where: { userId, occurredAt: { lte: endOfMonth(now) } },
+      where: { userId, isTransfer: false, occurredAt: { lte: endOfMonth(now) } },
       select: { direction: true, amount: true, occurredAt: true },
       orderBy: { occurredAt: "asc" },
     }),
@@ -163,7 +163,7 @@ export async function GET(request: NextRequest) {
   // --- Top expense categories this month ---
   const categoryTotals = await prisma.transaction.groupBy({
     by: ["categoryId"],
-    where: { userId, direction: "EXPENSE", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
+    where: { userId, isTransfer: false, direction: "EXPENSE", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
     _sum: { amount: true },
     orderBy: { _sum: { amount: "desc" } },
     take: 6,
@@ -189,7 +189,7 @@ export async function GET(request: NextRequest) {
 
   const prevTotals = await prisma.transaction.groupBy({
     by: ["categoryId"],
-    where: { userId, direction: "EXPENSE", occurredAt: { gte: prevMonthStart, lte: prevMonthEnd } },
+    where: { userId, isTransfer: false, direction: "EXPENSE", occurredAt: { gte: prevMonthStart, lte: prevMonthEnd } },
     _sum: { amount: true },
   });
   const prevMap = Object.fromEntries(prevTotals.map((p) => [p.categoryId, Number(p._sum.amount ?? 0)]));

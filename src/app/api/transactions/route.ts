@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
+import { getOrCreateDefaultWallet } from "@/lib/wallet";
 
 function calcNextOccurrence(from: Date, recurrence: string): Date {
   const d = new Date(from);
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
   const categoryId = searchParams.get("categoryId");
   const search = searchParams.get("search");
   const month = searchParams.get("month"); // "2025-03" format
+  const walletId = searchParams.get("walletId");
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "20")));
 
@@ -49,7 +51,10 @@ export async function GET(request: NextRequest) {
       ? { description: { contains: search, mode: "insensitive" as const } }
       : {}),
     ...(dateFilter ? { occurredAt: dateFilter } : {}),
+    ...(walletId ? { walletId } : {}),
   };
+
+  const statsWhere = { ...where, isTransfer: false };
 
   const [transactions, total] = await Promise.all([
     prisma.transaction.findMany({
@@ -61,19 +66,20 @@ export async function GET(request: NextRequest) {
         category: { select: { id: true, name: true } },
         type: { select: { id: true, name: true } },
         asset: { select: { id: true, name: true, symbol: true } },
+        wallet: { select: { id: true, name: true, icon: true, color: true } },
       },
     }),
     prisma.transaction.count({ where }),
   ]);
 
-  // Summary totals for the current filter
+  // Summary totals for the current filter (exclude transfers)
   const [incomeAgg, expenseAgg] = await Promise.all([
     prisma.transaction.aggregate({
-      where: { ...where, direction: "INCOME" },
+      where: { ...statsWhere, direction: "INCOME" },
       _sum: { amount: true },
     }),
     prisma.transaction.aggregate({
-      where: { ...where, direction: "EXPENSE" },
+      where: { ...statsWhere, direction: "EXPENSE" },
       _sum: { amount: true },
     }),
   ]);
@@ -103,12 +109,20 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { amount, direction, categoryId, typeId, description, occurredAt, recurrence } = body;
+  const { amount, direction, categoryId, typeId, description, occurredAt, recurrence, walletId } = body;
 
   if (!amount || !direction || !categoryId) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
+  // Validate walletId belongs to the user
+  if (walletId) {
+    const wallet = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true } });
+    if (!wallet || wallet.userId !== session.user.id)
+      return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
+  }
+
+  const resolvedWalletId = walletId || await getOrCreateDefaultWallet(session.user.id);
   const startDate = occurredAt ? new Date(occurredAt) : new Date();
   const nextOccurrence = recurrence ? calcNextOccurrence(startDate, recurrence) : null;
 
@@ -123,10 +137,12 @@ export async function POST(request: NextRequest) {
       occurredAt: startDate,
       recurrence: recurrence || null,
       nextOccurrence,
+      walletId: resolvedWalletId,
     },
     include: {
       category: { select: { id: true, name: true } },
       type: { select: { id: true, name: true } },
+      wallet: { select: { id: true, name: true, icon: true, color: true } },
     },
   });
 

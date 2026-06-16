@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     where: {
       userId: session.user.id,
       direction: "EXPENSE",
+      isTransfer: false,
       occurredAt: { gte: monthStart, lte: monthEnd },
     },
     _sum: { amount: true },

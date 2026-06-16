@@ -23,6 +23,14 @@ export interface TransactionFormData {
   description: string;
   occurredAt: string;
   recurrence: "" | "WEEKLY" | "MONTHLY" | "YEARLY";
+  walletId?: string;
+}
+
+interface Wallet {
+  id: string;
+  name: string;
+  icon: string;
+  isDefault: boolean;
 }
 
 interface Props {
@@ -40,6 +48,7 @@ const emptyForm = (): TransactionFormData => ({
   description: "",
   occurredAt: new Date().toISOString().slice(0, 10),
   recurrence: "",
+  walletId: "",
 });
 
 export default function TransactionModal({ open, initial, onClose, onSaved }: Props) {
@@ -53,6 +62,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   const [addingCat, setAddingCat] = useState(false);
   const [catError, setCatError] = useState("");
   const [showNewCat, setShowNewCat] = useState(false);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
 
   const reloadCategories = () => fetch("/api/category").then((r) => r.json()).then(setCategories);
 
@@ -65,6 +75,15 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setCatError("");
     reloadCategories();
     fetch("/api/type").then((r) => r.json()).then(setTypes);
+    fetch("/api/wallets").then((r) => r.json()).then((d) => {
+      const list: Wallet[] = d.wallets ?? [];
+      setWallets(list);
+      // Pre-select default wallet for new transactions
+      if (!initial?.walletId) {
+        const def = list.find((w) => w.isDefault);
+        if (def) setForm((prev) => ({ ...prev, walletId: def.id }));
+      }
+    });
     setTimeout(() => firstInput.current?.focus(), 50);
   }, [open, initial]);
 
@@ -120,6 +139,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
       description: form.description || null,
       occurredAt: form.occurredAt,
       recurrence: form.recurrence || null,
+      walletId: form.walletId || null,
     };
 
     try {
@@ -301,6 +321,26 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               required
             />
           </div>
+
+          {/* Account / Wallet */}
+          {wallets.length > 1 && (
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Account
+              </label>
+              <select
+                value={form.walletId ?? ""}
+                onChange={(e) => set("walletId", e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
+              >
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.icon} {w.name}{w.isDefault ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Recurrence */}
           <div>

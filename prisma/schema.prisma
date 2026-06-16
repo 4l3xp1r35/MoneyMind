@@ -68,8 +68,29 @@ model User {
   platforms    Platform[]
   accounts     Account[]
   sessions     Session[]
+  wallets      Wallet[]
 
   @@map("users")
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name      String
+  icon      String   @default("💳")
+  color     String   @default("#6366f1")
+  isDefault Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions Transaction[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("wallets")
 }
 
 model Account {
@@ -254,6 +275,14 @@ model Transaction {
   parent      Transaction?  @relation("RecurringChildren", fields: [parentId], references: [id], onDelete: SetNull)
   children    Transaction[] @relation("RecurringChildren")
 
+  /// Wallet this transaction belongs to (null = legacy/main account)
+  walletId    String?
+  wallet      Wallet?       @relation(fields: [walletId], references: [id], onDelete: SetNull)
+
+  /// Transfer between wallets — both legs share the same transferId and are excluded from stats
+  isTransfer  Boolean       @default(false)
+  transferId  String?
+
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -262,6 +291,8 @@ model Transaction {
   @@index([userId, categoryId, occurredAt])
   @@index([userId, assetId, occurredAt])
   @@index([userId, recurrence, nextOccurrence])
+  @@index([userId, walletId, occurredAt])
+  @@index([transferId])
 }
 
 model Platform {

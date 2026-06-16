@@ -32,6 +32,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     include: {
       category: { select: { id: true, name: true } },
       type: { select: { id: true, name: true } },
+      wallet: { select: { id: true, name: true, icon: true, color: true } },
     },
   });
 
@@ -51,6 +52,11 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  await prisma.transaction.delete({ where: { id } });
+  // If this is a transfer leg, delete both legs
+  if (existing.isTransfer && existing.transferId) {
+    await prisma.transaction.deleteMany({ where: { transferId: existing.transferId } });
+  } else {
+    await prisma.transaction.delete({ where: { id } });
+  }
   return NextResponse.json({ success: true });
 }

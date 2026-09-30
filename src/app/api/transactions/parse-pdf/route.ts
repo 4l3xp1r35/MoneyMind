@@ -103,7 +103,10 @@ export async function POST(request: NextRequest) {
     // Verify PDF magic bytes (%PDF-)
     if (buffer.length < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-")
       return NextResponse.json({ error: "Invalid PDF file" }, { status: 400 });
-    const pdfParse = (await import("pdf-parse")).default;
+    // Import from lib directly to avoid the debug-mode check in index.js
+    // (index.js sets isDebugMode = !module.parent, which is null in ESM/Vercel
+    //  and tries to read a test file that doesn't exist in production)
+    const pdfParse = (await import("pdf-parse/lib/pdf-parse.js")).default;
     const data = await pdfParse(buffer);
 
     const rows = extractRows(data.text);

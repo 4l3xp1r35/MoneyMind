@@ -102,18 +102,34 @@ export async function POST(request: NextRequest) {
 
     // Verify PDF magic bytes (%PDF-)
     if (buffer.length < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-")
-      return NextResponse.json({ error: "Invalid PDF file" }, { status: 400 });
-    // Import from lib directly to avoid the debug-mode check in index.js
-    // (index.js sets isDebugMode = !module.parent, which is null in ESM/Vercel
-    //  and tries to read a test file that doesn't exist in production)
-    const pdfParse = (await import("pdf-parse/lib/pdf-parse.js")).default;
-    const data = await pdfParse(buffer);
+      return NextResponse.json({ error: "O ficheiro não é um PDF válido." }, { status: 400 });
+
+    let data: { text: string; numpages: number };
+    try {
+      const pdfParse = (await import("pdf-parse")).default;
+      data = await pdfParse(buffer);
+    } catch {
+      return NextResponse.json(
+        { error: "Não foi possível ler o PDF. O ficheiro pode estar protegido por palavra-passe ou corrompido." },
+        { status: 422 }
+      );
+    }
+
+    if (!data.text || data.text.trim().length < 20) {
+      return NextResponse.json(
+        { error: "O PDF não contém texto extraível. Pode ser um documento digitalizado (imagem). Tenta exportar o extrato diretamente do banco em formato PDF ou CSV." },
+        { status: 422 }
+      );
+    }
 
     const rows = extractRows(data.text);
 
     if (rows.length === 0) {
       return NextResponse.json(
-        { error: "Could not detect any transactions in this PDF. The file may be image-based or have an unsupported format." },
+        {
+          error: "Não foram encontradas transações neste PDF. Certifica-te de que é um extrato bancário com datas no formato DD-MM-AAAA e valores em formato português (ex: 1.234,56).",
+          pageCount: data.numpages,
+        },
         { status: 422 }
       );
     }
@@ -121,6 +137,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ rows, pageCount: data.numpages });
   } catch (err) {
     console.error("PDF parse error:", err);
-    return NextResponse.json({ error: "Failed to parse PDF" }, { status: 500 });
+    return NextResponse.json({ error: "Erro interno ao processar o PDF. Tenta novamente." }, { status: 500 });
   }
 }

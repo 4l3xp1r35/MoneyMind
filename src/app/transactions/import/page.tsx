@@ -102,15 +102,25 @@ export default function ImportPage() {
     setIsPdf(isPdfFile);
 
     if (isPdfFile) {
-      if (file.size > 4 * 1024 * 1024) {
-        setFileError("PDF is too large (max 4 MB on free plan). Try splitting it into smaller files.");
+      if (file.size > 3 * 1024 * 1024) {
+        setFileError("PDF is too large (max 3 MB). Try splitting it into smaller files.");
         return;
       }
       setPdfLoading(true);
       try {
-        const form = new FormData();
-        form.append("file", file);
-        const res  = await fetch("/api/transactions/parse-pdf", { method: "POST", body: form });
+        // Send as base64 JSON: multipart binary uploads were being corrupted on Vercel.
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload  = () => resolve(reader.result as string);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        });
+        const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+        const res  = await fetch("/api/transactions/parse-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: file.name, data: base64 }),
+        });
         const data = await res.json();
         if (!res.ok) { setFileError(`Failed to parse PDF (${res.status}): ${data.error ?? "Unknown error"}`); return; }
         const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string }[]).map((r) => ({

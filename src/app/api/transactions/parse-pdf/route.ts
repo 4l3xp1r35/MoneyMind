@@ -87,18 +87,20 @@ export async function POST(request: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const form = await request.formData();
-    const file = form.get("file") as File | null;
-    if (!file) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+    // The client sends the PDF as base64 inside JSON. Multipart uploads were
+    // arriving with corrupted binary on Vercel ("bad XRef entry"), while
+    // base64 text survives any re-encoding along the way.
+    const body = (await request.json().catch(() => null)) as { name?: string; data?: string } | null;
+    if (!body?.data) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
 
-    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-    if (file.size > MAX_FILE_SIZE)
-      return NextResponse.json({ error: "File too large. Maximum size is 10 MB" }, { status: 413 });
-
-    if (!file.type.includes("pdf") && !file.name.toLowerCase().endsWith(".pdf"))
+    if (body.name && !body.name.toLowerCase().endsWith(".pdf"))
       return NextResponse.json({ error: "Only PDF files are allowed" }, { status: 400 });
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const buffer = Buffer.from(body.data, "base64");
+
+    const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3 MB (base64 must stay under Vercel's 4.5 MB body limit)
+    if (buffer.length > MAX_FILE_SIZE)
+      return NextResponse.json({ error: "File too large. Maximum size is 3 MB" }, { status: 413 });
 
     // Verify PDF magic bytes (%PDF-)
     if (buffer.length < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-")

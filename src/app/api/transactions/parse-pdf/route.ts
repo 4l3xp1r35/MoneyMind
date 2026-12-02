@@ -52,8 +52,8 @@ function extractRows(text: string): ParsedRow[] {
     if (!isoDate) continue;
 
     // Skip the first date (mov date) and possibly second date (value date, also 10 chars + separator)
-    let rest = line.slice(10); // skip first date
-    if (DATE10_RE.test(rest)) rest = rest.slice(10); // skip second date if present
+    let rest = line.slice(10).trimStart(); // skip first date
+    if (DATE10_RE.test(rest)) rest = rest.slice(10).trimStart(); // skip second date if present
 
     // Find all amounts on the line
     const amounts = [...rest.matchAll(AMOUNT_RE)].map((m) => m[1]);
@@ -108,13 +108,14 @@ export async function POST(request: NextRequest) {
 
     let data: { text: string; numpages: number };
     try {
-      // Import the lib directly: pdf-parse's index.js runs a debug block when
-      // `module.parent` is falsy (always true under ESM/Next bundling) and tries
-      // to read ./test/data/05-versions-space.pdf, which throws ENOENT.
-      const pdfParse = (await import("pdf-parse/lib/pdf-parse.js")).default;
-      data = await pdfParse(buffer);
+      // unpdf ships a serverless build of modern pdf.js. pdf-parse bundled
+      // pdf.js from 2017 and failed with random parse errors on Vercel.
+      const { extractText, getDocumentProxy } = await import("unpdf");
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      const { totalPages, text } = await extractText(pdf, { mergePages: true });
+      data = { text, numpages: totalPages };
     } catch (err) {
-      console.error("pdf-parse failed:", err);
+      console.error("PDF text extraction failed:", err);
       return NextResponse.json(
         { error: "Não foi possível ler o PDF. O ficheiro pode estar protegido por palavra-passe ou corrompido." },
         { status: 422 }

@@ -106,9 +106,13 @@ export async function POST(request: NextRequest) {
 
     let data: { text: string; numpages: number };
     try {
-      const pdfParse = (await import("pdf-parse")).default;
+      // Import the lib directly: pdf-parse's index.js runs a debug block when
+      // `module.parent` is falsy (always true under ESM/Next bundling) and tries
+      // to read ./test/data/05-versions-space.pdf, which throws ENOENT.
+      const pdfParse = (await import("pdf-parse/lib/pdf-parse.js")).default;
       data = await pdfParse(buffer);
-    } catch {
+    } catch (err) {
+      console.error("pdf-parse failed:", err);
       return NextResponse.json(
         { error: "Não foi possível ler o PDF. O ficheiro pode estar protegido por palavra-passe ou corrompido." },
         { status: 422 }

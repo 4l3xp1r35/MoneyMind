@@ -73,6 +73,8 @@ export default function ImportPage() {
   const [reviewRows, setReviewRows] = useState<ReviewRow[]>([]);
   const [search,     setSearch]     = useState("");
   const [filterCat,  setFilterCat]  = useState<"all" | "none" | string>("all");
+  const [dateFrom,   setDateFrom]   = useState("");
+  const [dateTo,     setDateTo]     = useState("");
 
   // new-category inline form
   const [showNewCat,    setShowNewCat]    = useState(false);
@@ -206,6 +208,8 @@ export default function ImportPage() {
         r.date.includes(searchLower) ||
         r.amount.includes(searchLower)
       )) return false;
+      if (dateFrom && (!r.date || r.date < dateFrom)) return false;
+      if (dateTo   && (!r.date || r.date > dateTo))   return false;
       if (filterCat === "none" && r.categoryId) return false;
       if (filterCat !== "all" && filterCat !== "none" && r.categoryId !== filterCat) return false;
       return true;
@@ -273,7 +277,7 @@ export default function ImportPage() {
 
   function reset() {
     setStep(1); setIsPdf(false); setPdfMeta(null); setFileError(null);
-    setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all");
+    setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all"); setDateFrom(""); setDateTo("");
     setLastBatch(null); setTotalImported(0); setDone(false);
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -531,7 +535,7 @@ export default function ImportPage() {
               <div>
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                   {selectedRows.length} of {remainingRows.length} remaining selected
-                  {searchLower && <span className="text-slate-400 font-normal"> · {visibleRows.length} shown</span>}
+                  {(searchLower || dateFrom || dateTo || filterCat !== "all") && <span className="text-slate-400 font-normal"> · {visibleRows.length} shown</span>}
                   {reviewRows.some((r) => r.imported) && (
                     <span className="ml-2 text-xs font-normal text-slate-400">
                       ({reviewRows.filter((r) => r.imported).length} already imported)
@@ -659,6 +663,17 @@ export default function ImportPage() {
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
+          </div>
+
+          {/* Date range filter */}
+          <div className="flex items-center gap-2 flex-wrap text-sm text-slate-500">
+            <span>From</span>
+            <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="px-2 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span>to</span>
+            <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="px-2 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            {(dateFrom || dateTo) && (
+              <button onClick={() => { setDateFrom(""); setDateTo(""); }} className="text-xs text-slate-400 hover:text-slate-600 underline">Clear dates</button>
+            )}
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">

@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search");
   const month = searchParams.get("month"); // "2025-03" format
   const walletId = searchParams.get("walletId");
+  const excludeTransfers = searchParams.get("excludeTransfers") === "true";
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "20")));
 
@@ -43,6 +44,14 @@ export async function GET(request: NextRequest) {
     };
   }
 
+  let walletWhere = {};
+  if (walletId) {
+    const w = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true, isDefault: true } });
+    walletWhere = w?.isDefault && w.userId === session.user.id
+      ? { OR: [{ walletId }, { walletId: null }] }
+      : { walletId };
+  }
+
   const where = {
     userId: session.user.id,
     ...(direction ? { direction: direction as "INCOME" | "EXPENSE" } : {}),
@@ -51,7 +60,8 @@ export async function GET(request: NextRequest) {
       ? { description: { contains: search, mode: "insensitive" as const } }
       : {}),
     ...(dateFilter ? { occurredAt: dateFilter } : {}),
-    ...(walletId ? { walletId } : {}),
+    ...walletWhere,
+    ...(excludeTransfers ? { isTransfer: false } : {}),
   };
 
   const statsWhere = { ...where, isTransfer: false };
@@ -72,6 +82,15 @@ export async function GET(request: NextRequest) {
     prisma.transaction.count({ where }),
   ]);
 
+  // Resolve the other leg's wallet for transfers
+  const transferIds = transactions.flatMap((t) => (t.transferId ? [t.transferId] : []));
+  const peerLegs = transferIds.length
+    ? await prisma.transaction.findMany({
+        where: { userId: session.user.id, transferId: { in: transferIds } },
+        select: { id: true, transferId: true, wallet: { select: { id: true, name: true, icon: true } } },
+      })
+    : [];
+
   // Summary totals for the current filter (exclude transfers)
   const [incomeAgg, expenseAgg] = await Promise.all([
     prisma.transaction.aggregate({
@@ -87,6 +106,10 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     transactions: transactions.map((t) => ({
       ...t,
+      transferPeer:
+        t.transferId
+          ? peerLegs.find((p) => p.transferId === t.transferId && p.id !== t.id)?.wallet ?? null
+          : null,
       amount: Number(t.amount),
       units: t.units ? Number(t.units) : null,
       unitPrice: t.unitPrice ? Number(t.unitPrice) : null,

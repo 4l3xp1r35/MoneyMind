@@ -11,6 +11,18 @@ interface Wallet {
   balance: number;
 }
 
+interface Tx {
+  id: string;
+  description: string | null;
+  amount: number;
+  direction: "INCOME" | "EXPENSE";
+  occurredAt: string;
+  category: { id: string; name: string };
+  isTransfer?: boolean;
+  transferId?: string | null;
+  transferPeer?: { id: string; name: string; icon: string } | null;
+}
+
 function fmt(n: number) {
   return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(n);
 }
@@ -37,6 +49,31 @@ export default function WalletsPage() {
   const [tDate, setTDate]             = useState(() => new Date().toISOString().slice(0, 10));
   const [transferring, setTransferring] = useState(false);
   const [tError, setTError]           = useState("");
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [txs, setTxs]               = useState<Tx[]>([]);
+  const [txLoading, setTxLoading]   = useState(false);
+  const [hideTransfers, setHideTransfers] = useState(false);
+  const [reloadKey, setReloadKey]   = useState(0);
+
+  useEffect(() => {
+    if (!selectedId && wallets.length > 0) {
+      setSelectedId((wallets.find(w => w.isDefault) ?? wallets[0]).id);
+    }
+  }, [wallets, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let cancelled = false;
+    setTxLoading(true);
+    fetch(`/api/transactions?walletId=${selectedId}&limit=50${hideTransfers ? "&excludeTransfers=true" : ""}`)
+      .then(r => (r.ok ? r.json() : { transactions: [] }))
+      .then(d => { if (!cancelled) setTxs(d.transactions ?? []); })
+      .finally(() => { if (!cancelled) setTxLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedId, wallets, hideTransfers, reloadKey]);
+
+  const selectedWallet = wallets.find(w => w.id === selectedId);
 
   async function fetchWallets() {
     setLoading(true);
@@ -66,6 +103,16 @@ export default function WalletsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
     } finally { setSaving(false); }
+  }
+
+  async function handleDeleteTx(t: Tx) {
+    const msg = t.isTransfer
+      ? "Delete this transfer? Both sides (in both accounts) will be removed."
+      : "Delete this transaction?";
+    if (!confirm(msg)) return;
+    await fetch(`/api/transactions/${t.id}`, { method: "DELETE" });
+    fetchWallets();
+    setReloadKey(k => k + 1);
   }
 
   async function handleDelete(id: string) {
@@ -145,7 +192,8 @@ export default function WalletsPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {wallets.map((w) => (
-            <div key={w.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+            <div key={w.id} onClick={() => setSelectedId(w.id)}
+              className={`bg-white dark:bg-slate-900 rounded-xl border p-5 cursor-pointer transition-colors ${selectedId === w.id ? "border-emerald-500 ring-1 ring-emerald-500" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`}>
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ backgroundColor: w.color + "22" }}>
@@ -159,7 +207,7 @@ export default function WalletsPage() {
                   </div>
                 </div>
                 {!w.isDefault && (
-                  <button onClick={() => handleDelete(w.id)} className="text-slate-300 hover:text-red-500 transition-colors">
+                  <button onClick={(e) => { e.stopPropagation(); handleDelete(w.id); }} className="text-slate-300 hover:text-red-500 transition-colors">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
                     </svg>
@@ -174,6 +222,65 @@ export default function WalletsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Transactions of selected account */}
+      {selectedWallet && (
+        <div className="mt-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {selectedWallet.icon} {selectedWallet.name} — Transactions
+            </h2>
+            <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
+              <input type="checkbox" checked={hideTransfers} onChange={(e) => setHideTransfers(e.target.checked)}
+                className="rounded border-slate-300 text-emerald-500 focus:ring-emerald-500" />
+              Hide transfers
+            </label>
+          </div>
+          {txLoading ? (
+            <div className="p-5 text-sm text-slate-400">Loading…</div>
+          ) : txs.length === 0 ? (
+            <div className="p-5 text-sm text-slate-400">No transactions in this account.</div>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {txs.map(t => {
+                const isOut = t.direction === "EXPENSE";
+                const amountColor = t.isTransfer
+                  ? "text-indigo-500"
+                  : t.direction === "INCOME" ? "text-emerald-500" : "text-red-500";
+                const title = t.isTransfer && t.transferPeer
+                  ? `${isOut ? "→" : "←"} ${t.transferPeer.icon} ${t.transferPeer.name}`
+                  : t.description || t.category.name;
+                return (
+                  <li key={t.id} className="group flex items-center justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-slate-800 dark:text-slate-100 truncate">
+                        {t.isTransfer && (
+                          <span className="mr-2 inline-block px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium">⇄ Transfer</span>
+                        )}
+                        {title}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {t.isTransfer ? (t.description ?? "") : t.category.name} · {new Date(t.occurredAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className={`text-sm font-semibold ${amountColor}`}>
+                        {isOut ? "-" : "+"}{fmt(Math.abs(t.amount))}
+                      </span>
+                      <button onClick={() => handleDeleteTx(t)} title="Delete"
+                        className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                        </svg>
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
 

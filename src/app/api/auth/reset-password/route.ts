@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from "next/server";
+import { hash } from "bcrypt";
+import { prisma } from "@/lib/prisma";
+import { hashResetToken, RESET_IDENTIFIER_PREFIX } from "@/lib/passwordReset";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  try {
+    const { token, password } = await request.json();
+
+    if (!token || typeof token !== "string" || !password || typeof password !== "string") {
+      return NextResponse.json({ error: "Token and password are required" }, { status: 400 });
+    }
+
+    if (password.length < 8) {
+      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+    }
+
+    const record = await prisma.verificationToken.findUnique({ where: { token: hashResetToken(token) } });
+
+    if (!record || !record.identifier.startsWith(RESET_IDENTIFIER_PREFIX)) {
+      return NextResponse.json({ error: "This reset link is invalid or has already been used." }, { status: 400 });
+    }
+
+    if (record.expires < new Date()) {
+      await prisma.verificationToken.delete({ where: { token: record.token } });
+      return NextResponse.json({ error: "This reset link has expired. Please request a new one." }, { status: 400 });
+    }
+
+    const email = record.identifier.slice(RESET_IDENTIFIER_PREFIX.length);
+    const passwordHash = await hash(password, 12);
+
+    await prisma.$transaction([
+      prisma.user.update({ where: { email }, data: { passwordHash } }),
+      prisma.verificationToken.deleteMany({ where: { identifier: record.identifier } }),
+    ]);
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[reset-password]", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

@@ -69,6 +69,7 @@ model User {
   accounts     Account[]
   sessions     Session[]
   wallets      Wallet[]
+  categoryRules CategoryRule[]
 
   @@map("users")
 }
@@ -149,6 +150,7 @@ model Category {
   // Relations
   transactions Transaction[]
   budgets      Budget[]
+  rules        CategoryRule[]
 
   @@unique([userId, name, direction])
   @@index([userId, direction, name])
@@ -394,4 +396,25 @@ model Trade {
   @@index([userId, assetId, tradedAt])
   @@index([userId, tradedAt])
   @@map("trades")
+}
+
+/// Auto-categorization rule used by the import: if a transaction description
+/// contains `pattern` (case-insensitive), it gets `categoryId`.
+model CategoryRule {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Lower-cased substring to look for in the description
+  pattern    String
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, pattern])
+  @@index([userId])
+  @@map("category_rules")
 }

@@ -5,6 +5,7 @@ import Papa from "papaparse";
 import Link from "next/link";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
+interface CategoryRule { id: string; pattern: string; categoryId: string }
 
 interface ReviewRow {
   date: string;              // YYYY-MM-DD
@@ -14,6 +15,7 @@ interface ReviewRow {
   direction: "INCOME" | "EXPENSE"; // per-row direction
   selected: boolean;
   imported?: boolean;        // already imported in a previous batch
+  rule?: string;             // pattern of the auto-category rule that matched
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -38,6 +40,20 @@ function csvParseDate(raw: string): string {
     if (!isNaN(d2.getTime())) return d2.toISOString().slice(0, 10);
   }
   return "";
+}
+
+function normalizePattern(p: string): string {
+  return p.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Longest matching rule wins (more specific). */
+function findRule(description: string, rules: CategoryRule[]): CategoryRule | undefined {
+  const desc = normalizePattern(description);
+  let best: CategoryRule | undefined;
+  for (const r of rules) {
+    if (r.pattern && desc.includes(r.pattern) && (!best || r.pattern.length > best.pattern.length)) best = r;
+  }
+  return best;
 }
 
 function guessColumn(columns: string[], patterns: RegExp[]): string {
@@ -68,6 +84,13 @@ export default function ImportPage() {
   const [direction,  setDirection]  = useState<"INCOME" | "EXPENSE">("EXPENSE");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
+  const [rules,      setRules]      = useState<CategoryRule[]>([]);
+
+  // rules panel
+  const [showRules,      setShowRules]      = useState(false);
+  const [newRulePattern, setNewRulePattern] = useState("");
+  const [newRuleCat,     setNewRuleCat]     = useState("");
+  const [savingRule,     setSavingRule]     = useState(false);
 
   // review (step 3)
   const [reviewRows, setReviewRows] = useState<ReviewRow[]>([]);
@@ -92,7 +115,48 @@ export default function ImportPage() {
 
   useEffect(() => {
     fetch("/api/category").then((r) => r.json()).then(setCategories).catch(() => {});
+    fetch("/api/category-rules").then((r) => r.ok ? r.json() : []).then(setRules).catch(() => {});
   }, []);
+
+  // ── auto-category rules ───────────────────────────────────────────────────
+
+  /** Apply rules to non-imported rows. Rows without a match keep their current category. */
+  function applyRules(rows: ReviewRow[], ruleList: CategoryRule[] = rules): ReviewRow[] {
+    return rows.map((r) => {
+      if (r.imported) return r;
+      const rule = findRule(r.description, ruleList);
+      const cat  = rule && categories.find((c) => c.id === rule.categoryId);
+      return cat ? { ...r, categoryId: cat.id, direction: cat.direction, rule: rule.pattern } : r;
+    });
+  }
+
+  async function saveRule(pattern: string, catId: string) {
+    const norm = normalizePattern(pattern);
+    if (!norm || !catId) return;
+    setSavingRule(true);
+    try {
+      const res = await fetch("/api/category-rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pattern: norm, categoryId: catId }),
+      });
+      if (!res.ok) { alert("Failed to save rule."); return; }
+      const rule: CategoryRule = await res.json();
+      const next = [...rules.filter((r) => r.pattern !== rule.pattern), rule];
+      setRules(next);
+      setReviewRows((rows) => applyRules(rows, next));
+    } finally { setSavingRule(false); }
+  }
+
+  async function deleteRule(id: string) {
+    const res = await fetch(`/api/category-rules?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (res.ok) setRules((prev) => prev.filter((r) => r.id !== id));
+  }
+
+  function goToReview(rows: ReviewRow[]) {
+    setReviewRows(applyRules(rows));
+    setStep(3);
+  }
 
   const filteredCategories = categories.filter((c) => c.direction === direction);
 
@@ -438,7 +502,7 @@ export default function ImportPage() {
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Upload Different File
             </button>
-            <button onClick={() => setStep(3)} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+            <button onClick={() => goToReview(reviewRows.map((r) => r.imported ? r : { ...r, categoryId, direction, rule: undefined }))} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
               Review &amp; Edit All Rows →
             </button>
           </div>
@@ -504,7 +568,7 @@ export default function ImportPage() {
           <div className="flex justify-between gap-2">
             <button onClick={() => setStep(1)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Back</button>
             <button
-              onClick={() => { setReviewRows(buildCsvReviewRows()); setStep(3); }}
+              onClick={() => goToReview(buildCsvReviewRows())}
               className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors"
             >
               Review &amp; Edit All Rows →
@@ -579,7 +643,7 @@ export default function ImportPage() {
                   onClick={() => {
                     if (!categoryId) return;
                     setReviewRows((rows) => rows.map((r) =>
-                      r.selected && !r.imported ? { ...r, categoryId, direction } : r
+                      r.selected && !r.imported ? { ...r, categoryId, direction, rule: undefined } : r
                     ));
                   }}
                   disabled={!categoryId || selectedRows.length === 0}
@@ -592,11 +656,24 @@ export default function ImportPage() {
                     <span className="text-slate-300 text-xs">·</span>
                     <button
                       onClick={() => setReviewRows((rows) => rows.map((r) =>
-                        r.selected && !r.imported ? { ...r, categoryId: "" } : r
+                        r.selected && !r.imported ? { ...r, categoryId: "", rule: undefined } : r
                       ))}
                       className="text-xs text-slate-400 hover:text-red-500 hover:underline"
                     >
                       Clear selected
+                    </button>
+                  </>
+                )}
+                {searchLower && categoryId && (
+                  <>
+                    <span className="text-slate-300 text-xs">·</span>
+                    <button
+                      onClick={() => saveRule(search, categoryId)}
+                      disabled={savingRule}
+                      title="Every future import whose description contains this text gets this category automatically"
+                      className="px-2 py-1 text-xs rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-40 transition-colors"
+                    >
+                      Always: &ldquo;{search.trim()}&rdquo; → {categories.find((c) => c.id === categoryId)?.name}
                     </button>
                   </>
                 )}
@@ -631,6 +708,75 @@ export default function ImportPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Auto-category rules */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+            <button
+              onClick={() => setShowRules((v) => !v)}
+              className="w-full flex items-center justify-between px-3 py-2.5 text-left"
+            >
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Auto-category rules <span className="text-slate-400 font-normal">({rules.length}) · description contains → category</span>
+              </span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-400 transition-transform ${showRules ? "rotate-180" : ""}`}><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            {showRules && (
+              <div className="px-3 pb-3 space-y-2 border-t border-slate-100 dark:border-slate-800 pt-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    value={newRulePattern}
+                    onChange={(e) => setNewRulePattern(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && newRulePattern.trim() && newRuleCat) { saveRule(newRulePattern, newRuleCat); setNewRulePattern(""); } }}
+                    placeholder="Description contains… (e.g. continente)"
+                    className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <select value={newRuleCat} onChange={(e) => setNewRuleCat(e.target.value)}
+                    className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
+                    <option value="">Category…</option>
+                    {(["EXPENSE", "INCOME"] as const).map((d) => (
+                      <optgroup key={d} label={d === "EXPENSE" ? "Expense" : "Income"}>
+                        {categories.filter((c) => c.direction === d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => { saveRule(newRulePattern, newRuleCat); setNewRulePattern(""); }}
+                    disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
+                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
+                  >
+                    Add rule
+                  </button>
+                  <button
+                    onClick={() => setReviewRows((rows) => applyRules(rows))}
+                    disabled={rules.length === 0}
+                    className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
+                  >
+                    Re-apply rules
+                  </button>
+                </div>
+                {rules.length === 0 ? (
+                  <p className="text-xs text-slate-400">No rules yet. Tip: search for a description, pick a category and click &ldquo;Always&rdquo;, or use the pin icon on a row.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                    {[...rules].sort((a, b) => a.pattern.localeCompare(b.pattern)).map((r) => {
+                      const cat = categories.find((c) => c.id === r.categoryId);
+                      return (
+                        <span key={r.id} className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          <span className="font-mono">{r.pattern}</span>
+                          <span className="text-slate-400">→</span>
+                          <span className="font-medium">{cat?.name ?? "?"}</span>
+                          <button onClick={() => deleteRule(r.id)} title="Delete rule" className="text-slate-400 hover:text-red-500 px-0.5">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Search bar + category filter */}
@@ -767,9 +913,26 @@ export default function ImportPage() {
                         {(() => {
                           const cat = categories.find((c) => c.id === r.categoryId);
                           return cat ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate max-w-full">
-                              {cat.name}
-                            </span>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span
+                                title={r.rule ? `Auto: description contains "${r.rule}"` : undefined}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium truncate ${r.rule ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}
+                              >
+                                {r.rule && "⚡"}{cat.name}
+                              </span>
+                              {!r.imported && !r.rule && (
+                                <button
+                                  onClick={() => {
+                                    const p = window.prompt(`Always categorize as "${cat.name}" when the description contains:`, r.description);
+                                    if (p && p.trim()) saveRule(p, cat.id);
+                                  }}
+                                  title="Create a rule from this description"
+                                  className="shrink-0 text-slate-300 hover:text-emerald-600 opacity-0 group-hover:opacity-100 transition-all"
+                                >
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                                </button>
+                              )}
+                            </div>
                           ) : (
                             <span className="text-xs text-slate-300 dark:text-slate-600 italic">none</span>
                           );
@@ -811,7 +974,7 @@ export default function ImportPage() {
             </div>
             <button
               onClick={handleImport}
-              disabled={importing || selectedRows.length === 0 || !categoryId}
+              disabled={importing || !selectedRows.some((r) => r.categoryId)}
               className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {importing ? "Importing…" : `Import ${selectedRows.length} Selected`}

@@ -119,9 +119,14 @@ function LoginForm() {
         </div>
 
         <div>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-400 block mb-1">
-            Password
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              Password
+            </label>
+            <Link href="/forgot-password" className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           <input
             type="password"
             autoComplete="current-password"

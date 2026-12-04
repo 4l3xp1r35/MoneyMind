@@ -6,6 +6,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import SetupChecklist from "@/components/onboarding/SetupChecklist";
 import DeleteAccount from "@/components/settings/DeleteAccount";
+import ProfileSettings from "@/components/settings/ProfileSettings";
+import { useI18n } from "@/components/I18nProvider";
 
 interface ConnectedPlatform {
   id: string;
@@ -177,7 +179,7 @@ function SettingsContent() {
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
   const TABS = ["setup", "categories", "types", "platforms", "account"] as const;
   type Tab = (typeof TABS)[number];
-  const TAB_LABELS: Record<Tab, string> = { setup: "Getting started", categories: "Categories", types: "Types", platforms: "Platforms", account: "Account" };
+  const { t } = useI18n();
   const tabParam = searchParams.get("tab");
   const initialTab: Tab = (TABS as readonly string[]).includes(tabParam ?? "") ? (tabParam as Tab) : "categories";
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -303,23 +305,28 @@ function SettingsContent() {
   return (
     <div className="p-6 md:p-8 max-w-3xl mx-auto">
       <div className="mb-7">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Settings</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Manage your categories and transaction types</p>
+        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("settings.title")}</h1>
+        <p className="text-sm text-slate-500 mt-0.5">{t("settings.subtitle")}</p>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-6 w-fit max-w-full overflow-x-auto">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${tab === t ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
-            {TAB_LABELS[t]}
+        {TABS.map((tb) => (
+          <button key={tb} onClick={() => setTab(tb)}
+            className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
+            {t(`settings.tab.${tb}`)}
           </button>
         ))}
       </div>
 
       {tab === "setup" && <SetupChecklist />}
 
-      {tab === "account" && <DeleteAccount />}
+      {tab === "account" && (
+        <div className="space-y-5">
+          <ProfileSettings />
+          <DeleteAccount />
+        </div>
+      )}
 
       {tab === "categories" && (
         <div className="space-y-5">
@@ -332,8 +339,8 @@ function SettingsContent() {
               type="search"
               value={categorySearch}
               onChange={(e) => setCategorySearch(e.target.value)}
-              placeholder="Search categories…"
-              aria-label="Search categories"
+              placeholder={t("settings.searchCategories")}
+              aria-label={t("settings.searchCategories")}
               className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>

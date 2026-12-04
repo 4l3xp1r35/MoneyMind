@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "🚗", "✈️", "🎯", "🛒"];
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
@@ -13,6 +14,7 @@ export default function AccountsStep({
   onDone: () => void;
   existing?: { name: string; icon: string }[];
 }) {
+  const { t } = useI18n();
   const hasExisting = existing.length > 0;
   const [accounts, setAccounts] = useState<NewAccount[]>([]);
   const [name, setName] = useState("");
@@ -25,7 +27,7 @@ export default function AccountsStep({
     const n = name.trim();
     if (!n) return;
     if ([...accounts, ...existing].some((a) => a.name.toLowerCase() === n.toLowerCase())) {
-      setError("An account with that name was already added");
+      setError(t("onb.acc.duplicate"));
       return;
     }
     setError("");
@@ -46,11 +48,11 @@ export default function AccountsStep({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? `Request failed (${res.status})`);
+        throw new Error(data.error ?? `${t("common.unknownError")} (${res.status})`);
       }
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t("common.unknownError"));
       setSaving(false);
     }
   }
@@ -58,16 +60,14 @@ export default function AccountsStep({
   return (
     <>
       <p className="text-sm text-slate-500 text-center">
-        {hasExisting
-          ? "Add any other accounts where your money lives (bank, card, cash…)."
-          : "Now add the accounts where your money lives (bank, card, cash…). The first one will be your main account."}
+        {hasExisting ? t("onb.acc.introMore") : t("onb.acc.intro")}
       </p>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
         {hasExisting && (
           <div className="flex flex-wrap gap-2">
             {existing.map((a) => (
-              <span key={a.name} title="Already added"
+              <span key={a.name} title={t("onb.alreadyAdded")}
                 className="px-3 py-1.5 rounded-full text-sm border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400">
                 ✓ {a.icon} {a.name}
               </span>
@@ -80,12 +80,12 @@ export default function AccountsStep({
               <li key={a.name} className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
                 <span className="w-9 h-9 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: a.color + "22" }}>{a.icon}</span>
                 <span className="text-sm text-slate-800 dark:text-slate-100">{a.name}</span>
-                {i === 0 && !hasExisting && <span className="text-[10px] uppercase font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">Main</span>}
+                {i === 0 && !hasExisting && <span className="text-[10px] uppercase font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">{t("onb.acc.main")}</span>}
                 <button
                   type="button"
                   onClick={() => setAccounts(accounts.filter((_, j) => j !== i))}
                   className="ml-auto text-slate-400 hover:text-red-500 text-sm px-2"
-                  aria-label={`Remove ${a.name}`}
+                  aria-label={t("onb.acc.remove", { name: a.name })}
                 >
                   ✕
                 </button>
@@ -95,13 +95,13 @@ export default function AccountsStep({
         )}
 
         <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Account name</label>
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("onb.acc.name")}</label>
           <div className="flex gap-2">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-              placeholder="e.g. Bank Account, Cash, Credit Card"
+              placeholder={t("onb.acc.placeholder")}
               maxLength={100}
               className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
@@ -111,7 +111,7 @@ export default function AccountsStep({
               disabled={!name.trim()}
               className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 disabled:opacity-50"
             >
-              Add
+              {t("onb.add")}
             </button>
           </div>
         </div>
@@ -137,11 +137,11 @@ export default function AccountsStep({
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
           className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
-          {hasExisting ? "Skip — keep my current accounts" : "Skip — use a single “Main Account”"}
+          {hasExisting ? t("onb.acc.skipKeep") : t("onb.acc.skip")}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || accounts.length === 0}
           className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium disabled:opacity-50">
-          {saving ? "Saving…" : `${hasExisting ? "Add" : "Finish with"} ${accounts.length} account${accounts.length === 1 ? "" : "s"}`}
+          {saving ? t("onb.saving") : t(hasExisting ? "onb.acc.add" : "onb.acc.finish", { n: accounts.length })}
         </button>
       </div>
     </>

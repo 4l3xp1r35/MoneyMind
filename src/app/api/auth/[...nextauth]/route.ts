@@ -52,9 +52,13 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
+      }
+      // Profile edits call useSession().update({ name }) so the sidebar shows the new name
+      if (trigger === "update" && session && typeof session.name !== "undefined") {
+        token.name = typeof session.name === "string" ? session.name.slice(0, 100) : null;
       }
       return token;
     },

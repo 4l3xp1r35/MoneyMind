@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import UserMenu from "@/components/layout/UserMenu";
+import { useI18n } from "@/components/I18nProvider";
+import type { MessageKey } from "@/lib/i18n/dictionaries";
 
 const navItems = [
   {
     href: "/dashboard",
-    label: "Dashboard",
+    label: "nav.dashboard" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" />
@@ -17,7 +19,7 @@ const navItems = [
   },
   {
     href: "/wallets",
-    label: "Accounts",
+    label: "nav.accounts" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
@@ -26,7 +28,7 @@ const navItems = [
   },
   {
     href: "/transactions",
-    label: "Transactions",
+    label: "nav.transactions" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -35,7 +37,7 @@ const navItems = [
   },
   {
     href: "/budget",
-    label: "Budget",
+    label: "nav.budget" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
@@ -44,7 +46,7 @@ const navItems = [
   },
   {
     href: "/goals",
-    label: "Goals",
+    label: "nav.goals" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
@@ -53,7 +55,7 @@ const navItems = [
   },
   {
     href: "/investments",
-    label: "Investments",
+    label: "nav.investments" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" />
@@ -62,7 +64,7 @@ const navItems = [
   },
   {
     href: "/settings",
-    label: "Settings",
+    label: "nav.settings" as MessageKey,
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="3" />
@@ -74,7 +76,7 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { t } = useI18n();
 
   return (
     <aside className="w-60 min-h-screen bg-slate-900 text-slate-100 flex flex-col">
@@ -101,33 +103,15 @@ export default function Sidebar() {
               }`}
             >
               <span className={active ? "text-emerald-400" : "text-slate-500"}>{item.icon}</span>
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}
       </nav>
 
       {/* Footer */}
-      <div className="px-4 py-4 border-t border-slate-800 space-y-3">
-        {session?.user && (
-          <div className="px-2">
-            <p className="text-xs font-medium text-slate-300 truncate">
-              {session.user.name ?? session.user.email}
-            </p>
-            <p className="text-xs text-slate-500 truncate">{session.user.email}</p>
-          </div>
-        )}
-        <button
-          onClick={() => signOut({ callbackUrl: "/login" })}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition-colors"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          Sign out
-        </button>
+      <div className="px-3 py-4 border-t border-slate-800 space-y-3">
+        <UserMenu />
         <p className="text-xs text-slate-600 px-2">v0.1.0</p>
       </div>
     </aside>

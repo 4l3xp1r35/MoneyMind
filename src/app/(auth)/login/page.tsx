@@ -11,7 +11,8 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useSession();
-  const [form, setForm] = useState({ email: "", password: "" });
+  // "Switch account" from the user menu passes ?email= to prefill the form
+  const [form, setForm] = useState(() => ({ email: (searchParams.get("email") ?? "").slice(0, 254), password: "" }));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 

@@ -2,15 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useI18n } from "@/components/I18nProvider";
+import type { MessageKey } from "@/lib/i18n/dictionaries";
 
-interface SetupItem {
-  id: string;
-  title: string;
-  description: string;
-  done: boolean;
-  href: string;
-  action: string;
-}
+interface RawItem { id: string; done: boolean; count: number; href: string }
+interface SetupItem extends RawItem { title: string; description: string; action: string }
 
 const DISMISS_KEY = "moneymind:setup-reminder-dismissed";
 
@@ -27,18 +23,27 @@ function writeDismissed(value: string | null) {
  * - "banner": compact reminder of pending tasks, hideable (Dashboard).
  */
 export default function SetupChecklist({ variant = "full" }: { variant?: "full" | "banner" }) {
-  const [items, setItems] = useState<SetupItem[] | null>(null);
+  const { t } = useI18n();
+  const [raw, setRaw] = useState<RawItem[] | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
   useEffect(() => {
     setDismissed(readDismissed());
     fetch("/api/onboarding")
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d: { items: SetupItem[] }) => setItems(d.items))
-      .catch(() => setItems([]));
+      .then((d: { items: RawItem[] }) => setRaw(d.items))
+      .catch(() => setRaw([]));
   }, []);
 
-  if (!items) return null;
+  if (!raw) return null;
+
+  const k = (id: string, part: string) => `setup.${id}.${part}` as MessageKey;
+  const items: SetupItem[] = raw.map((i) => ({
+    ...i,
+    title: t(k(i.id, "title")),
+    description: t(k(i.id, i.done ? "done" : "todo"), { n: i.count }),
+    action: t(k(i.id, "action")),
+  }));
 
   const pending = items.filter((i) => !i.done);
   const doneCount = items.length - pending.length;
@@ -53,10 +58,10 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
       <div className="mb-6 rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-            Finish setting up MoneyMind · {doneCount}/{items.length} done
+            {t("setup.banner", { done: doneCount, total: items.length })}
           </p>
           <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
-            Next: <strong>{next.title}</strong> — {next.description}
+            {t("setup.next")} <strong>{next.title}</strong> — {next.description}
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
@@ -64,13 +69,13 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
             {next.action}
           </Link>
           <Link href="/settings?tab=setup" className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
-            See all
+            {t("setup.seeAll")}
           </Link>
           <button
             onClick={() => { writeDismissed(signature); setDismissed(signature); }}
             className="text-xs text-slate-500 hover:underline"
           >
-            Hide
+            {t("setup.hide")}
           </button>
         </div>
       </div>
@@ -82,12 +87,12 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Setup progress</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{doneCount} of {items.length} done</p>
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("setup.progress")}</h2>
+            <p className="text-xs text-slate-400 mt-0.5">{t("setup.doneOf", { done: doneCount, total: items.length })}</p>
           </div>
           <Link href="/onboarding?restart=1"
             className="px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-            Run setup again
+            {t("setup.runAgain")}
           </Link>
         </div>
         <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -107,7 +112,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
             </div>
             <Link href={i.href}
               className={`shrink-0 text-xs font-medium hover:underline ${i.done ? "text-slate-400" : "text-emerald-600"}`}>
-              {i.done ? "Open" : i.action} →
+              {i.done ? t("setup.open") : i.action} →
             </Link>
           </li>
         ))}
@@ -115,7 +120,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
 
       {dismissed && (
         <button onClick={() => { writeDismissed(null); setDismissed(null); }} className="text-xs text-slate-500 hover:underline">
-          Show the setup reminder on the dashboard again
+          {t("setup.showReminder")}
         </button>
       )}
     </div>

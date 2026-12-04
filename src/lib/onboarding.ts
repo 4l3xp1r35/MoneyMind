@@ -13,13 +13,14 @@ export async function getOnboardingStep(userId: string): Promise<OnboardingStep>
   return null;
 }
 
+export type SetupItemId = "categories" | "accounts" | "transactions" | "uncategorized" | "rules" | "budget" | "goals";
+
+/** One setup task. Texts are localized on the client from the id and count. */
 export interface SetupItem {
-  id: string;
-  title: string;
-  description: string;
+  id: SetupItemId;
   done: boolean;
+  count: number;
   href: string;
-  action: string;
 }
 
 /** Names that are created automatically and don't count as the user's own categories. */
@@ -38,69 +39,12 @@ export async function getSetupChecklist(userId: string): Promise<SetupItem[]> {
   ]);
 
   return [
-    {
-      id: "categories",
-      title: "Create your categories",
-      description: ownCategories > 0
-        ? `${ownCategories} categories set up.`
-        : "You're only using the general UNKNOWN category. Add categories like Groceries or Salary.",
-      done: ownCategories > 0,
-      href: "/settings?tab=categories",
-      action: "Add categories",
-    },
-    {
-      id: "accounts",
-      title: "Add your accounts",
-      description: wallets > 0 ? `${wallets} account${wallets !== 1 ? "s" : ""} set up.` : "Add the bank accounts, cards and cash you use.",
-      done: wallets > 0,
-      href: "/wallets",
-      action: "Add accounts",
-    },
-    {
-      id: "transactions",
-      title: "Import your transactions",
-      description: transactions > 0
-        ? `${transactions} transaction${transactions !== 1 ? "s" : ""} so far.`
-        : "Import your bank statements (CSV or PDF) to bring in your history.",
-      done: transactions > 0,
-      href: "/transactions/import",
-      action: "Import statements",
-    },
-    {
-      id: "uncategorized",
-      title: "Categorize UNKNOWN transactions",
-      description: unknownTx > 0
-        ? `${unknownTx} transaction${unknownTx !== 1 ? "s are" : " is"} still in UNKNOWN.`
-        : "No transactions left in UNKNOWN.",
-      done: unknownTx === 0,
-      href: "/transactions",
-      action: "Review transactions",
-    },
-    {
-      id: "rules",
-      title: "Create auto-category rules",
-      description: rules > 0
-        ? `${rules} rule${rules !== 1 ? "s" : ""} categorize imports automatically.`
-        : "Rules categorize imported transactions automatically by description.",
-      done: rules > 0,
-      href: "/transactions/import",
-      action: "Manage rules",
-    },
-    {
-      id: "budget",
-      title: "Set a budget",
-      description: budgets > 0 ? `${budgets} budget${budgets !== 1 ? "s" : ""} set.` : "Set monthly limits for your spending categories.",
-      done: budgets > 0,
-      href: "/budget",
-      action: "Create budget",
-    },
-    {
-      id: "goals",
-      title: "Set a savings goal",
-      description: goals > 0 ? `${goals} goal${goals !== 1 ? "s" : ""} set.` : "Track what you're saving for.",
-      done: goals > 0,
-      href: "/goals",
-      action: "Create goal",
-    },
+    { id: "categories",    count: ownCategories, done: ownCategories > 0, href: "/settings?tab=categories" },
+    { id: "accounts",      count: wallets,       done: wallets > 0,       href: "/wallets" },
+    { id: "transactions",  count: transactions,  done: transactions > 0,  href: "/transactions/import" },
+    { id: "uncategorized", count: unknownTx,     done: unknownTx === 0,   href: "/transactions" },
+    { id: "rules",         count: rules,         done: rules > 0,         href: "/transactions/import" },
+    { id: "budget",        count: budgets,       done: budgets > 0,       href: "/budget" },
+    { id: "goals",         count: goals,         done: goals > 0,         href: "/goals" },
   ];
 }

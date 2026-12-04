@@ -1,12 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
+import type { Locale } from "@/lib/i18n/dictionaries";
 
 type Direction = "EXPENSE" | "INCOME";
 
-const SUGGESTIONS: Record<Direction, string[]> = {
-  EXPENSE: ["Groceries", "Rent", "Utilities", "Transport", "Restaurants", "Health", "Entertainment", "Shopping", "Subscriptions", "Education"],
-  INCOME:  ["Salary", "Freelance", "Dividends", "Interest", "Gifts", "Refunds"],
+const SUGGESTIONS: Record<Locale, Record<Direction, string[]>> = {
+  en: {
+    EXPENSE: ["Groceries", "Rent", "Utilities", "Transport", "Restaurants", "Health", "Entertainment", "Shopping", "Subscriptions", "Education"],
+    INCOME:  ["Salary", "Freelance", "Dividends", "Interest", "Gifts", "Refunds"],
+  },
+  pt: {
+    EXPENSE: ["Supermercado", "Renda", "Contas da casa", "Transportes", "Restaurantes", "Saúde", "Lazer", "Compras", "Subscrições", "Educação"],
+    INCOME:  ["Salário", "Freelance", "Dividendos", "Juros", "Presentes", "Reembolsos"],
+  },
 };
 
 function CategoryPicker({
@@ -16,6 +24,8 @@ function CategoryPicker({
   selected: string[]; onChange: (next: string[]) => void;
   existing?: string[];
 }) {
+  const { t, locale } = useI18n();
+  const suggestions = SUGGESTIONS[locale][direction];
   const [input, setInput] = useState("");
 
   const has = (name: string) => selected.some((s) => s.toLowerCase() === name.toLowerCase());
@@ -28,7 +38,7 @@ function CategoryPicker({
     setInput("");
   };
 
-  const isSuggestion = (s: string) => SUGGESTIONS[direction].some((x) => x.toLowerCase() === s.toLowerCase());
+  const isSuggestion = (s: string) => suggestions.some((x) => x.toLowerCase() === s.toLowerCase());
   const custom = selected.filter((s) => !isSuggestion(s));
   const ownedExtra = existing.filter((s) => !isSuggestion(s));
 
@@ -36,16 +46,16 @@ function CategoryPicker({
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
       <h2 className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-3">
         <span className={`w-2.5 h-2.5 rounded-full inline-block ${dot}`} /> {title}
-        <span className="text-xs font-normal text-slate-400 ml-auto">{existing.length > 0 && `${existing.length} existing · `}{selected.length} new</span>
+        <span className="text-xs font-normal text-slate-400 ml-auto">{existing.length > 0 ? t("onb.cat.counts", { existing: existing.length, n: selected.length }) : t("onb.cat.selected", { n: selected.length })}</span>
       </h2>
       <div className="flex flex-wrap gap-2 mb-3">
         {ownedExtra.map((name) => (
-          <span key={`own-${name}`} title="Already added"
+          <span key={`own-${name}`} title={t("onb.alreadyAdded")}
             className="px-3 py-1.5 rounded-full text-sm border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400">
             ✓ {name}
           </span>
         ))}
-        {[...SUGGESTIONS[direction].filter((n) => !owned(n)), ...custom].map((name) => (
+        {[...suggestions.filter((n) => !owned(n)), ...custom].map((name) => (
           <button
             key={name}
             type="button"
@@ -65,7 +75,7 @@ function CategoryPicker({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
-          placeholder="Add your own…"
+          placeholder={t("onb.cat.addOwn")}
           maxLength={100}
           className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
@@ -75,7 +85,7 @@ function CategoryPicker({
           disabled={!input.trim()}
           className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 disabled:opacity-50"
         >
-          Add
+          {t("onb.add")}
         </button>
       </div>
     </div>
@@ -88,6 +98,7 @@ export default function CategoriesStep({
   onDone: () => void;
   existing?: { name: string; direction: Direction }[];
 }) {
+  const { t } = useI18n();
   const existingOf = (d: Direction) => existing.filter((c) => c.direction === d).map((c) => c.name);
   const hasExisting = existing.length > 0;
   const [expense, setExpense] = useState<string[]>([]);
@@ -110,11 +121,11 @@ export default function CategoriesStep({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? `Request failed (${res.status})`);
+        throw new Error(data.error ?? `${t("common.unknownError")} (${res.status})`);
       }
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t("common.unknownError"));
       setSaving(false);
     }
   }
@@ -124,11 +135,11 @@ export default function CategoriesStep({
   return (
     <>
       <p className="text-sm text-slate-500 text-center">
-        Start by choosing the categories you want to use for your transactions. You can change them later in Settings.
+        {t("onb.cat.intro")}
       </p>
 
-      <CategoryPicker title="Expense Categories" dot="bg-red-500" direction="EXPENSE" selected={expense} onChange={setExpense} existing={existingOf("EXPENSE")} />
-      <CategoryPicker title="Income Categories" dot="bg-emerald-500" direction="INCOME" selected={income} onChange={setIncome} existing={existingOf("INCOME")} />
+      <CategoryPicker title={t("onb.cat.expense")} dot="bg-red-500" direction="EXPENSE" selected={expense} onChange={setExpense} existing={existingOf("EXPENSE")} />
+      <CategoryPicker title={t("onb.cat.income")} dot="bg-emerald-500" direction="INCOME" selected={income} onChange={setIncome} existing={existingOf("INCOME")} />
 
       {error && <p className="text-sm text-red-500 text-center">{error}</p>}
 
@@ -139,7 +150,7 @@ export default function CategoriesStep({
           disabled={saving}
           className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50"
         >
-          {hasExisting ? "Skip — keep my current categories" : "Skip — use a general “UNKNOWN” category"}
+          {hasExisting ? t("onb.cat.skipKeep") : t("onb.cat.skip")}
         </button>
         <button
           type="button"
@@ -147,7 +158,7 @@ export default function CategoriesStep({
           disabled={saving || total === 0}
           className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium disabled:opacity-50"
         >
-          {saving ? "Saving…" : `${hasExisting ? "Add" : "Continue with"} ${total} categor${total === 1 ? "y" : "ies"}`}
+          {saving ? t("onb.saving") : t(hasExisting ? "onb.cat.add" : "onb.cat.continue", { n: total })}
         </button>
       </div>
     </>

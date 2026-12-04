@@ -1,10 +1,13 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
+
 export default function ImportStep({ onImport, onSkip }: { onImport: () => void; onSkip: () => void }) {
+  const { t } = useI18n();
   return (
     <>
       <p className="text-sm text-slate-500 text-center">
-        Almost done! Bring in your history by importing your bank statements, or skip and add transactions later.
+        {t("onb.imp.intro")}
       </p>
 
       <button
@@ -14,8 +17,8 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
       >
         <span className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-2xl">📥</span>
         <span className="flex-1">
-          <span className="block font-semibold text-slate-800 dark:text-slate-100">Import transactions</span>
-          <span className="block text-sm text-slate-500">Upload one or more CSV or PDF bank statements and choose the account each one belongs to.</span>
+          <span className="block font-semibold text-slate-800 dark:text-slate-100">{t("onb.imp.title")}</span>
+          <span className="block text-sm text-slate-500">{t("onb.imp.desc")}</span>
         </span>
         <span className="text-slate-400 text-xl" aria-hidden="true">→</span>
       </button>
@@ -23,7 +26,7 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
       <div className="flex justify-center">
         <button type="button" onClick={onSkip}
           className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
-          Skip — go to the dashboard
+          {t("onb.imp.skip")}
         </button>
       </div>
     </>

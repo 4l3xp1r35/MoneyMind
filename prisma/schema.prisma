@@ -1,10 +1,10 @@
 datasource db {
-	provider = "postgresql"
-	url      = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 generator client {
-	provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 enum Direction {
@@ -48,41 +48,44 @@ enum TradeDirection {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String?
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
   emailVerified DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
   passwordHash  String?
 
   // Relations
-  categories   Category[]
-  types        Type[]
-  transactions Transaction[]
-  assets       Asset[]
-  holdings     Holding[]
-  trades       Trade[]
-  budgets      Budget[]
-  goals        Goal[]
-  platforms    Platform[]
-  accounts     Account[]
-  sessions     Session[]
-  wallets      Wallet[]
-  categoryRules CategoryRule[]
+  categories       Category[]
+  types            Type[]
+  transactions     Transaction[]
+  assets           Asset[]
+  holdings         Holding[]
+  trades           Trade[]
+  budgets          Budget[]
+  goals            Goal[]
+  platforms        Platform[]
+  accounts         Account[]
+  sessions         Session[]
+  wallets          Wallet[]
+  categoryRules    CategoryRule[]
+  vehicles         Vehicle[]
+  chargingSessions ChargingSession[]
+  chargingExpenses ChargingExpense[]
 
   @@map("users")
 }
 
 model Wallet {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name      String
-  icon      String   @default("💳")
-  color     String   @default("#6366f1")
-  isDefault Boolean  @default(false)
+  icon      String  @default("💳")
+  color     String  @default("#6366f1")
+  isDefault Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -95,18 +98,18 @@ model Wallet {
 }
 
 model Account {
-  id                 String  @id @default(cuid())
-  userId             String
-  type               String
-  provider           String
-  providerAccountId  String
-  refresh_token      String? 
-  access_token       String? 
-  expires_at         Int? 
-  token_type         String? 
-  scope              String? 
-  id_token           String? 
-  session_state      String?
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -121,6 +124,7 @@ model Session {
   expires      DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@map("sessions")
 }
 
@@ -134,18 +138,18 @@ model VerificationToken {
 }
 
 model Category {
-  id        String     @id @default(cuid())
-  userId    String
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// Human label (e.g., "Salary", "Rent", "Groceries", "Dividends", "Broker Deposit")
-  name      String
+  name String
 
   /// Whether this category is for INCOME or EXPENSE flows
   direction Direction
 
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
   transactions Transaction[]
@@ -157,18 +161,18 @@ model Category {
 }
 
 model Type {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// Optional secondary classification (e.g., "Fixed", "Variable", "Recurring", "One-off")
-  name      String
+  name String
 
   /// Whether this type applies to income, expense, or both
-  appliesTo Flow      @default(BOTH)
+  appliesTo Flow @default(BOTH)
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
   transactions Transaction[]
@@ -178,115 +182,118 @@ model Type {
 }
 
 model Asset {
-  id         String      @id @default(cuid())
-  userId     String
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// Optional trading symbol/ticker (e.g., AAPL, BTC, VWCE)
-  symbol     String?
+  symbol String?
 
   /// Display name (e.g., "Apple Inc.", "Bitcoin", "Vanguard FTSE All-World UCITS")
-  name       String
+  name String
 
   assetClass AssetClass
 
   /// ISO 4217 currency code of pricing (e.g., "EUR", "USD")
-  currency   String      @default("EUR")
+  currency String @default("EUR")
 
-  metadata   Json?
+  metadata Json?
 
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  holdings      Holding[]
-  trades        Trade[]
-  transactions  Transaction[]
+  holdings     Holding[]
+  trades       Trade[]
+  transactions Transaction[]
 
   @@unique([userId, symbol, assetClass])
   @@index([userId, assetClass])
 }
 
 model Holding {
-  id         String          @id @default(cuid())
-  userId     String
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  assetId    String
-  asset      Asset           @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   /// Current position size (sum of lots if you later model them)
-  quantity   Decimal         @db.Decimal(38, 18)
+  quantity Decimal @db.Decimal(38, 18)
 
   /// Average cost per unit (in Asset.currency)
-  avgCost    Decimal         @db.Decimal(19, 6)
+  avgCost Decimal @db.Decimal(19, 6)
 
   /// Where this position is held, e.g. "bybit", "mexc", "trading212", "ibkr", "other"
-  platform    String          @default("other")
+  platform String @default("other")
 
   /// Optional override ticker for price lookup (e.g. "USOIL_USDT" for OIL(WTI)USDT on MEXC futures)
   priceSymbol String?
 
   /// Leverage factor: null = 1x (no leverage), 2 = 2×, 3 = 3×, -1 = inverse, -2 = −2×, etc.
-  leverage   Int?
+  leverage Int?
 
-  valuation  ValuationMethod @default(FIFO)
+  valuation ValuationMethod @default(FIFO)
 
-  openedAt   DateTime        @default(now())
-  updatedAt  DateTime        @updatedAt
+  openedAt  DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, assetId, platform])
   @@index([userId])
 }
 
 model Transaction {
-  id          String     @id @default(cuid())
-  userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  categoryId  String
-  category    Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
-  typeId      String?
-  type        Type?      @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  typeId String?
+  type   Type?   @relation(fields: [typeId], references: [id], onDelete: SetNull)
 
   /// Positive numbers; use `direction` to know if it's an inflow or outflow
-  amount      Decimal    @db.Decimal(19, 4)
+  amount Decimal @db.Decimal(19, 4)
 
   /// Denormalized for fast filtering; should match `category.direction`
-  direction   Direction
+  direction Direction
 
-  occurredAt  DateTime   @default(now())
+  occurredAt  DateTime @default(now())
   description String?
 
   // --- OPTIONAL: link transactions to assets for trades/dividends ---
-  assetId     String?    // Set for trades or dividends/interest tied to an asset
-  asset       Asset?     @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  assetId String? // Set for trades or dividends/interest tied to an asset
+  asset   Asset?  @relation(fields: [assetId], references: [id], onDelete: SetNull)
 
   /// Use when `assetId` is set (e.g., trades). For dividends, leave null.
-  units       Decimal?    @db.Decimal(38, 18) // quantity bought/sold
-  unitPrice   Decimal?    @db.Decimal(19, 6)  // price per unit in Asset.currency
-  fees        Decimal?    @db.Decimal(19, 6)  // commissions, taxes, etc.
+  units     Decimal? @db.Decimal(38, 18) // quantity bought/sold
+  unitPrice Decimal? @db.Decimal(19, 6) // price per unit in Asset.currency
+  fees      Decimal? @db.Decimal(19, 6) // commissions, taxes, etc.
 
   /// Recurring transaction settings
-  recurrence      Recurrence? // null = one-off
-  nextOccurrence  DateTime?   // when to spawn the next copy
+  recurrence     Recurrence? // null = one-off
+  nextOccurrence DateTime? // when to spawn the next copy
 
   /// If generated from a recurring source, points back to the template
-  parentId    String?
-  parent      Transaction?  @relation("RecurringChildren", fields: [parentId], references: [id], onDelete: SetNull)
-  children    Transaction[] @relation("RecurringChildren")
+  parentId String?
+  parent   Transaction?  @relation("RecurringChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children Transaction[] @relation("RecurringChildren")
 
   /// Wallet this transaction belongs to (null = legacy/main account)
-  walletId    String?
-  wallet      Wallet?       @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  walletId String?
+  wallet   Wallet? @relation(fields: [walletId], references: [id], onDelete: SetNull)
 
   /// Transfer between wallets — both legs share the same transferId and are excluded from stats
-  isTransfer  Boolean       @default(false)
-  transferId  String?
+  isTransfer Boolean @default(false)
+  transferId String?
 
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  /// Set when this expense was created from a vehicle's monthly charging cost
+  chargingExpense ChargingExpense?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, occurredAt])
   @@index([userId, direction, occurredAt])
@@ -298,26 +305,26 @@ model Transaction {
 }
 
 model Platform {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// "bybit" | "mexc" | "trading212" | "ibkr"
-  name      String
+  name String
 
   /// User-defined label e.g. "Bybit Main", "T212 ISA"
-  label     String
+  label String
 
   /// AES-256-GCM encrypted API key
-  apiKey    String
+  apiKey String
 
   /// AES-256-GCM encrypted API secret (null for platforms that don't need one)
   apiSecret String?
 
   /// Extra config: e.g. { "mode": "live" } for Trading 212
-  extra     Json?
+  extra Json?
 
-  isEnabled Boolean  @default(true)
+  isEnabled Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -327,71 +334,72 @@ model Platform {
 }
 
 model Budget {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   /// Monthly spending limit
-  amount     Decimal  @db.Decimal(19, 4)
+  amount Decimal @db.Decimal(19, 4)
 
   /// "YYYY-MM" — e.g. "2025-03"
-  month      String
+  month String
 
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, categoryId, month])
   @@index([userId, month])
 }
+
 model Goal {
-  id           String    @id @default(cuid())
-  userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name         String
   emoji        String    @default("🎯")
   targetAmount Decimal   @db.Decimal(19, 4)
-  savedAmount  Decimal   @db.Decimal(19, 4) @default(0)
+  savedAmount  Decimal   @default(0) @db.Decimal(19, 4)
   deadline     DateTime?
   color        String    @default("#6366f1")
 
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@map("goals")
 }
 
 model Trade {
-  id        String         @id @default(cuid())
-  userId    String
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  assetId   String
-  asset     Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  assetId String
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   direction TradeDirection
 
   /// Number of units bought or sold (always positive)
-  quantity  Decimal        @db.Decimal(38, 18)
+  quantity Decimal @db.Decimal(38, 18)
 
   /// Price per unit at execution (in asset currency)
-  price     Decimal        @db.Decimal(19, 6)
+  price Decimal @db.Decimal(19, 6)
 
   /// Commission / fees
-  fees      Decimal        @db.Decimal(19, 6) @default(0)
+  fees Decimal @default(0) @db.Decimal(19, 6)
 
   /// Platform/broker where the trade was executed
-  platform  String         @default("other")
+  platform String @default("other")
 
-  tradedAt  DateTime       @default(now())
-  notes     String?
+  tradedAt DateTime @default(now())
+  notes    String?
 
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, assetId, tradedAt])
   @@index([userId, tradedAt])
@@ -401,20 +409,88 @@ model Trade {
 /// Auto-categorization rule used by the import: if a transaction description
 /// contains `pattern` (case-insensitive), it gets `categoryId`.
 model CategoryRule {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   /// Lower-cased substring to look for in the description
-  pattern    String
+  pattern String
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, pattern])
   @@index([userId])
   @@map("category_rules")
+}
+
+model Vehicle {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name     String
+  /// Price paid per kWh (EUR), used to cost the charging sessions
+  kwhPrice Decimal @default(0) @db.Decimal(10, 4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chargingSessions ChargingSession[]
+  expenses         ChargingExpense[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("vehicles")
+}
+
+/// One charging session imported from a charger export (e.g. VDL POWER .xlsx)
+model ChargingSession {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  startAt     DateTime
+  endAt       DateTime?
+  durationMin Int
+  energyKwh   Decimal   @db.Decimal(10, 3)
+  deviceId    String?
+  cardNo      String?
+  source      String    @default("VDL POWER")
+
+  createdAt DateTime @default(now())
+
+  /// Re-importing the same export doesn't duplicate sessions
+  @@unique([vehicleId, startAt])
+  @@index([userId, startAt])
+  @@map("charging_sessions")
+}
+
+/// Links a vehicle's charging cost for one month to the expense transaction created from it,
+/// so the month can be re-synced instead of duplicated. Deleting the transaction removes the link.
+model ChargingExpense {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId     String
+  vehicle       Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  transactionId String      @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  /// "YYYY-MM" in the user's local calendar
+  month     String
+  energyKwh Decimal @db.Decimal(12, 3)
+  amount    Decimal @db.Decimal(19, 4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([vehicleId, month])
+  @@index([userId])
+  @@map("charging_expenses")
 }

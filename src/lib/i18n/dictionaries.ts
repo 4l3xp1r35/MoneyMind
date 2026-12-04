@@ -13,6 +13,12 @@ const en = {
   "nav.goals": "Goals",
   "nav.investments": "Investments",
   "nav.settings": "Settings",
+  "nav.vehicles": "Vehicles",
+  "nav.soon": "Soon",
+  "vehicles.title": "Vehicles",
+  "vehicles.comingSoon": "Coming soon",
+  "vehicles.description": "Track your vehicles' costs — fuel, insurance, maintenance, taxes and more — all in one place.",
+  "vehicles.back": "Back to dashboard",
 
   // user menu
   "menu.profile": "Profile & account",
@@ -149,6 +155,12 @@ const pt: Record<MessageKey, string> = {
   "nav.goals": "Objetivos",
   "nav.investments": "Investimentos",
   "nav.settings": "Definições",
+  "nav.vehicles": "Veículos",
+  "nav.soon": "Em breve",
+  "vehicles.title": "Veículos",
+  "vehicles.comingSoon": "Brevemente",
+  "vehicles.description": "Acompanha os custos dos teus veículos — combustível, seguro, manutenção, impostos e mais — tudo num só lugar.",
+  "vehicles.back": "Voltar ao painel",
 
   "menu.profile": "Perfil e conta",
   "menu.theme": "Tema",

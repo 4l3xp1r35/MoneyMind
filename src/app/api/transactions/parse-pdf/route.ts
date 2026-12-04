@@ -28,6 +28,10 @@ interface ParsedRow {
   direction?: "INCOME" | "EXPENSE";
   /** Movement between the user's own accounts (e.g. currency exchange) — imported unselected by default. */
   internal?: boolean;
+  /** Statement section the row belongs to, for statements covering several accounts (e.g. "Conta Pessoal (USD)"). */
+  account?: string;
+  /** Both legs of the same internal movement share this id, so they can be imported as one transfer. */
+  pairId?: string;
 }
 
 /** Runs every known statement layout and keeps the one that finds the most transactions. */
@@ -116,31 +120,37 @@ const RV_MONTHS: Record<string, number> = {
 };
 const RV_DATE_RE = /^(\d{1,2}) de ([a-zç]{3})\. de (\d{4})\b/i;
 const RV_ROW_RE  = /^(\d{1,2}) de ([a-zç]{3})\. de (\d{4})\s+(.+?)\s+(-?\d{1,3}(?:\.\d{3})*,\d{2})€\s+(?:-?[\d.]+,\d{2}\S\s+)?-?\d{1,3}(?:\.\d{3})*,\d{2}€/i;
+const RV_ACCOUNT_RE = /^Conta\s.+\([A-Z]{3}\)$/;  // section heading, e.g. "Conta Pessoal (EUR)"
 const RV_CATEGORIES = /\s+(Comerciante|Carregar|Câmbio|Outros|Transferências?|Reembolso|Levantamento|Juros|Taxas?|Investimentos?|Cashback|Poupança|Recompensas?)$/i;
 
 function extractRowsRevolut(text: string): ParsedRow[] {
   if (!/Revolut/i.test(text)) return [];
 
   // Rebuild one record per movement: a record starts at a date line; wrapped lines join it
-  const records: string[] = [];
+  const records: { text: string; account?: string }[] = [];
   let current: string | null = null;
+  let account: string | undefined;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
-    if (RV_DATE_RE.test(line)) {
-      if (current) records.push(current);
+    if (RV_ACCOUNT_RE.test(line)) {
+      if (current) records.push({ text: current, account });
+      current = null;
+      account = line;
+    } else if (RV_DATE_RE.test(line)) {
+      if (current) records.push({ text: current, account });
       current = line;
     } else if (/^Total\b/.test(line)) {
-      if (current) records.push(current);
+      if (current) records.push({ text: current, account });
       current = null;
     } else if (current !== null) {
       current += " " + line;
     }
   }
-  if (current) records.push(current);
+  if (current) records.push({ text: current, account });
 
   const rows: ParsedRow[] = [];
-  for (const rec of records) {
+  for (const { text: rec, account } of records) {
     // Page header "1 de jan. de 2026 - 4 de dez. de 2026" is a period, not a movement
     if (/^\d{1,2} de [a-zç]{3}\. de \d{4}\s+-\s+\d/i.test(rec)) continue;
     const m = rec.match(RV_ROW_RE);
@@ -163,9 +173,32 @@ function extractRowsRevolut(text: string): ParsedRow[] {
       description: description.slice(0, 300),
       direction: signed < 0 ? "EXPENSE" : "INCOME",
       internal: /^Conversão cambial/i.test(description),
+      account,
     });
   }
+
+  pairInternalMoves(rows);
   return rows;
+}
+
+/**
+ * Links the two legs of each currency exchange: same day, same description, opposite
+ * directions, different accounts. Amounts differ slightly (exchange spread), so each
+ * outgoing leg takes the closest incoming one.
+ */
+function pairInternalMoves(rows: ParsedRow[]) {
+  let n = 0;
+  const open = rows.filter((r) => r.internal && r.account && r.direction);
+  for (const out of open) {
+    if (out.direction !== "EXPENSE" || out.pairId) continue;
+    let best: ParsedRow | undefined;
+    for (const inc of open) {
+      if (inc.pairId || inc.direction !== "INCOME" || inc.account === out.account) continue;
+      if (inc.date !== out.date || inc.description !== out.description) continue;
+      if (!best || Math.abs(inc.amount - out.amount) < Math.abs(best.amount - out.amount)) best = inc;
+    }
+    if (best) out.pairId = best.pairId = `pair-${++n}`;
+  }
 }
 
 // ── Layout: DD-MM-YYYY dates with Portuguese amounts (1.234,56) ────────────────

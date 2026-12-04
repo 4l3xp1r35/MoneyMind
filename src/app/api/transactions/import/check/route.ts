@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 
-interface CheckRow { date: string; amount: number; description?: string }
+interface CheckRow { date: string; amount: number; description?: string; walletId?: string }
 
 export interface DuplicateMatch {
   id: string;
@@ -37,32 +37,42 @@ export async function POST(request: NextRequest) {
   const to   = new Date(`${days[days.length - 1]}T00:00:00.000Z`);
   to.setUTCDate(to.getUTCDate() + 1);
 
-  // Only the target account counts: the same amount on the same day in another account
+  // Only the row's account counts: the same amount on the same day in another account
   // (e.g. the bank debit for a Revolut top-up) is a different movement, not a duplicate.
-  // Legacy transactions without an account belong to the default one.
-  let walletWhere = {};
-  if (walletId) {
-    const w = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true, isDefault: true } });
-    if (!w || w.userId !== session.user.id) return NextResponse.json({ error: "Account not found" }, { status: 404 });
-    walletWhere = w.isDefault ? { OR: [{ walletId }, { walletId: null }] } : { walletId };
-  }
+  // Each row may name its own account (statements covering several accounts); otherwise the
+  // request's walletId; with neither, any account matches. Legacy rows without an account
+  // belong to the default one.
+  const rowWallet = (r: CheckRow) => r.walletId || walletId || null;
+  const walletIds = [...new Set(rows.map(rowWallet).filter((w): w is string => !!w))];
+  const owned = await prisma.wallet.findMany({ where: { id: { in: walletIds }, userId: session.user.id }, select: { id: true } });
+  if (owned.length !== walletIds.length) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  const defaultWallet = await prisma.wallet.findFirst({ where: { userId: session.user.id, isDefault: true }, select: { id: true } });
 
+  const anyAccount = rows.some((r) => !rowWallet(r));
   const existing = await prisma.transaction.findMany({
-    where: { userId: session.user.id, occurredAt: { gte: from, lt: to }, ...walletWhere },
-    select: { id: true, amount: true, occurredAt: true, description: true, direction: true, isTransfer: true, recurrence: true, category: { select: { name: true } } },
+    where: {
+      userId: session.user.id,
+      occurredAt: { gte: from, lt: to },
+      ...(anyAccount ? {} : { OR: [{ walletId: { in: walletIds } }, ...(defaultWallet && walletIds.includes(defaultWallet.id) ? [{ walletId: null }] : [])] }),
+    },
+    select: { id: true, amount: true, occurredAt: true, description: true, direction: true, isTransfer: true, recurrence: true, walletId: true, category: { select: { name: true } } },
   });
 
-  // Bucket existing transactions by "day|amount"
+  // Bucket existing transactions by "account|day|amount" (and "*|day|amount" for rows without an account)
   const buckets = new Map<string, typeof existing>();
-  for (const t of existing) {
-    const key = `${t.occurredAt.toISOString().slice(0, 10)}|${amountKey(Number(t.amount))}`;
+  const push = (key: string, t: (typeof existing)[number]) => {
     const list = buckets.get(key);
     if (list) list.push(t); else buckets.set(key, [t]);
+  };
+  for (const t of existing) {
+    const dayAmount = `${t.occurredAt.toISOString().slice(0, 10)}|${amountKey(Number(t.amount))}`;
+    push(`${t.walletId ?? defaultWallet?.id ?? ""}|${dayAmount}`, t);
+    if (anyAccount) push(`*|${dayAmount}`, t);
   }
 
   const matches: (DuplicateMatch | null)[] = rows.map((r) => {
     if (!r.date || !(r.amount > 0)) return null;
-    const list = buckets.get(`${r.date.slice(0, 10)}|${amountKey(r.amount)}`);
+    const list = buckets.get(`${rowWallet(r) ?? "*"}|${r.date.slice(0, 10)}|${amountKey(r.amount)}`);
     if (!list || list.length === 0) return null;
     // Prefer an exact description match; otherwise take the first candidate
     const desc = norm(r.description);

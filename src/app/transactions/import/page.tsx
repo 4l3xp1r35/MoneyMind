@@ -21,6 +21,29 @@ interface ReviewRow {
   rule?: string;             // pattern of the auto-category rule that matched
   duplicate?: DuplicateMatch; // an existing transaction with the same day + amount
   replace?: boolean;         // import by overwriting `duplicate` instead of adding a new one
+  sourceAccount?: string;    // statement section, for statements covering several accounts (e.g. "Conta Pessoal (USD)")
+  pairId?: string;           // both legs of an internal movement (currency exchange) → imported as one transfer
+}
+
+/** A row can be imported: transfer legs need no category, everything else does. */
+const hasCategory = (r: ReviewRow) => !!r.pairId || !!r.categoryId;
+
+/**
+ * Keeps transfer pairs consistent: a leg whose partner is gone becomes a normal row,
+ * and both legs share one selected state (unselected if either side is a duplicate).
+ */
+function syncPairs(rows: ReviewRow[]): ReviewRow[] {
+  const legs = new Map<string, number[]>();
+  rows.forEach((r, i) => { if (r.pairId) legs.set(r.pairId, [...(legs.get(r.pairId) ?? []), i]); });
+  return rows.map((r) => {
+    if (!r.pairId) return r;
+    const idx = legs.get(r.pairId)!;
+    if (idx.length !== 2) return { ...r, pairId: undefined, selected: false };
+    const [a, b] = idx.map((k) => rows[k]);
+    if (a.imported || b.imported) return r;
+    const selected = a.selected && b.selected && !a.duplicate && !b.duplicate;
+    return r.selected === selected ? r : { ...r, selected };
+  });
 }
 
 interface DuplicateMatch {
@@ -133,7 +156,9 @@ export default function ImportPage() {
   // target account for the whole import
   const [wallets,      setWallets]      = useState<Wallet[]>([]);
   const [walletId,     setWalletId]     = useState("");
-  const [showNewWallet, setShowNewWallet] = useState(false);
+  // statements with several accounts (Revolut EUR + USD): statement section → app account
+  const [accountMap,   setAccountMap]   = useState<Record<string, string>>({});
+  const [newWalletFor, setNewWalletFor] = useState<string | null>(null); // section the "+ New account" form is for ("" = main picker)
   const [newWalletName, setNewWalletName] = useState("");
   const [savingWallet,  setSavingWallet]  = useState(false);
   const [categoryId, setCategoryId] = useState(""); // bulk "apply to selected" category in the review step
@@ -215,24 +240,29 @@ export default function ImportPage() {
   }
 
   /** Flags rows that already exist in the account; those start deselected so they aren't imported twice. */
-  async function markDuplicates(rows: ReviewRow[], targetWallet: string = walletId): Promise<ReviewRow[]> {
+  /** App account a row goes to: its statement section's mapping, else the main picker. */
+  function walletOf(r: ReviewRow, map: Record<string, string> = accountMap, fallback: string = walletId) {
+    return (r.sourceAccount && map[r.sourceAccount]) || fallback;
+  }
+
+  async function markDuplicates(rows: ReviewRow[], targetWallet: string = walletId, map: Record<string, string> = accountMap): Promise<ReviewRow[]> {
     try {
       const res = await fetch("/api/transactions/import/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description })),
+          rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description, walletId: walletOf(r, map, targetWallet) || undefined })),
           walletId: targetWallet || undefined,
         }),
       });
       if (!res.ok) return rows;
       const { matches } = (await res.json()) as { matches: (DuplicateMatch | null)[] };
-      return rows.map((r, i) => {
+      return syncPairs(rows.map((r, i) => {
         if (r.imported) return r;
         const dup = matches[i] ?? undefined;
         if (dup && r.duplicate?.id === dup.id) return { ...r, duplicate: dup }; // same match as before: keep skip/replace choice
         return dup ? { ...r, duplicate: dup, replace: false, selected: false } : { ...r, duplicate: undefined, replace: false };
-      });
+      }));
     } catch { return rows; }
   }
 
@@ -252,7 +282,7 @@ export default function ImportPage() {
       ? rows.filter((r) => r.imported || !r.duplicate)
       : rows.map((r) => {
           if (r.imported || !r.duplicate) return r;
-          const replace = action === "replace" && r.duplicate.replaceable;
+          const replace = action === "replace" && r.duplicate.replaceable && !r.pairId;
           return { ...r, replace, selected: replace };
         }));
   }
@@ -265,7 +295,7 @@ export default function ImportPage() {
   async function handleFile(file: File) {
     setFileError(null);
     // A new file starts over: previous review work belongs to the old file
-    setReviewRows([]); setReviewKey(""); setMaxStep(1); setLastBatch(null); setTotalImported(0);
+    setReviewRows([]); setReviewKey(""); setMaxStep(1); setLastBatch(null); setTotalImported(0); setAccountMap({});
     setFileName(file.name);
     const isPdfFile = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
     setIsPdf(isPdfFile);
@@ -292,16 +322,30 @@ export default function ImportPage() {
         });
         const data = await res.json();
         if (!res.ok) { setFileError(`Failed to parse PDF (${res.status}): ${data.error ?? "Unknown error"}`); return; }
-        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean }[]).map((r) => ({
+        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean; account?: string; pairId?: string }[]).map((r) => ({
           date:              isoToInputDate(r.date),
           amount:            r.amount.toFixed(2),
           description:       r.description,
           categoryId:        "",
           direction:         r.direction ?? direction,
           detectedDirection: r.direction,
-          selected:          !r.internal, // own-account moves (e.g. currency exchange) start unticked
+          // own-account moves start unticked, unless both legs were found → imported as a transfer
+          selected:          !r.internal || !!r.pairId,
+          sourceAccount:     r.account,
+          pairId:            r.pairId,
         }));
         setPdfMeta({ pages: data.pageCount, detected: rows.length });
+        // Several statement accounts: suggest an app account whose name has the same currency (e.g. "Revolut USD")
+        const sections = [...new Set(rows.map((r) => r.sourceAccount).filter((a): a is string => !!a))];
+        const map: Record<string, string> = {};
+        if (sections.length > 1) {
+          for (const sec of sections) {
+            const cur = sec.match(/\(([A-Z]{3})\)/)?.[1];
+            const match = cur && wallets.find((w) => new RegExp(`\\b${cur}\\b`, "i").test(w.name));
+            map[sec] = match ? match.id : walletId;
+          }
+        }
+        setAccountMap(map);
         setReviewRows(rows);
         setStep(2); // PDF → configure step
         setMaxStep(2);
@@ -392,11 +436,15 @@ export default function ImportPage() {
   }
 
   function updateRow(i: number, field: keyof ReviewRow, value: string | boolean) {
-    setReviewRows((rows) => rows.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+    setReviewRows((rows) => {
+      // Ticking one leg of a transfer ticks the other one too
+      const pair = field === "selected" ? rows[i]?.pairId : undefined;
+      return rows.map((r, idx) => idx === i || (pair && r.pairId === pair && !r.imported) ? { ...r, [field]: value } : r);
+    });
   }
 
   function deleteRow(i: number) {
-    setReviewRows((rows) => rows.filter((_, idx) => idx !== i));
+    setReviewRows((rows) => syncPairs(rows.filter((_, idx) => idx !== i)));
   }
 
   function toggleAll(val: boolean) {
@@ -409,15 +457,16 @@ export default function ImportPage() {
         return { ...r, selected: val };
       })
     );
+    setReviewRows((rows) => syncPairs(rows));
   }
 
   function removeSelected() {
-    setReviewRows((rows) => rows.filter((r) => r.imported || !r.selected));
+    setReviewRows((rows) => syncPairs(rows.filter((r) => r.imported || !r.selected)));
   }
 
   const selectedRows  = reviewRows.filter((r) => r.selected && !r.imported);
   const bulkDir       = categories.find((c) => c.id === categoryId)?.direction;
-  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir).length : 0;
+  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir && !r.pairId).length : 0;
   const remainingRows = reviewRows.filter((r) => !r.imported);
   const pendingDups   = remainingRows.filter((r) => r.duplicate);
   const replacingDups = pendingDups.filter((r) => r.replace);
@@ -434,7 +483,7 @@ export default function ImportPage() {
       if (dateFrom && (!r.date || r.date < dateFrom)) return false;
       if (dateTo   && (!r.date || r.date > dateTo))   return false;
       if (filterCat === "dup") return !!r.duplicate && !r.imported;
-      if (filterCat === "none" && r.categoryId) return false;
+      if (filterCat === "none" && hasCategory(r)) return false;
       if (filterCat !== "all" && filterCat !== "none" && r.categoryId !== filterCat) return false;
       return true;
     });
@@ -442,14 +491,14 @@ export default function ImportPage() {
   // ── import ────────────────────────────────────────────────────────────────
 
   async function handleImport() {
-    const validSelected = selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date && r.categoryId);
+    const validSelected = selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
     if (validSelected.length === 0) return alert("No valid rows selected. Make sure each selected row has a category.");
 
     // track which original indices are being imported
     const importingIndices = new Set(
       reviewRows
         .map((r, i) => ({ r, i }))
-        .filter(({ r }) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && r.categoryId)
+        .filter(({ r }) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r))
         .map(({ i }) => i)
     );
 
@@ -465,7 +514,9 @@ export default function ImportPage() {
             description: r.description,
             categoryId:  r.categoryId,
             direction:   r.direction,
-            ...(r.duplicate && r.replace ? { replaceId: r.duplicate.id } : {}),
+            walletId:    walletOf(r) || undefined,
+            ...(r.pairId ? { pairId: r.pairId } : {}),
+            ...(r.duplicate && r.replace && !r.pairId ? { replaceId: r.duplicate.id } : {}),
           })),
           walletId: walletId || undefined,
         }),
@@ -505,7 +556,7 @@ export default function ImportPage() {
   const selectCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 
   async function handleCreateWallet() {
-    if (!newWalletName.trim()) return;
+    if (!newWalletName.trim() || newWalletFor === null) return;
     setSavingWallet(true);
     try {
       const res = await fetch("/api/wallets", {
@@ -516,54 +567,97 @@ export default function ImportPage() {
       const data = await res.json();
       if (!res.ok) { alert(data.error ?? "Failed to create account"); return; }
       setWallets((prev) => [...prev, data]);
-      await changeWallet(data.id);
+      if (newWalletFor) await changeSectionWallet(newWalletFor, data.id);
+      else await changeWallet(data.id);
       setNewWalletName("");
-      setShowNewWallet(false);
+      setNewWalletFor(null);
     } finally { setSavingWallet(false); }
   }
 
   /** In the review step, duplicates depend on the account, so switching re-checks them. */
-  async function changeWallet(id: string) {
-    setWalletId(id);
+  async function recheck(target: string, map: Record<string, string>) {
     if (step !== 3) return;
     setCheckingDups(true);
-    try { setReviewRows(await markDuplicates(reviewRows, id)); }
+    try { setReviewRows(await markDuplicates(reviewRows, target, map)); }
     finally { setCheckingDups(false); }
   }
 
-  const accountPicker = (
-    <div>
-      <label className="block text-xs font-medium text-slate-500 mb-1">Account</label>
+  async function changeWallet(id: string) {
+    setWalletId(id);
+    await recheck(id, accountMap);
+  }
+
+  async function changeSectionWallet(section: string, id: string) {
+    const map = { ...accountMap, [section]: id };
+    setAccountMap(map);
+    await recheck(walletId, map);
+  }
+
+  const sections = Object.keys(accountMap);
+  const hasPairs = reviewRows.some((r) => r.pairId && !r.imported);
+  const sameAccountForAll = sections.length > 1 && new Set(sections.map((sec) => accountMap[sec])).size === 1;
+
+  function walletSelect(value: string, onChange: (id: string) => void, target: string) {
+    return (
       <div className="flex items-center gap-2 flex-wrap">
-        <select value={walletId} onChange={(e) => changeWallet(e.target.value)} disabled={checkingDups} className={`${selectCls} flex-1 min-w-40`}>
+        <select value={value} onChange={(e) => onChange(e.target.value)} disabled={checkingDups} className={`${selectCls} flex-1 min-w-40`}>
           {wallets.length === 0 && <option value="">Loading accounts…</option>}
           {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}{w.isDefault ? " (default)" : ""}</option>)}
         </select>
-        {!showNewWallet && (
-          <button onClick={() => setShowNewWallet(true)}
+        {newWalletFor !== target && (
+          <button onClick={() => { setNewWalletFor(target); setNewWalletName(""); }}
             className="px-3 py-2 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors">
             + New account
           </button>
         )}
+        {newWalletFor === target && (
+          <div className="flex items-center gap-2 w-full flex-wrap">
+            <input autoFocus type="text" value={newWalletName} onChange={(e) => setNewWalletName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleCreateWallet(); if (e.key === "Escape") setNewWalletFor(null); }}
+              placeholder="Account name (e.g. Revolut USD)" className={`${selectCls} flex-1 min-w-40`} />
+            <button onClick={handleCreateWallet} disabled={!newWalletName.trim() || savingWallet}
+              className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors">
+              {savingWallet ? "Saving…" : "Create"}
+            </button>
+            <button onClick={() => setNewWalletFor(null)} className="text-xs text-slate-400 hover:underline">Cancel</button>
+          </div>
+        )}
       </div>
-      {showNewWallet && (
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <input autoFocus type="text" value={newWalletName} onChange={(e) => setNewWalletName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") handleCreateWallet(); if (e.key === "Escape") setShowNewWallet(false); }}
-            placeholder="Account name (e.g. Revolut)" className={`${selectCls} flex-1 min-w-40`} />
-          <button onClick={handleCreateWallet} disabled={!newWalletName.trim() || savingWallet}
-            className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors">
-            {savingWallet ? "Saving…" : "Create"}
-          </button>
-          <button onClick={() => setShowNewWallet(false)} className="text-xs text-slate-400 hover:underline">Cancel</button>
+    );
+  }
+
+  const accountPicker = sections.length > 1 ? (
+    <div className="space-y-3">
+      <div>
+        <p className="block text-xs font-medium text-slate-500">Accounts</p>
+        <p className="text-xs text-slate-400">This statement has {sections.length} accounts. Choose where each one goes; duplicates are checked per account.</p>
+      </div>
+      {sections.map((sec) => (
+        <div key={sec}>
+          <label className="block text-xs text-slate-500 mb-1">
+            {sec} <span className="text-slate-400">· {reviewRows.filter((r) => r.sourceAccount === sec).length} rows</span>
+          </label>
+          {walletSelect(accountMap[sec], (id) => changeSectionWallet(sec, id), sec)}
         </div>
+      ))}
+      {hasPairs && (
+        <p className={`text-xs ${sameAccountForAll ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}>
+          {sameAccountForAll
+            ? "Currency exchanges become transfers between these accounts — with both going to the same account they cancel out. Pick a different account for each to track each balance."
+            : "Currency exchanges between them are imported as transfers (they don't count as income or expense)."}
+        </p>
       )}
+    </div>
+  ) : (
+    <div>
+      <label className="block text-xs font-medium text-slate-500 mb-1">Account</label>
+      {walletSelect(walletId, changeWallet, "")}
       <p className="text-xs text-slate-400 mt-1">All imported transactions go to this account. Duplicates are checked against it only.</p>
     </div>
   );
 
   function reset() {
-    setStep(1); setMaxStep(1); setFileName(""); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
+    setStep(1); setMaxStep(1); setFileName(""); setAccountMap({}); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
     setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all"); setDateFrom(""); setDateTo("");
     setLastBatch(null); setTotalImported(0); setDone(false);
     if (fileRef.current) fileRef.current.value = "";
@@ -846,7 +940,7 @@ export default function ImportPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 <div>
                   <p>
-                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in {wallets.find((w) => w.id === walletId)?.name ?? "this account"} (same date and amount).
+                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in {sections.length > 1 ? "the chosen accounts" : wallets.find((w) => w.id === walletId)?.name ?? "this account"} (same date and amount).
                   </p>
                   <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
                     {replacingDups.length > 0
@@ -928,7 +1022,7 @@ export default function ImportPage() {
                     if (!categoryId || !bulkDir) return;
                     // Only rows of the category's direction — an expense category never turns income into expense
                     setReviewRows((rows) => rows.map((r) =>
-                      r.selected && !r.imported && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
+                      r.selected && !r.imported && !r.pairId && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
                     ));
                   }}
                   disabled={!categoryId || bulkTargets === 0}
@@ -1177,8 +1271,8 @@ export default function ImportPage() {
                       <td className="px-2 py-1.5 align-middle">
                         <div className="flex items-center gap-1">
                           <button
-                            onClick={() => !r.imported && toggleRowDirection(i)}
-                            disabled={r.imported}
+                            onClick={() => !r.imported && !r.pairId && toggleRowDirection(i)}
+                            disabled={r.imported || !!r.pairId}
                             title={`${r.direction === "EXPENSE" ? "Expense" : "Income"}${r.detectedDirection ? " (read from the statement)" : ""} — click to switch`}
                             className={`shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
                               r.direction === "EXPENSE"
@@ -1219,7 +1313,7 @@ export default function ImportPage() {
                             >
                               {r.replace ? "↻ Replaces" : "Already exists"}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
                             </span>
-                            {r.duplicate.replaceable ? (
+                            {r.duplicate.replaceable && !r.pairId ? (
                               <button
                                 onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, replace: !x.replace, selected: !x.replace } : x))}
                                 className="shrink-0 text-[11px] font-medium text-amber-700 dark:text-amber-300 underline"
@@ -1233,8 +1327,18 @@ export default function ImportPage() {
                         )}
                       </td>
 
-                      {/* Category — only categories of this row's direction */}
+                      {/* Category — only categories of this row's direction; transfer legs need none */}
                       <td className="px-2 py-1.5 align-middle overflow-hidden">
+                        {r.pairId ? (() => {
+                          const other = reviewRows.find((x) => x.pairId === r.pairId && x !== reviewRows[i]);
+                          const otherWallet = other && wallets.find((w) => w.id === walletOf(other));
+                          return (
+                            <span title="Currency exchange between your own accounts — imported as a transfer, not as income/expense"
+                              className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 truncate">
+                              ⇄ Transfer {r.direction === "EXPENSE" ? "to" : "from"} {otherWallet?.name ?? other?.sourceAccount ?? "other account"}
+                            </span>
+                          );
+                        })() : (
                         <div className="flex items-center gap-1 min-w-0">
                           <select
                             value={r.categoryId}
@@ -1268,6 +1372,7 @@ export default function ImportPage() {
                             ) : null;
                           })()}
                         </div>
+                        )}
                       </td>
 
                       {/* Delete */}
@@ -1305,15 +1410,15 @@ export default function ImportPage() {
             </div>
             <button
               onClick={handleImport}
-              disabled={importing || !selectedRows.some((r) => r.categoryId)}
+              disabled={importing || !selectedRows.some(hasCategory)}
               className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {importing ? "Importing…" : `Import ${selectedRows.length} Selected`}
             </button>
           </div>
-          {selectedRows.some((r) => !r.categoryId) && (
+          {selectedRows.some((r) => !hasCategory(r)) && (
             <p className="text-xs text-amber-600 dark:text-amber-400 text-right">
-              {selectedRows.filter((r) => !r.categoryId).length} selected row{selectedRows.filter((r) => !r.categoryId).length !== 1 ? "s" : ""} still need a category
+              {selectedRows.filter((r) => !hasCategory(r)).length} selected row{selectedRows.filter((r) => !hasCategory(r)).length !== 1 ? "s" : ""} still need a category
             </p>
           )}
         </div>

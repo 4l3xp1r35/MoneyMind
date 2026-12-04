@@ -6,6 +6,8 @@ import TransactionModal, { TransactionFormData } from "@/components/transactions
 import TransactionFilters, {
   defaultFilters,
   Filters,
+  periodLabel,
+  periodParams,
 } from "@/components/transactions/TransactionFilters";
 import TransactionList, { Transaction } from "@/components/transactions/TransactionList";
 
@@ -62,7 +64,7 @@ export default function TransactionsPage() {
     if (filters.search) params.set("search", filters.search);
     if (filters.direction) params.set("direction", filters.direction);
     if (filters.categoryId) params.set("categoryId", filters.categoryId);
-    if (filters.month) params.set("month", filters.month);
+    for (const [k, v] of Object.entries(periodParams(filters))) params.set(k, v);
     if (walletFilter) params.set("walletId", walletFilter);
 
     try {
@@ -103,7 +105,7 @@ export default function TransactionsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Transactions</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {data ? `${data.total} record${data.total !== 1 ? "s" : ""}` : "Loading…"}
+            {data ? `${data.total} record${data.total !== 1 ? "s" : ""} · ${periodLabel(filters)}` : "Loading…"}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">

@@ -24,6 +24,8 @@ export async function GET(request: NextRequest) {
   const categoryId = searchParams.get("categoryId");
   const search = searchParams.get("search");
   const month = searchParams.get("month"); // "2025-03" format
+  const from = searchParams.get("from");   // "2025-03-01" (inclusive)
+  const to = searchParams.get("to");       // "2025-03-31" (inclusive)
   const walletId = searchParams.get("walletId");
   const excludeTransfers = searchParams.get("excludeTransfers") === "true";
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
@@ -43,6 +45,22 @@ export async function GET(request: NextRequest) {
       gte: new Date(y, m - 1, 1),
       lte: new Date(y, m, 0, 23, 59, 59, 999),
     };
+  } else if (from || to) {
+    // Custom range; either end may be open
+    const parseDay = (s: string) => {
+      const d = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!d) return null;
+      const date = new Date(+d[1], +d[2] - 1, +d[3]);
+      return date.getDate() === +d[3] ? date : null;
+    };
+    const fromDate = from ? parseDay(from) : undefined;
+    const toDate = to ? parseDay(to) : undefined;
+    if (fromDate === null || toDate === null)
+      return NextResponse.json({ error: "Invalid date format. Use YYYY-MM-DD" }, { status: 400 });
+    if (toDate) toDate.setHours(23, 59, 59, 999);
+    if (fromDate && toDate && fromDate > toDate)
+      return NextResponse.json({ error: "'from' must be before 'to'" }, { status: 400 });
+    dateFilter = { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) };
   }
 
   let walletWhere = {};

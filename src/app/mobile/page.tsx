@@ -3,7 +3,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
-import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, Cell, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -25,7 +27,8 @@ interface Transaction {
 }
 
 interface MonthPoint {
-  month: string;
+  key: string;   // "YYYY-MM"
+  month: string; // label
   income: number;
   expenses: number;
 }
@@ -55,12 +58,13 @@ function groupByDate(txs: Transaction[]) {
 // ── Entry Sheet ────────────────────────────────────────────────────────────────
 interface SheetProps {
   mode: SheetMode;
+  defaultDate: string;
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-function EntrySheet({ mode, categories, onClose, onSaved }: SheetProps) {
+function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetProps) {
   const { t } = useI18n();
   const isEdit = mode?.type === "edit";
   const tx = isEdit ? (mode as { type: "edit"; tx: Transaction }).tx : null;
@@ -72,7 +76,7 @@ function EntrySheet({ mode, categories, onClose, onSaved }: SheetProps) {
   const [categoryId, setCatId]    = useState(tx?.category.id ?? "");
   const [description, setDesc]    = useState(tx?.description ?? "");
   const [date, setDate]           = useState(
-    tx ? tx.occurredAt.slice(0, 10) : new Date().toISOString().slice(0, 10)
+    tx ? tx.occurredAt.slice(0, 10) : defaultDate
   );
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
@@ -242,7 +246,7 @@ function EntrySheet({ mode, categories, onClose, onSaved }: SheetProps) {
 }
 
 // ── Mini Chart ─────────────────────────────────────────────────────────────────
-function MiniChart({ data, loading }: { data: MonthPoint[]; loading: boolean }) {
+function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; loading: boolean; selected: string; onSelect: (key: string) => void }) {
   const { t } = useI18n();
   const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
   return (
@@ -260,7 +264,13 @@ function MiniChart({ data, loading }: { data: MonthPoint[]; loading: boolean }) 
         <div className="h-36 flex items-center justify-center text-xs text-slate-600">{t("No data yet")}</div>
       ) : (
         <ResponsiveContainer width="100%" height={144}>
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={2}>
+          <BarChart
+            data={data}
+            margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+            barGap={2}
+            onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onSelect(data[i].key); }}
+            className="cursor-pointer"
+          >
             <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
             <Tooltip
               cursor={{ fill: "rgba(148,163,184,0.08)" }}
@@ -268,11 +278,16 @@ function MiniChart({ data, loading }: { data: MonthPoint[]; loading: boolean }) 
               contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 12 }}
               labelStyle={{ color: "#94a3b8" }}
             />
-            <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14} />
-            <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={14} />
+            <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14}>
+              {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.35} />)}
+            </Bar>
+            <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={14}>
+              {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.35} />)}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       )}
+      {!loading && !isEmpty && <p className="text-[10px] text-slate-600 text-center pb-1">{t("Tap a month to see it")}</p>}
     </div>
   );
 }
@@ -289,28 +304,58 @@ export default function MobilePage() {
   const [deleting, setDeleting]         = useState(false);
   const [chart, setChart]               = useState<MonthPoint[]>([]);
   const [chartLoading, setChartLoading] = useState(true);
+  const [month, setMonth]               = useState(currentMonthKey);
+  const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
+  const [page, setPage]                 = useState(1);
+  const [totalPages, setTotalPages]     = useState(1);
+  const [loadingMore, setLoadingMore]   = useState(false);
+  const swipe = useMonthSwipe(month, changeMonth);
+
+  const PAGE_SIZE = 100;
+  const fetchPage = useCallback(async (m: string, p: number) => {
+    const res = await fetch(`/api/transactions?month=${m}&limit=${PAGE_SIZE}&page=${p}`);
+    if (!res.ok) return null;
+    return res.json() as Promise<{ transactions: Transaction[]; totalPages: number; summary: { income: number; expenses: number } }>;
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [txRes, catRes] = await Promise.all([
-        fetch("/api/transactions?limit=50"),
-        fetch("/api/category"),
-      ]);
-      if (txRes.ok)  setTransactions((await txRes.json()).transactions ?? []);
+      const [data, catRes] = await Promise.all([fetchPage(month, 1), fetch("/api/category")]);
+      if (data) {
+        setTransactions(data.transactions ?? []);
+        setSummary(data.summary ?? { income: 0, expenses: 0 });
+        setTotalPages(data.totalPages || 1);
+        setPage(1);
+      }
       if (catRes.ok) setCategories(await catRes.json());
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [month, fetchPage]);
+
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const data = await fetchPage(month, page + 1);
+      if (data) { setTransactions((txs) => [...txs, ...(data.transactions ?? [])]); setPage(page + 1); }
+    } finally { setLoadingMore(false); }
+  }
+
+  function changeMonth(m: string) {
+    setDeleteId(null);
+    setMonth(m);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   const loadChart = useCallback(async () => {
     try {
       const res = await fetch("/api/dashboard");
       if (res.ok) {
         const json = await res.json();
-        const months: MonthPoint[] = (json.monthlyChart ?? []).slice(-6);
-        setChart(months.map(({ month, income, expenses }) => ({ month, income, expenses })));
+        const keys = recentMonthKeys(6);
+        const months: Omit<MonthPoint, "key">[] = (json.monthlyChart ?? []).slice(-6);
+        setChart(months.map(({ month, income, expenses }, i) => ({ key: keys[i], month, income, expenses })));
       }
     } finally {
       setChartLoading(false);
@@ -318,8 +363,12 @@ export default function MobilePage() {
   }, []);
 
   useEffect(() => {
-    if (status === "authenticated") { load(); loadChart(); }
-  }, [status, load, loadChart]);
+    if (status === "authenticated") load();
+  }, [status, load]);
+
+  useEffect(() => {
+    if (status === "authenticated") loadChart();
+  }, [status, loadChart]);
 
   async function handleDelete(id: string) {
     setDeleting(true);
@@ -359,14 +408,14 @@ export default function MobilePage() {
   }
 
   // ── month summary ────────────────────────────────────────────────────────────
-  const now = new Date();
-  const monthTxs = transactions.filter((tx) => {
-    const d = new Date(tx.occurredAt);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  const income  = monthTxs.filter((t) => t.direction === "INCOME").reduce((s, t) => s + t.amount, 0);
-  const expense = monthTxs.filter((t) => t.direction === "EXPENSE").reduce((s, t) => s + t.amount, 0);
+  const isCurrentMonth = month === currentMonthKey();
+  const income  = summary.income;
+  const expense = summary.expenses;
   const balance = income - expense;
+  // New entries default to today, or to the last day of the month being viewed
+  const defaultDate = isCurrentMonth
+    ? new Date().toISOString().slice(0, 10)
+    : (() => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; })();
 
   const grouped = groupByDate(transactions);
   const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
@@ -374,7 +423,7 @@ export default function MobilePage() {
   return (
     <div
       className="min-h-screen bg-slate-950 text-white flex flex-col"
-      style={{ paddingBottom: "calc(5rem + env(safe-area-inset-bottom))" }}
+      style={{ paddingBottom: MOBILE_NAV_PADDING }}
     >
       {/* ── Header ── */}
       <div
@@ -387,9 +436,6 @@ export default function MobilePage() {
             <span className="font-bold text-slate-100">{t("MoneyMind")}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500">
-              {now.toLocaleDateString(intlLocale(), { month: "long", year: "numeric" })}
-            </span>
             <Link
               href="/mobile/import"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold active:bg-slate-700"
@@ -402,9 +448,16 @@ export default function MobilePage() {
           </div>
         </div>
 
-        {/* Balance card */}
-        <div className="bg-slate-800 rounded-2xl px-4 py-4">
-          <p className="text-xs text-slate-400 mb-1">{t("Balance this month")}</p>
+        {/* Month navigation */}
+        <div className="mb-3">
+          <MonthSwitcher month={month} onChange={changeMonth} />
+        </div>
+
+        {/* Balance card (swipe to change month) */}
+        <div className="bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
+          <p className="text-xs text-slate-400 mb-1">
+            {isCurrentMonth ? t("Balance this month") : t("Balance in {month}", { month: formatMonth(month) })}
+          </p>
           <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
             {balance >= 0 ? "+" : ""}€{Math.abs(balance).toFixed(2)}
           </p>
@@ -422,7 +475,7 @@ export default function MobilePage() {
       </div>
 
       {/* ── Chart ── */}
-      <MiniChart data={chart} loading={chartLoading} />
+      <MiniChart data={chart} loading={chartLoading} selected={month} onSelect={changeMonth} />
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-4">
@@ -435,7 +488,9 @@ export default function MobilePage() {
         ) : transactions.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-4xl mb-3">💸</div>
-            <p className="text-slate-500 text-sm">{t("No transactions yet")}</p>
+            <p className="text-slate-500 text-sm">
+              {isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
+            </p>
             <p className="text-slate-600 text-xs mt-1">{t("Tap the buttons below to add one")}</p>
           </div>
         ) : (
@@ -520,33 +575,40 @@ export default function MobilePage() {
                 </div>
               </div>
             ))}
+            {page < totalPages && (
+              <button
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="w-full py-3 rounded-2xl bg-slate-900 text-slate-300 text-sm font-semibold active:bg-slate-800 disabled:opacity-50"
+              >
+                {loadingMore ? t("Loading…") : t("Load more")}
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* ── Bottom Action Bar ── */}
-      <div
-        className="fixed bottom-0 left-0 right-0 flex gap-3 px-4 py-3 bg-slate-950 border-t border-slate-800"
-        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
-      >
+      {/* ── Bottom bar: quick actions + section tabs ── */}
+      <MobileNav>
         <button
           onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-4 rounded-2xl bg-red-500 text-white font-bold text-base active:bg-red-600 transition-colors"
+          className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white font-bold text-base active:bg-red-600 transition-colors"
         >
           {t("− Expense")}
         </button>
         <button
           onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-base active:bg-emerald-600 transition-colors"
+          className="flex-1 py-3.5 rounded-2xl bg-emerald-500 text-white font-bold text-base active:bg-emerald-600 transition-colors"
         >
           {t("+ Income")}
         </button>
-      </div>
+      </MobileNav>
 
       {/* ── Entry Sheet ── */}
       {sheet && (
         <EntrySheet
           mode={sheet}
+          defaultDate={defaultDate}
           categories={categories}
           onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); load(); loadChart(); }}

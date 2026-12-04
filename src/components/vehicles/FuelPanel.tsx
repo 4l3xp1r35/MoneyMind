@@ -15,7 +15,7 @@ const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
  * Resizes the photo to ≤1600px and re-encodes it as JPEG in the browser. This keeps uploads small,
  * normalises formats, and drops EXIF metadata (GPS location, device) before anything leaves the phone.
  */
-async function photoToJpegBase64(file: File): Promise<string> {
+export async function photoToJpegBase64(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");

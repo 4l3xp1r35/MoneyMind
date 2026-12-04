@@ -1,0 +1,74 @@
+"use client";
+
+import { useRef } from "react";
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
+
+/** "YYYY-MM" for the current month (local time). */
+export function currentMonthKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Moves a "YYYY-MM" key by `n` months. */
+export function shiftMonth(key: string, n: number): string {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The last `count` month keys ending at the current month, oldest first. */
+export function recentMonthKeys(count: number): string[] {
+  const now = currentMonthKey();
+  return Array.from({ length: count }, (_, i) => shiftMonth(now, i - count + 1));
+}
+
+export function formatMonth(key: string, style: "long" | "short" = "long"): string {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString(intlLocale(), style === "long" ? { month: "long", year: "numeric" } : { month: "short" });
+}
+
+/** Swipe left → next month, swipe right → previous month. Spread the result onto any element. */
+export function useMonthSwipe(month: string, onChange: (m: string) => void) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const isCurrent = month >= currentMonthKey();
+  return {
+    onTouchStart: (e: React.TouchEvent) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const s = start.current;
+      start.current = null;
+      if (!s) return;
+      const dx = e.changedTouches[0].clientX - s.x;
+      const dy = e.changedTouches[0].clientY - s.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // not a horizontal swipe
+      if (dx > 0) onChange(shiftMonth(month, -1));
+      else if (!isCurrent) onChange(shiftMonth(month, 1));
+    },
+  };
+}
+
+/** ‹ December 2026 › with a "This month" shortcut when looking at another month. */
+export default function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  const { t } = useI18n();
+  const isCurrent = month >= currentMonthKey();
+  const arrow = "w-9 h-9 flex items-center justify-center rounded-xl bg-slate-800 text-slate-300 active:bg-slate-700 disabled:opacity-30";
+
+  return (
+    <div className="flex items-center gap-2">
+      <button onClick={() => onChange(shiftMonth(month, -1))} aria-label={t("Previous month")} className={arrow}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+      </button>
+      <div className="flex-1 text-center">
+        <p className="text-sm font-bold text-slate-100 capitalize">{formatMonth(month)}</p>
+        {!isCurrent && (
+          <button onClick={() => onChange(currentMonthKey())} className="text-[11px] font-semibold text-emerald-400 active:text-emerald-300">
+            {t("Back to this month")}
+          </button>
+        )}
+      </div>
+      <button onClick={() => onChange(shiftMonth(month, 1))} disabled={isCurrent} aria-label={t("Next month")} className={arrow}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+      </button>
+    </div>
+  );
+}

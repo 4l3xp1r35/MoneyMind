@@ -1,0 +1,697 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { BarChart, Bar, Cell, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
+import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMonth, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
+import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
+import { photoToJpegBase64 } from "@/components/vehicles/FuelPanel";
+import {
+  dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
+  type Category, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
+} from "@/components/vehicles/shared";
+
+interface Posted { month: string; transactionId: string; amount: number; categoryId: string; walletId: string | null; occurredAt: string }
+
+type SheetMode = null | "fuel" | "km" | "charge-expense";
+
+const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
+const CHARGING_CATEGORY_RE = /carreg|charg|el[eé]tric|electric|energ|combust|fuel|ve[ií]cul|vehic|carro|auto|transport/i;
+const NEW_CATEGORY = "__new__";
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { weekday: "short", day: "2-digit", month: "short" });
+const shortTime = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
+const parseNum = (s: string) => Number(s.replace(",", "."));
+
+/** Bounds of a "YYYY-MM" month in local time. */
+function monthBounds(key: string) {
+  const [y, m] = key.split("-").map(Number);
+  return { from: new Date(y, m - 1, 1), to: new Date(y, m, 1) };
+}
+
+/** Default date for a new record: today, or the last day of the month being viewed. */
+function defaultDateFor(month: string) {
+  if (month === currentMonthKey()) return toDateInput(new Date());
+  return toDateInput(new Date(monthBounds(month).to.getTime() - 86400_000));
+}
+
+/** Creates the category when the "new" option was picked; falls back to an existing one with that name. */
+async function ensureCategory(id: string, name: string, onCreated: (c: Category) => void): Promise<string | null> {
+  if (id !== NEW_CATEGORY) return id;
+  const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, direction: "EXPENSE" }) });
+  const cat = await res.json().catch(() => null);
+  if (res.ok && cat?.id) { onCreated(cat); return cat.id; }
+  const all: Category[] = await fetch("/api/category").then((r) => r.json()).catch(() => []);
+  return all.find((c) => c.direction === "EXPENSE" && c.name.toLowerCase() === name.toLowerCase())?.id ?? null;
+}
+
+// ── Sheets ────────────────────────────────────────────────────────────────────
+
+interface ExpenseFieldsProps {
+  categories: Category[]; wallets: Wallet[];
+  categoryId: string; setCategoryId: (v: string) => void;
+  walletId: string; setWalletId: (v: string) => void;
+  newLabel: string;
+}
+
+function ExpenseFields({ categories, wallets, categoryId, setCategoryId, walletId, setWalletId, newLabel }: ExpenseFieldsProps) {
+  const { t } = useI18n();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div>
+        <label htmlFor="m-cat" className={sheetLabelCls}>{t("Category")}</label>
+        <select id="m-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={sheetInputCls}>
+          <option value={NEW_CATEGORY}>+ {newLabel}</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="m-wallet" className={sheetLabelCls}>{t("Account")}</label>
+        <select id="m-wallet" value={walletId} onChange={(e) => setWalletId(e.target.value)} className={sheetInputCls}>
+          {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCreated, onClose, onSaved }: {
+  vehicle: Vehicle; month: string; lastKm: number | null; categories: Category[]; wallets: Wallet[];
+  onCategoryCreated: (c: Category) => void; onClose: () => void; onSaved: (msg: string) => void;
+}) {
+  const { t } = useI18n();
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [scanEnabled, setScanEnabled] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const [date, setDate] = useState(defaultDateFor(month));
+  const [lit, setLit] = useState("");
+  const [total, setTotal] = useState("");
+  const [odo, setOdo] = useState("");
+  const [station, setStation] = useState("");
+  const [fromReceipt, setFromReceipt] = useState(false);
+  const [addExpense, setAddExpense] = useState(true);
+  const [categoryId, setCategoryId] = useState(() => categories.find((c) => FUEL_CATEGORY_RE.test(c.name))?.id ?? NEW_CATEGORY);
+  const [walletId, setWalletId] = useState(() => wallets.find((w) => w.isDefault)?.id ?? wallets[0]?.id ?? "");
+
+  useEffect(() => {
+    fetch("/api/vehicles/receipt").then((r) => (r.ok ? r.json() : { enabled: false })).then((d) => setScanEnabled(!!d.enabled)).catch(() => {});
+  }, []);
+
+  const perLiter = parseNum(lit) > 0 && parseNum(total) > 0 ? parseNum(total) / parseNum(lit) : null;
+  const odoLow = lastKm !== null && odo.trim() !== "" && Number(odo.replace(/\D/g, "")) < lastKm;
+
+  async function scan(file: File | undefined) {
+    if (photoRef.current) photoRef.current.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) { setMsg({ ok: false, text: t("Choose a photo (JPEG, PNG, HEIC…) up to 25 MB.") }); return; }
+    setScanning(true); setMsg(null);
+    try {
+      let image: string;
+      try { image = await photoToJpegBase64(file); }
+      catch { setMsg({ ok: false, text: t("This photo format can't be read by your browser. Try a JPEG or a screenshot.") }); return; }
+      const res = await fetch("/api/vehicles/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
+      if (data.date) setDate(data.date);
+      if (data.liters) setLit(String(data.liters));
+      if (data.totalCost) setTotal(String(data.totalCost));
+      if (data.station) setStation(data.station);
+      setFromReceipt(true);
+      const missing = [!data.liters && t("liters"), !data.totalCost && t("total"), !data.date && t("date")].filter(Boolean);
+      setMsg({ ok: missing.length === 0, text: missing.length ? t("Read from the receipt — please fill in: {list}.", { list: missing.join(", ") }) : t("Read from the receipt — check the values before saving.") });
+    } finally { setScanning(false); }
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setMsg(null);
+    try {
+      let expense: { categoryId: string; walletId?: string } | undefined;
+      if (addExpense) {
+        const cat = await ensureCategory(categoryId, t("Fuel"), onCategoryCreated);
+        if (!cat) { setMsg({ ok: false, text: t("Failed to create category — name may already exist.") }); return; }
+        expense = { categoryId: cat, walletId: walletId || undefined };
+      }
+      const res = await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/fuel`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: dateInputToIso(date), liters: lit, totalCost: total,
+          odometerKm: odo.trim() ? Number(odo.replace(/\D/g, "")) : undefined,
+          station: station || undefined, source: fromReceipt ? "receipt" : "manual", expense,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
+      onSaved(t(addExpense ? "Refuel saved and added to your expenses." : "Refuel saved."));
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet onClose={onClose} title={`⛽ ${t("Add refuel")} · ${vehicle.name}`}>
+      <form onSubmit={save} className="space-y-4">
+        {scanEnabled && (
+          <>
+            <button type="button" onClick={() => photoRef.current?.click()} disabled={scanning}
+              className="w-full py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-semibold active:bg-slate-700 disabled:opacity-50">
+              {scanning ? t("Reading receipt…") : `📷 ${t("Scan receipt")}`}
+            </button>
+            <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
+          </>
+        )}
+        {msg && <p className={`text-sm text-center ${msg.ok ? "text-emerald-400" : "text-amber-400"}`}>{msg.text}</p>}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="f-l" className={sheetLabelCls}>{t("Liters")}</label>
+            <input id="f-l" inputMode="decimal" required value={lit} onChange={(e) => setLit(e.target.value)} placeholder="42,5" className={`${sheetInputCls} text-lg font-bold`} />
+          </div>
+          <div>
+            <label htmlFor="f-total" className={sheetLabelCls}>{t("Total paid (€)")}</label>
+            <input id="f-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${sheetInputCls} text-lg font-bold`} />
+            {perLiter !== null && <p className={`text-xs mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-400" : "text-slate-500"}`}>{eur(perLiter)}/L</p>}
+          </div>
+          <div>
+            <label htmlFor="f-date" className={sheetLabelCls}>{t("Date")}</label>
+            <input id="f-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={sheetInputCls} />
+          </div>
+          <div>
+            <label htmlFor="f-odo" className={sheetLabelCls}>{t("Odometer (km)")}</label>
+            <input id="f-odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} placeholder={lastKm !== null ? String(lastKm) : t("Optional")} className={sheetInputCls} />
+            {odoLow && <p className="text-xs mt-1 text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
+          </div>
+          <div className="col-span-2">
+            <label htmlFor="f-station" className={sheetLabelCls}>{t("Station")}</label>
+            <input id="f-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={sheetInputCls} />
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-slate-800/60 p-3 space-y-3">
+          <label className="flex items-center gap-2 text-sm text-slate-200">
+            <input type="checkbox" checked={addExpense} onChange={(e) => setAddExpense(e.target.checked)} className="w-4 h-4 rounded accent-emerald-500" />
+            {t("Also add as an expense in Transactions")}
+          </label>
+          {addExpense && (
+            <ExpenseFields categories={categories} wallets={wallets} categoryId={categoryId} setCategoryId={setCategoryId}
+              walletId={walletId} setWalletId={setWalletId} newLabel={`${t("New category:")} ${t("Fuel")}`} />
+          )}
+        </div>
+
+        <button type="submit" disabled={saving || scanning}
+          className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+          {saving ? t("Saving…") : t("Save refuel")}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+function KmSheet({ vehicle, month, lastKm, onClose, onSaved }: {
+  vehicle: Vehicle; month: string; lastKm: number | null; onClose: () => void; onSaved: (msg: string) => void;
+}) {
+  const { t } = useI18n();
+  const [date, setDate] = useState(defaultDateFor(month));
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const kmNum = Number(value.replace(/\D/g, ""));
+  const low = lastKm !== null && value.trim() !== "" && kmNum < lastKm;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError(null);
+    try {
+      const res = await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/odometer`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: dateInputToIso(date), km: kmNum }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(t(data.error ?? "Unknown error")); return; }
+      onSaved(t("Odometer reading saved."));
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet onClose={onClose} title={`🛣️ ${t("Odometer")} · ${vehicle.name}`}>
+      <form onSubmit={save} className="space-y-4">
+        <div className="flex items-center gap-2 px-4 py-4 rounded-2xl bg-slate-800/60">
+          <input autoFocus inputMode="numeric" required value={value} onChange={(e) => setValue(e.target.value)}
+            placeholder={lastKm !== null ? String(lastKm) : "125000"} aria-label={t("Odometer (km)")}
+            className="w-full text-4xl font-bold bg-transparent outline-none text-center text-slate-100 placeholder-slate-700 tabular-nums" />
+          <span className="text-xl font-bold text-slate-500">km</span>
+        </div>
+        {lastKm !== null && <p className="text-xs text-center text-slate-500">{t("Last reading: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
+        {low && <p className="text-xs text-center text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
+        <div>
+          <label htmlFor="k-date" className={sheetLabelCls}>{t("Date")}</label>
+          <input id="k-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={sheetInputCls} />
+        </div>
+        {error && <p className="text-sm text-center text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !value.trim()}
+          className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+          {saving ? t("Saving…") : t("Save")}
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
+function ChargeExpenseSheet({ vehicle, month, amount, energy, existing, categories, wallets, onCategoryCreated, onClose, onSaved }: {
+  vehicle: Vehicle; month: string; amount: number; energy: number; existing: Posted | undefined;
+  categories: Category[]; wallets: Wallet[]; onCategoryCreated: (c: Category) => void; onClose: () => void; onSaved: (msg: string) => void;
+}) {
+  const { t } = useI18n();
+  const { from, to } = monthBounds(month);
+  const [categoryId, setCategoryId] = useState(() => existing?.categoryId ?? categories.find((c) => CHARGING_CATEGORY_RE.test(c.name))?.id ?? NEW_CATEGORY);
+  const [walletId, setWalletId] = useState(() => existing?.walletId ?? wallets.find((w) => w.isDefault)?.id ?? wallets[0]?.id ?? "");
+  const [date, setDate] = useState(() => existing ? toDateInput(new Date(existing.occurredAt)) : toDateInput(new Date(Math.min(to.getTime() - 86400_000, Date.now()))));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setSaving(true); setError(null);
+    try {
+      const cat = await ensureCategory(categoryId, t("EV charging"), onCategoryCreated);
+      if (!cat) { setError(t("Failed to create category — name may already exist.")); return; }
+      const res = await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/expenses`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          month, from: from.toISOString(), to: to.toISOString(), categoryId: cat, walletId: walletId || undefined,
+          occurredAt: date ? dateInputToIso(date) : undefined,
+          description: t("EV charging · {name} · {month}", { name: vehicle.name, month: formatMonth(month) }),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(t(data.error ?? "Unknown error")); return; }
+      onSaved(t(data.updated ? "Expense updated: {amount}" : "Expense created: {amount}", { amount: eur(data.amount) }));
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet onClose={onClose} title={`⚡ ${t(existing ? "Update expense for {month}" : "Add {month} as an expense", { month: formatMonth(month) })}`}>
+      <div className="space-y-4">
+        <div className="px-4 py-4 rounded-2xl bg-slate-800/60 text-center">
+          <p className="text-3xl font-bold text-red-300 tabular-nums">{eur(amount)}</p>
+          <p className="text-xs text-slate-500 mt-1">{t("{kwh} × {price}/kWh = {amount}", { kwh: kwh(energy), price: eur(vehicle.kwhPrice), amount: eur(amount) })}</p>
+        </div>
+        <ExpenseFields categories={categories} wallets={wallets} categoryId={categoryId} setCategoryId={setCategoryId}
+          walletId={walletId} setWalletId={setWalletId} newLabel={`${t("New category:")} ${t("EV charging")}`} />
+        <div>
+          <label htmlFor="c-date" className={sheetLabelCls}>{t("Date")}</label>
+          <input id="c-date" type="date" value={date} onChange={(e) => setDate(e.target.value)}
+            min={toDateInput(from)} max={toDateInput(new Date(to.getTime() - 86400_000))} className={sheetInputCls} />
+        </div>
+        {error && <p className="text-sm text-center text-red-400">{error}</p>}
+        <button onClick={save} disabled={saving || !(amount > 0)}
+          className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+          {saving ? t("Saving…") : t(existing ? "Update expense to {amount}" : "Create expense of {amount}", { amount: eur(amount) })}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+
+type Item =
+  | { kind: "fuel"; at: string; entry: FuelEntry }
+  | { kind: "charge"; at: string; session: Session }
+  | { kind: "km"; at: string; reading: Reading };
+
+export default function MobileVehiclesPage() {
+  const { t } = useI18n();
+  const { status } = useSession();
+
+  const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
+  const [activeId, setActiveId] = useState("");
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [fuel, setFuel] = useState<FuelEntry[]>([]);
+  const [readings, setReadings] = useState<Reading[]>([]);
+  const [posted, setPosted] = useState<Record<string, Posted>>({});
+  const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
+
+  const [month, setMonth] = useState(currentMonthKey);
+  const [sheet, setSheet] = useState<SheetMode>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const swipe = useMonthSwipe(month, changeMonth);
+
+  const active = vehicles?.find((v) => v.id === activeId) ?? null;
+  const meta = active ? ENERGY_META[active.energy] : null;
+  const unitPrice = active?.kwhPrice ?? 0;
+
+  const loadVehicles = useCallback(async () => {
+    const res = await fetch("/api/vehicles");
+    const list: Vehicle[] = res.ok ? await res.json() : [];
+    setVehicles(list);
+    setActiveId((cur) => {
+      if (list.some((v) => v.id === cur)) return cur;
+      let saved: string | null = null;
+      try { saved = localStorage.getItem("mm.mobile.vehicle"); } catch { /* storage unavailable */ }
+      return list.find((v) => v.id === saved)?.id ?? list[0]?.id ?? "";
+    });
+  }, []);
+
+  const loadDetails = useCallback(async (id: string) => {
+    if (!id) { setSessions([]); setFuel([]); setReadings([]); setPosted({}); return; }
+    setLoading(true);
+    try {
+      const base = `/api/vehicles/${encodeURIComponent(id)}`;
+      const get = async <T,>(path: string, fallback: T): Promise<T> => { const r = await fetch(base + path); return r.ok ? r.json() : fallback; };
+      const [s, f, r, p] = await Promise.all([
+        get<Session[]>("/charging", []), get<FuelEntry[]>("/fuel", []), get<Reading[]>("/odometer", []), get<Posted[]>("/expenses", []),
+      ]);
+      setSessions(s); setFuel(f); setReadings(r);
+      setPosted(Object.fromEntries(p.map((x) => [x.month, x])));
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    void loadVehicles();
+    fetch("/api/category").then((r) => (r.ok ? r.json() : [])).then((c: Category[]) => setCategories(c.filter((x) => x.direction === "EXPENSE"))).catch(() => {});
+    fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d: { wallets: Wallet[] }) => setWallets(d.wallets ?? [])).catch(() => {});
+  }, [status, loadVehicles]);
+
+  useEffect(() => {
+    void loadDetails(activeId);
+    setConfirmId(null);
+    if (activeId) try { localStorage.setItem("mm.mobile.vehicle", activeId); } catch { /* storage unavailable */ }
+  }, [activeId, loadDetails]);
+
+  async function refresh(msg?: string) {
+    setSheet(null);
+    if (msg) setNotice(msg);
+    await Promise.all([loadVehicles(), loadDetails(activeId)]);
+  }
+
+  function changeMonth(m: string) { setConfirmId(null); setMonth(m); }
+
+  // ── figures ───────────────────────────────────────────────────────────────
+  const points = useMemo(() => odometerPoints(readings, fuel), [readings, fuel]);
+  const lastKm = points.length ? points[points.length - 1].km : null;
+  const kmMonths = useMemo(() => kmByMonth(points), [points]);
+
+  const byMonth = useMemo(() => {
+    const map = new Map<string, { kwh: number; fuelCost: number; liters: number }>();
+    const row = (k: string) => map.get(k) ?? { kwh: 0, fuelCost: 0, liters: 0 };
+    for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.kwh += s.energyKwh; map.set(k, m); }
+    for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters; map.set(k, m); }
+    return map;
+  }, [sessions, fuel]);
+
+  const cur = byMonth.get(month) ?? { kwh: 0, fuelCost: 0, liters: 0 };
+  const chargeCost = Math.round(cur.kwh * unitPrice * 100) / 100;
+  const totalCost = chargeCost + cur.fuelCost;
+  const kmMonth = kmMonths.get(month) ?? 0;
+
+  const chart = useMemo(() => recentMonthKeys(6).map((k) => {
+    const m = byMonth.get(k);
+    return { key: k, label: formatMonth(k, "short"), charging: Math.round((m?.kwh ?? 0) * unitPrice * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100 };
+  }), [byMonth, unitPrice]);
+  const chartEmpty = chart.every((c) => c.charging === 0 && c.fuel === 0);
+
+  const items: Item[] = useMemo(() => {
+    const inMonth = (iso: string) => monthKey(iso) === month;
+    return [
+      ...fuel.filter((f) => inMonth(f.date)).map((entry) => ({ kind: "fuel" as const, at: entry.date, entry })),
+      ...sessions.filter((s) => inMonth(s.startAt)).map((session) => ({ kind: "charge" as const, at: session.startAt, session })),
+      ...readings.filter((r) => inMonth(r.date)).map((reading) => ({ kind: "km" as const, at: reading.date, reading })),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+  }, [fuel, sessions, readings, month]);
+
+  async function removeItem(item: Item) {
+    if (!active) return;
+    const base = `/api/vehicles/${encodeURIComponent(active.id)}`;
+    const url = item.kind === "fuel" ? `${base}/fuel?entryId=${encodeURIComponent(item.entry.id)}`
+      : item.kind === "charge" ? `${base}/charging?sessionId=${encodeURIComponent(item.session.id)}`
+      : `${base}/odometer?readingId=${encodeURIComponent(item.reading.id)}`;
+    await fetch(url, { method: "DELETE" });
+    setConfirmId(null);
+    await refresh();
+  }
+
+  const itemId = (i: Item) => i.kind === "fuel" ? i.entry.id : i.kind === "charge" ? i.session.id : i.reading.id;
+
+  // ── states ────────────────────────────────────────────────────────────────
+  if (status === "unauthenticated") {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-slate-400 text-sm">{t("Sign in to track your finances")}</p>
+        <Link href="/mobile" className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg">{t("Sign In")}</Link>
+      </div>
+    );
+  }
+
+  const actionBtn = "flex-1 py-3.5 rounded-2xl text-white font-bold text-base transition-colors";
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+      {/* ── Header ── */}
+      <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">🚗</span>
+            <span className="font-bold text-slate-100">{t("nav.vehicles")}</span>
+          </div>
+          <Link href="/mobile/vehicles/manage" className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold active:bg-slate-700">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+            {t("Manage")}
+          </Link>
+        </div>
+
+        {vehicles === null ? (
+          <div className="h-28 rounded-2xl bg-slate-800 animate-pulse" />
+        ) : !active || !meta ? (
+          <div className="bg-slate-800 rounded-2xl px-4 py-6 text-center space-y-3">
+            <p className="text-4xl">🚙</p>
+            <p className="text-sm text-slate-300">{t("Add your first vehicle")}</p>
+            <Link href="/mobile/vehicles/manage" className="inline-block px-5 py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-bold active:bg-emerald-600">
+              + {t("New vehicle")}
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Vehicle picker */}
+            {vehicles.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-3 mb-1">
+                {vehicles.map((v) => (
+                  <button key={v.id} onClick={() => setActiveId(v.id)}
+                    className={`shrink-0 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${v.id === activeId ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-400 active:bg-slate-700"}`}>
+                    {ENERGY_META[v.energy].icon} {v.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="mb-3"><MonthSwitcher month={month} onChange={changeMonth} /></div>
+
+            {/* Month card (swipe to change month) */}
+            <div className="bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
+              <p className="text-xs text-slate-400 mb-1">{vehicles.length > 1 ? `${active.name} · ` : ""}{t("Cost in {month}", { month: formatMonth(month) })}</p>
+              <p className="text-3xl font-bold tabular-nums text-slate-100">{eur(totalCost)}</p>
+              {meta.charging && meta.fuel && (
+                <p className="text-xs text-slate-500 mt-0.5">⚡ {eur(chargeCost)} · ⛽ {eur(cur.fuelCost)}</p>
+              )}
+              <div className="grid grid-cols-3 gap-2 mt-3">
+                <div>
+                  <p className="text-[10px] text-slate-500 mb-0.5">{t("Km driven")}</p>
+                  <p className="text-sm font-semibold tabular-nums">{kmMonth ? `${num(kmMonth, 0)} km` : "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500 mb-0.5">{t("Cost per km")}</p>
+                  <p className="text-sm font-semibold tabular-nums">{kmMonth && totalCost ? eur(totalCost / kmMonth) : "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500 mb-0.5">{meta.charging ? t("Energy") : t("Liters")}</p>
+                  <p className="text-sm font-semibold tabular-nums">
+                    {meta.charging ? (cur.kwh ? kwh(cur.kwh) : "—") : (cur.liters ? liters(cur.liters) : "—")}
+                  </p>
+                </div>
+              </div>
+              {lastKm !== null && <p className="text-[11px] text-slate-500 mt-3">{t("Odometer: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
+            </div>
+          </>
+        )}
+      </div>
+
+      {active && meta && (
+        <>
+          {/* Charging → expense for this month */}
+          {meta.charging && chargeCost > 0 && (
+            <div className="mx-4 mt-4 flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-200">⚡ {t("Charging")} · {eur(chargeCost)}</p>
+                <p className="text-xs text-slate-500 truncate">
+                  {posted[month]
+                    ? Math.abs(posted[month].amount - chargeCost) >= 0.01
+                      ? t("In Transactions as {amount} — out of date", { amount: eur(posted[month].amount) })
+                      : `✓ ${t("Already in your transactions")}`
+                    : unitPrice > 0 ? t("Not in your transactions yet") : t("Set the price per kWh first.")}
+                </p>
+              </div>
+              {(!posted[month] || Math.abs(posted[month].amount - chargeCost) >= 0.01) && unitPrice > 0 && (
+                <button onClick={() => setSheet("charge-expense")}
+                  className="shrink-0 px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-bold active:bg-emerald-600">
+                  {posted[month] ? t("Update") : t("Add as expense")}
+                </button>
+              )}
+            </div>
+          )}
+
+          {notice && (
+            <button onClick={() => setNotice(null)} className="mx-4 mt-4 text-left rounded-2xl bg-emerald-950/50 border border-emerald-900/50 px-4 py-3 text-sm text-emerald-300">
+              {notice}
+            </button>
+          )}
+
+          {/* 6-month cost chart */}
+          <div className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
+              {meta.charging && meta.fuel && (
+                <div className="flex gap-3 text-[10px] text-slate-500">
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-500" />{t("Charging")}</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />{t("Fuel")}</span>
+                </div>
+              )}
+            </div>
+            {chartEmpty ? (
+              <div className="h-32 flex items-center justify-center text-xs text-slate-600">{t("No data yet")}</div>
+            ) : (
+              <>
+                <ResponsiveContainer width="100%" height={128}>
+                  <BarChart data={chart} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                    onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (chart[i]) changeMonth(chart[i].key); }}>
+                    <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      cursor={{ fill: "rgba(148,163,184,0.08)" }}
+                      formatter={(value, name) => [eur(Number(value)), name === "charging" ? t("Charging") : t("Fuel")]}
+                      contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 12 }}
+                      labelStyle={{ color: "#94a3b8" }}
+                    />
+                    {meta.charging && (
+                      <Bar dataKey="charging" stackId="c" fill="#0ea5e9" maxBarSize={22} radius={meta.fuel ? [0, 0, 0, 0] : [4, 4, 0, 0]}>
+                        {chart.map((d) => <Cell key={d.key} fillOpacity={d.key === month ? 1 : 0.35} />)}
+                      </Bar>
+                    )}
+                    {meta.fuel && (
+                      <Bar dataKey="fuel" stackId="c" fill="#f59e0b" maxBarSize={22} radius={[4, 4, 0, 0]}>
+                        {chart.map((d) => <Cell key={d.key} fillOpacity={d.key === month ? 1 : 0.35} />)}
+                      </Bar>
+                    )}
+                  </BarChart>
+                </ResponsiveContainer>
+                <p className="text-[10px] text-slate-600 text-center pb-1">{t("Tap a month to see it")}</p>
+              </>
+            )}
+          </div>
+
+          {/* Month activity */}
+          <div className="flex-1 px-4 pt-4">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-1">{t("Activity in {month}", { month: formatMonth(month) })}</p>
+            {loading && items.length === 0 ? (
+              <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-14 rounded-2xl bg-slate-800 animate-pulse" />)}</div>
+            ) : items.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-slate-500 text-sm">{t("Nothing recorded this month")}</p>
+                <p className="text-slate-600 text-xs mt-1">{t("Use the buttons below to add a refuel or the km")}</p>
+                {month !== currentMonthKey() && (
+                  <button onClick={() => changeMonth(shiftMonth(month, -1))} className="mt-3 text-xs font-semibold text-emerald-400">
+                    ‹ {formatMonth(shiftMonth(month, -1))}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {items.map((item) => {
+                  const id = itemId(item);
+                  const icon = item.kind === "fuel" ? "⛽" : item.kind === "charge" ? "⚡" : "🛣️";
+                  const iconBg = item.kind === "fuel" ? "bg-amber-950/60" : item.kind === "charge" ? "bg-sky-950/60" : "bg-slate-800";
+                  let title = "", sub = "", value = "";
+                  if (item.kind === "fuel") {
+                    const f = item.entry;
+                    title = f.station ?? t("Refuel");
+                    sub = `${shortDate(f.date)} · ${liters(f.liters)} · ${eur(f.totalCost / f.liters)}/L${f.odometerKm !== null ? ` · ${num(f.odometerKm, 0)} km` : ""}`;
+                    value = eur(f.totalCost);
+                  } else if (item.kind === "charge") {
+                    const s = item.session;
+                    title = `${t("Charging")} · ${kwh(s.energyKwh)}`;
+                    sub = `${shortDate(s.startAt)} ${shortTime(s.startAt)} · ${hm(s.durationMin)}`;
+                    value = eur(s.energyKwh * unitPrice);
+                  } else {
+                    title = `${num(item.reading.km, 0)} km`;
+                    sub = `${shortDate(item.reading.date)} · ${t("Odometer")}`;
+                  }
+                  return (
+                    <div key={`${item.kind}-${id}`}>
+                      <div className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg ${iconBg}`}>{icon}</div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-200 truncate">
+                            {title}
+                            {item.kind === "fuel" && item.entry.transactionId && <span className="ml-1 text-emerald-500" title={t("Already in your transactions")}>✓</span>}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate">{sub}</p>
+                        </div>
+                        {value && <p className="text-sm font-bold tabular-nums shrink-0 text-red-400">−{value}</p>}
+                        <button onClick={() => setConfirmId(confirmId === id ? null : id)} aria-label={t("Delete")} className="ml-1 p-1.5 rounded-lg text-slate-600 active:text-red-400">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
+                        </button>
+                      </div>
+                      {confirmId === id && (
+                        <div className="mt-1 px-1 space-y-1">
+                          {item.kind === "fuel" && item.entry.transactionId && (
+                            <p className="text-[11px] text-slate-500 text-center">{t("Its expense in Transactions is deleted too.")}</p>
+                          )}
+                          <div className="flex gap-2">
+                            <button onClick={() => removeItem(item)} className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-bold active:bg-red-600">{t("Delete")}</button>
+                            <button onClick={() => setConfirmId(null)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium active:bg-slate-700">{t("Cancel")}</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ── Bottom bar: quick actions for the vehicle + section tabs ── */}
+      <MobileNav>
+        {active && meta && (
+          <>
+            {meta.fuel && (
+              <button onClick={() => { setNotice(null); setSheet("fuel"); }} className={`${actionBtn} bg-amber-500 active:bg-amber-600`}>⛽ {t("Refuel")}</button>
+            )}
+            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} bg-slate-700 active:bg-slate-600`}>🛣️ {t("Add km")}</button>
+          </>
+        )}
+      </MobileNav>
+
+      {active && sheet === "fuel" && (
+        <FuelSheet vehicle={active} month={month} lastKm={lastKm} categories={categories} wallets={wallets}
+          onCategoryCreated={(c) => setCategories((cs) => [...cs, c])} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
+      )}
+      {active && sheet === "km" && (
+        <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
+      )}
+      {active && sheet === "charge-expense" && (
+        <ChargeExpenseSheet vehicle={active} month={month} amount={chargeCost} energy={cur.kwh} existing={posted[month]}
+          categories={categories} wallets={wallets} onCategoryCreated={(c) => setCategories((cs) => [...cs, c])}
+          onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
+      )}
+    </div>
+  );
+}

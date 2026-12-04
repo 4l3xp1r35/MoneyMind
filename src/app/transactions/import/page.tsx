@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Papa from "papaparse";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
 interface CategoryRule { id: string; pattern: string; categoryId: string }
@@ -13,6 +14,7 @@ interface ReviewRow {
   description: string;
   categoryId: string;        // per-row category
   direction: "INCOME" | "EXPENSE"; // per-row direction
+  detectedDirection?: "INCOME" | "EXPENSE"; // debit/credit read from the statement itself (PDF)
   selected: boolean;
   imported?: boolean;        // already imported in a previous batch
   rule?: string;             // pattern of the auto-category rule that matched
@@ -124,6 +126,10 @@ function guessColumn(columns: string[], patterns: RegExp[]): string {
 // ── component ─────────────────────────────────────────────────────────────────
 
 export default function ImportPage() {
+  // when rendered under /mobile/import, links go back to the mobile view
+  const isMobile = usePathname()?.startsWith("/mobile") ?? false;
+  const backHref = isMobile ? "/mobile" : "/transactions";
+
   // navigation
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -254,6 +260,7 @@ export default function ImportPage() {
   }
 
   const filteredCategories = categories.filter((c) => c.direction === direction);
+  const pdfDetected = reviewRows.filter((r) => r.detectedDirection).length;
 
   // ── upload handler ────────────────────────────────────────────────────────
 
@@ -284,13 +291,14 @@ export default function ImportPage() {
         });
         const data = await res.json();
         if (!res.ok) { setFileError(`Failed to parse PDF (${res.status}): ${data.error ?? "Unknown error"}`); return; }
-        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string }[]).map((r) => ({
-          date:        isoToInputDate(r.date),
-          amount:      r.amount.toFixed(2),
-          description: r.description,
-          categoryId:  categoryId,
-          direction:   direction,
-          selected:    true,
+        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE" }[]).map((r) => ({
+          date:              isoToInputDate(r.date),
+          amount:            r.amount.toFixed(2),
+          description:       r.description,
+          categoryId:        categoryId,
+          direction:         r.direction ?? direction,
+          detectedDirection: r.direction,
+          selected:          true,
         }));
         setPdfMeta({ pages: data.pageCount, detected: rows.length });
         setReviewRows(rows);
@@ -475,10 +483,10 @@ export default function ImportPage() {
   ];
 
   return (
-    <div className="p-6 md:p-8 max-w-5xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <Link href="/transactions" className="text-slate-400 hover:text-slate-600 transition-colors">
+        <Link href={backHref} className="text-slate-400 hover:text-slate-600 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </Link>
         <div>
@@ -585,7 +593,11 @@ export default function ImportPage() {
                   <option value="EXPENSE">Expense — outgoing (debit)</option>
                   <option value="INCOME">Income — incoming (credit)</option>
                 </select>
-                <p className="text-xs text-slate-400 mt-1">Applied to all rows. You can fine-tune after import.</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {pdfDetected > 0
+                    ? `Debit/credit read from the statement for ${pdfDetected} of ${reviewRows.length} rows; this only applies to the rest. Category applies to rows of this direction.`
+                    : "Applied to all rows. You can fine-tune after import."}
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">Category (applied to all)</label>
@@ -622,7 +634,13 @@ export default function ImportPage() {
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Upload Different File
             </button>
-            <button onClick={() => goToReview(reviewRows.map((r) => r.imported ? r : { ...r, categoryId, direction, rule: undefined }))} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
+            <button onClick={() => goToReview(reviewRows.map((r) => {
+              if (r.imported) return r;
+              // Rows whose debit/credit came from the statement keep it; the chosen category
+              // only applies to rows of the matching direction.
+              const rowDir = r.detectedDirection ?? direction;
+              return { ...r, direction: rowDir, categoryId: rowDir === direction ? categoryId : "", rule: undefined };
+            }))} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
               {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
             </button>
           </div>
@@ -1179,14 +1197,14 @@ export default function ImportPage() {
           <div className="text-5xl mb-4">✅</div>
           <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Import Complete</p>
           <p className="text-slate-500 mb-8">{totalImported} transaction{totalImported !== 1 ? "s" : ""} imported successfully.</p>
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <button onClick={() => setDone(false)} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Back to Review
             </button>
             <button onClick={reset} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Import Another File
             </button>
-            <Link href="/transactions" className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
+            <Link href={backHref} className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
               View Transactions
             </Link>
           </div>

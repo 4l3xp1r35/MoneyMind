@@ -24,9 +24,85 @@ interface ParsedRow {
   date: string;
   amount: number;
   description: string;
+  /** Set when the statement lets us tell debits from credits (e.g. via the running balance). */
+  direction?: "INCOME" | "EXPENSE";
 }
 
+/** Runs every known statement layout and keeps the one that finds the most transactions. */
 function extractRows(text: string): ParsedRow[] {
+  const candidates = [extractRowsDashDates(text), extractRowsActivoBank(text)];
+  return candidates.reduce((best, rows) => (rows.length > best.length ? rows : best), [] as ParsedRow[]);
+}
+
+// ── Layout: ActivoBank / Millennium BCP "Extrato Combinado" ───────────────────
+// Period header:  EXTRATO DE 2026/11/02 A 2026/11/30
+// Movement lines: 11.05 11.05 TRF. P/O Fulano 700.00 700.00
+//                 (MM.DD launch date, MM.DD value date, description, amount, running balance)
+// Debit vs credit sit in separate columns that collapse in the extracted text, so the
+// direction is inferred from how the running balance moves.
+
+const AB_PERIOD_RE = /EXTRATO DE (\d{4})\/(\d{2})\/\d{2} A (\d{4})\/(\d{2})\/\d{2}/;
+const AB_NUM = String.raw`-?\d{1,3}(?:[ ,]?\d{3})*\.\d{2}-?`;
+const AB_LINE_RE = new RegExp(String.raw`^(\d{2})\.(\d{2})\s+\d{2}\.\d{2}\s+(.+?)\s+(${AB_NUM})\s+(${AB_NUM})$`);
+const AB_OPENING_RE = new RegExp(String.raw`^SALDO INICIAL\s+(${AB_NUM})$`);
+
+function parseDotAmount(s: string): number {
+  const negative = s.startsWith("-") || s.endsWith("-");
+  const n = parseFloat(s.replace(/[-\s,]/g, ""));
+  return negative ? -n : n;
+}
+
+function extractRowsActivoBank(text: string): ParsedRow[] {
+  const period = text.match(AB_PERIOD_RE);
+  if (!period) return [];
+  const startYear = Number(period[1]), startMonth = Number(period[2]);
+  const endYear   = Number(period[3]);
+
+  const rows: ParsedRow[] = [];
+  let balance: number | null = null;
+
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+
+    // Each account section in a combined statement starts with its own opening balance
+    const opening = line.match(AB_OPENING_RE);
+    if (opening) { balance = parseDotAmount(opening[1]); continue; }
+
+    const m = line.match(AB_LINE_RE);
+    if (!m) continue;
+
+    const month = Number(m[1]), day = Number(m[2]);
+    // Statements spanning a year boundary (e.g. Dec→Jan): months before the start month belong to the end year
+    const year = month >= startMonth ? startYear : endYear;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (isNaN(date.getTime()) || date.getUTCMonth() !== month - 1) continue;
+
+    const amount     = Math.abs(parseDotAmount(m[4]));
+    const newBalance = parseDotAmount(m[5]);
+    if (!amount) continue;
+
+    let direction: ParsedRow["direction"];
+    if (balance !== null) {
+      const delta = Math.round((newBalance - balance) * 100) / 100;
+      if (Math.abs(delta - amount) < 0.005) direction = "INCOME";
+      else if (Math.abs(delta + amount) < 0.005) direction = "EXPENSE";
+    }
+    balance = newBalance;
+
+    rows.push({
+      date: date.toISOString(),
+      amount,
+      description: m[3].replace(/\s{2,}/g, " ").trim().slice(0, 300),
+      direction,
+    });
+  }
+
+  return rows;
+}
+
+// ── Layout: DD-MM-YYYY dates with Portuguese amounts (1.234,56) ────────────────
+
+function extractRowsDashDates(text: string): ParsedRow[] {
   const rows: ParsedRow[] = [];
 
   // Collapse multi-line entries: join lines that don't start with a date onto the previous line
@@ -134,7 +210,7 @@ export async function POST(request: NextRequest) {
     if (rows.length === 0) {
       return NextResponse.json(
         {
-          error: "Não foram encontradas transações neste PDF. Certifica-te de que é um extrato bancário com datas no formato DD-MM-AAAA e valores em formato português (ex: 1.234,56).",
+          error: "Não foram encontradas transações neste PDF. O formato deste extrato ainda não é suportado. Tenta exportar o extrato em CSV ou Excel.",
           pageCount: data.numpages,
         },
         { status: 422 }

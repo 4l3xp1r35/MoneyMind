@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useSession, signIn } from "next-auth/react";
+import Link from "next/link";
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer } from "recharts";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Category {
@@ -17,6 +19,12 @@ interface Transaction {
   description: string | null;
   occurredAt: string;
   category: { id: string; name: string };
+}
+
+interface MonthPoint {
+  month: string;
+  income: number;
+  expenses: number;
 }
 
 type SheetMode = null | { type: "add"; direction: "INCOME" | "EXPENSE" } | { type: "edit"; tx: Transaction };
@@ -229,6 +237,41 @@ function EntrySheet({ mode, categories, onClose, onSaved }: SheetProps) {
   );
 }
 
+// ── Mini Chart ─────────────────────────────────────────────────────────────────
+function MiniChart({ data, loading }: { data: MonthPoint[]; loading: boolean }) {
+  const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
+  return (
+    <div className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Last 6 months</p>
+        <div className="flex gap-3 text-[10px] text-slate-500">
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />Income</span>
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Expenses</span>
+        </div>
+      </div>
+      {loading ? (
+        <div className="h-36 rounded-xl bg-slate-800 animate-pulse mb-2" />
+      ) : isEmpty ? (
+        <div className="h-36 flex items-center justify-center text-xs text-slate-600">No data yet</div>
+      ) : (
+        <ResponsiveContainer width="100%" height={144}>
+          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={2}>
+            <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
+            <Tooltip
+              cursor={{ fill: "rgba(148,163,184,0.08)" }}
+              formatter={(value, name) => [`€${Number(value).toFixed(2)}`, name === "income" ? "Income" : "Expenses"]}
+              contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 12 }}
+              labelStyle={{ color: "#94a3b8" }}
+            />
+            <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14} />
+            <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={14} />
+          </BarChart>
+        </ResponsiveContainer>
+      )}
+    </div>
+  );
+}
+
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function MobilePage() {
   const { data: session, status } = useSession();
@@ -238,6 +281,8 @@ export default function MobilePage() {
   const [sheet, setSheet]               = useState<SheetMode>(null);
   const [deleteId, setDeleteId]         = useState<string | null>(null);
   const [deleting, setDeleting]         = useState(false);
+  const [chart, setChart]               = useState<MonthPoint[]>([]);
+  const [chartLoading, setChartLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -253,9 +298,22 @@ export default function MobilePage() {
     }
   }, []);
 
+  const loadChart = useCallback(async () => {
+    try {
+      const res = await fetch("/api/dashboard");
+      if (res.ok) {
+        const json = await res.json();
+        const months: MonthPoint[] = (json.monthlyChart ?? []).slice(-6);
+        setChart(months.map(({ month, income, expenses }) => ({ month, income, expenses })));
+      }
+    } finally {
+      setChartLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (status === "authenticated") load();
-  }, [status, load]);
+    if (status === "authenticated") { load(); loadChart(); }
+  }, [status, load, loadChart]);
 
   async function handleDelete(id: string) {
     setDeleting(true);
@@ -263,6 +321,7 @@ export default function MobilePage() {
       await fetch(`/api/transactions/${id}`, { method: "DELETE" });
       setDeleteId(null);
       load();
+      loadChart();
     } finally {
       setDeleting(false);
     }
@@ -321,9 +380,20 @@ export default function MobilePage() {
             <span className="text-xl">💰</span>
             <span className="font-bold text-slate-100">MoneyMind</span>
           </div>
-          <span className="text-xs text-slate-500">
-            {now.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500">
+              {now.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+            </span>
+            <Link
+              href="/mobile/import"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold active:bg-slate-700"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Import
+            </Link>
+          </div>
         </div>
 
         {/* Balance card */}
@@ -344,6 +414,9 @@ export default function MobilePage() {
           </div>
         </div>
       </div>
+
+      {/* ── Chart ── */}
+      <MiniChart data={chart} loading={chartLoading} />
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-4">
@@ -470,7 +543,7 @@ export default function MobilePage() {
           mode={sheet}
           categories={categories}
           onClose={() => setSheet(null)}
-          onSaved={() => { setSheet(null); load(); }}
+          onSaved={() => { setSheet(null); load(); loadChart(); }}
         />
       )}
     </div>

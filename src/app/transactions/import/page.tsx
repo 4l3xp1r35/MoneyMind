@@ -46,6 +46,24 @@ function syncPairs(rows: ReviewRow[]): ReviewRow[] {
   });
 }
 
+/** One statement in a multi-file import, with the account it belongs to. */
+interface QueueItem {
+  id: string;
+  file: File;
+  walletId: string;
+  status: "pending" | "current" | "done";
+  imported: number;
+}
+
+const isStatementFile = (f: File) => /\.(csv|pdf)$/i.test(f.name) || f.type === "application/pdf" || f.type === "text/csv";
+
+/** Suggest an account from the file name, e.g. "revolut_2024.pdf" → "Revolut". */
+function guessWalletFor(fileName: string, wallets: Wallet[], fallback: string): string {
+  const name = fileName.toLowerCase();
+  const hit = wallets.find((w) => w.name.toLowerCase().split(/[^a-z0-9]+/).some((t) => t.length >= 3 && name.includes(t)));
+  return hit?.id ?? fallback;
+}
+
 interface DuplicateMatch {
   id: string;
   description: string | null;
@@ -135,7 +153,6 @@ export default function ImportPage() {
   // navigation
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [maxStep, setMaxStep] = useState<1 | 2 | 3>(1);   // furthest step reached with the current file
-  const [fileName, setFileName] = useState("");
   const [reviewKey, setReviewKey] = useState("");          // CSV mapping the review rows were built from
 
   // file source
@@ -190,6 +207,11 @@ export default function ImportPage() {
   const [lastBatch,      setLastBatch]      = useState<number | null>(null); // rows imported in last batch
   const [totalImported,  setTotalImported]  = useState(0);
   const [done,           setDone]           = useState(false); // user clicked "Finish"
+
+  // statements queue (several files, each with its own account)
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const currentItem = queue.find((q) => q.status === "current");
+  const nextItem    = queue.find((q) => q.status === "pending");
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -292,11 +314,10 @@ export default function ImportPage() {
 
   // ── upload handler ────────────────────────────────────────────────────────
 
-  async function handleFile(file: File) {
+  async function handleFile(file: File, targetWallet: string = walletId) {
     setFileError(null);
     // A new file starts over: previous review work belongs to the old file
     setReviewRows([]); setReviewKey(""); setMaxStep(1); setLastBatch(null); setTotalImported(0); setAccountMap({});
-    setFileName(file.name);
     const isPdfFile = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
     setIsPdf(isPdfFile);
 
@@ -342,7 +363,7 @@ export default function ImportPage() {
           for (const sec of sections) {
             const cur = sec.match(/\(([A-Z]{3})\)/)?.[1];
             const match = cur && wallets.find((w) => new RegExp(`\\b${cur}\\b`, "i").test(w.name));
-            map[sec] = match ? match.id : walletId;
+            map[sec] = match ? match.id : targetWallet;
           }
         }
         setAccountMap(map);
@@ -360,6 +381,47 @@ export default function ImportPage() {
         },
       });
     }
+  }
+
+  // ── statements queue ──────────────────────────────────────────────────────
+
+  function addFiles(list: FileList | File[] | null | undefined) {
+    const files = Array.from(list ?? []);
+    const valid = files.filter(isStatementFile);
+    setFileError(valid.length < files.length ? "Only CSV and PDF files are supported — other files were ignored." : null);
+    if (valid.length === 0) return;
+    const fallback = walletId || wallets.find((w) => w.isDefault)?.id || "";
+    setQueue((q) => [
+      ...q,
+      ...valid
+        .filter((f) => !q.some((x) => x.file.name === f.name && x.file.size === f.size && x.status !== "done"))
+        .map((f) => ({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          file: f,
+          walletId: guessWalletFor(f.name, wallets, fallback),
+          status: "pending" as const,
+          imported: 0,
+        })),
+    ]);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function setItemWallet(id: string, wid: string) {
+    setQueue((q) => q.map((x) => x.id === id ? { ...x, walletId: wid } : x));
+  }
+
+  function removeItem(id: string) {
+    setQueue((q) => q.filter((x) => x.id !== id));
+  }
+
+  /** Marks the current statement as done and opens the given one (or the next pending). */
+  async function startItem(item: QueueItem | undefined) {
+    if (!item) return;
+    setQueue((q) => q.map((x) =>
+      x.id === item.id ? { ...x, status: "current" } : x.status === "current" ? { ...x, status: "done" } : x));
+    setDone(false);
+    setWalletId(item.walletId);
+    await handleFile(item.file, item.walletId);
   }
 
   function applyTabular(rows: Record<string, string>[], cols: string[]) {
@@ -532,6 +594,7 @@ export default function ImportPage() {
       const n = (data.inserted ?? 0) + (data.replaced ?? 0);
       setLastBatch(n);
       setTotalImported((t) => t + n);
+      setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
     } finally { setImporting(false); }
   }
 
@@ -567,7 +630,8 @@ export default function ImportPage() {
       const data = await res.json();
       if (!res.ok) { alert(data.error ?? "Failed to create account"); return; }
       setWallets((prev) => [...prev, data]);
-      if (newWalletFor) await changeSectionWallet(newWalletFor, data.id);
+      if (newWalletFor.startsWith("file:")) setItemWallet(newWalletFor.slice(5), data.id);
+      else if (newWalletFor) await changeSectionWallet(newWalletFor, data.id);
       else await changeWallet(data.id);
       setNewWalletName("");
       setNewWalletFor(null);
@@ -584,6 +648,7 @@ export default function ImportPage() {
 
   async function changeWallet(id: string) {
     setWalletId(id);
+    setQueue((q) => q.map((x) => x.status === "current" ? { ...x, walletId: id } : x));
     await recheck(id, accountMap);
   }
 
@@ -657,9 +722,9 @@ export default function ImportPage() {
   );
 
   function reset() {
-    setStep(1); setMaxStep(1); setFileName(""); setAccountMap({}); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
+    setStep(1); setMaxStep(1); setAccountMap({}); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
     setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all"); setDateFrom(""); setDateTo("");
-    setLastBatch(null); setTotalImported(0); setDone(false);
+    setLastBatch(null); setTotalImported(0); setDone(false); setQueue([]);
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -716,14 +781,31 @@ export default function ImportPage() {
         </div>
       )}
 
+      {/* Current statement (multi-file import) */}
+      {step > 1 && currentItem && queue.length > 1 && (
+        <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 mb-4 text-sm">
+          <span className="text-slate-600 dark:text-slate-300 min-w-0 truncate">
+            Statement <strong>{queue.indexOf(currentItem) + 1}</strong> of {queue.length}: <span className="font-medium">{currentItem.file.name}</span>
+          </span>
+          <span className="flex items-center gap-3 text-xs">
+            <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">All statements</button>
+            {nextItem && (
+              <button onClick={() => startItem(nextItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
+                {currentItem.imported > 0 ? "Next statement →" : "Skip to next statement →"}
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+
       {/* ── Step 1: Upload ── */}
       {step === 1 && (
         <div className="space-y-4">
           <div
-            className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-16 text-center cursor-pointer hover:border-emerald-400 transition-colors"
+            className={`border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl ${queue.length ? "p-8" : "p-16"} text-center cursor-pointer hover:border-emerald-400 transition-colors`}
             onClick={() => !pdfLoading && fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
+            onDrop={(e) => { e.preventDefault(); if (!pdfLoading) addFiles(e.dataTransfer.files); }}
           >
             {pdfLoading ? (
               <>
@@ -739,7 +821,8 @@ export default function ImportPage() {
             ) : (
               <>
                 <div className="text-4xl mb-4">📂</div>
-                <p className="text-slate-600 dark:text-slate-400 font-medium mb-1">Drop your file here or click to browse</p>
+                <p className="text-slate-600 dark:text-slate-400 font-medium mb-1">Drop your statements here or click to browse</p>
+                <p className="text-xs text-slate-400">You can add several files and choose the account for each one</p>
                 <div className="flex items-center justify-center gap-3 mt-3">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
@@ -752,18 +835,60 @@ export default function ImportPage() {
                 </div>
               </>
             )}
-            <input ref={fileRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+            <input ref={fileRef} type="file" accept=".csv,.pdf" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
           </div>
-          {maxStep > 1 && fileName && !pdfLoading && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
-              <p className="text-sm text-slate-600 dark:text-slate-300 truncate">
-                Current file: <span className="font-medium">{fileName}</span>
-                <span className="block text-xs text-slate-400">Choosing a new file starts over.</span>
-              </p>
-              <button onClick={() => goToStep(maxStep)}
-                className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
-                Continue →
-              </button>
+          {queue.length > 0 && !pdfLoading && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  {queue.length} statement{queue.length !== 1 ? "s" : ""}
+                </p>
+                <p className="text-xs text-slate-400">Choose which account each statement belongs to. They are reviewed and imported one at a time.</p>
+              </div>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {queue.map((q, idx) => (
+                  <li key={q.id} className="py-3 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
+                    <div className="sm:w-56 shrink-0 min-w-0 flex items-start gap-2">
+                      <span className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        {q.status === "done" ? "✓" : idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm text-slate-700 dark:text-slate-200 truncate" title={q.file.name}>{q.file.name}</p>
+                        <p className="text-xs text-slate-400">
+                          {q.status === "done" ? `${q.imported} imported` : q.status === "current" ? "In progress" : `${(q.file.size / 1024).toFixed(0)} KB`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      {q.status === "pending"
+                        ? walletSelect(q.walletId, (id) => setItemWallet(q.id, id), `file:${q.id}`)
+                        : <p className="text-sm text-slate-500 py-2">
+                            {(() => { const w = wallets.find((x) => x.id === q.walletId); return w ? `${w.icon} ${w.name}` : "—"; })()}
+                          </p>}
+                    </div>
+                    {q.status === "pending" && (
+                      <button onClick={() => removeItem(q.id)} title="Remove statement"
+                        className="self-end sm:self-center p-1 text-slate-400 hover:text-red-500 transition-colors">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-end gap-2 flex-wrap">
+                {currentItem && maxStep > 1 && (
+                  <button onClick={() => goToStep(maxStep)}
+                    className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                    Continue {currentItem.file.name} →
+                  </button>
+                )}
+                {nextItem && (
+                  <button onClick={() => startItem(nextItem)} disabled={!nextItem.walletId}
+                    className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+                    {currentItem ? "Start next statement →" : `Start import${queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : ""} →`}
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {fileError && (
@@ -1404,7 +1529,7 @@ export default function ImportPage() {
                   onClick={() => setDone(true)}
                   className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  Finish ({totalImported} imported)
+                  {nextItem ? "Done with this statement" : "Finish"} ({totalImported} imported)
                 </button>
               )}
             </div>
@@ -1429,14 +1554,37 @@ export default function ImportPage() {
         <div className="py-16 text-center">
           <div className="text-5xl mb-4">✅</div>
           <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Import Complete</p>
-          <p className="text-slate-500 mb-8">{totalImported} transaction{totalImported !== 1 ? "s" : ""} imported successfully.</p>
+          <p className="text-slate-500 mb-8">
+            {queue.length > 1
+              ? <>{queue.reduce((n, q) => n + q.imported, 0)} transactions imported from {queue.filter((q) => q.status !== "pending").length} of {queue.length} statements.</>
+              : <>{totalImported} transaction{totalImported !== 1 ? "s" : ""} imported successfully.</>}
+          </p>
+          {queue.length > 1 && (
+            <ul className="max-w-md mx-auto mb-8 text-left text-sm divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
+              {queue.map((q) => {
+                const w = wallets.find((x) => x.id === q.walletId);
+                return (
+                  <li key={q.id} className="px-4 py-2 flex items-center justify-between gap-3">
+                    <span className="truncate text-slate-600 dark:text-slate-300">{q.file.name} <span className="text-slate-400">→ {w ? `${w.icon} ${w.name}` : "—"}</span></span>
+                    <span className="shrink-0 text-xs text-slate-400">{q.status === "pending" ? "pending" : `${q.imported} imported`}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button onClick={() => setDone(false)} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Back to Review
             </button>
-            <button onClick={reset} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-              Import Another File
-            </button>
+            {nextItem ? (
+              <button onClick={() => startItem(nextItem)} className="px-5 py-2.5 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+                Next statement: {nextItem.file.name} →
+              </button>
+            ) : (
+              <button onClick={reset} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                Import More Files
+              </button>
+            )}
             <Link href={backHref} className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
               View Transactions
             </Link>

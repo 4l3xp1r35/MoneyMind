@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "✈️", "🎯", "🛒"];
+const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "🚗", "✈️", "🎯", "🛒"];
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
 
 interface NewAccount { name: string; icon: string; color: string }

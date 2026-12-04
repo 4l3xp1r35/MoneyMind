@@ -4,7 +4,7 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
   return (
     <>
       <p className="text-sm text-slate-500 text-center">
-        Almost done! Bring in your history by importing a bank statement, or skip and add transactions later.
+        Almost done! Bring in your history by importing your bank statements, or skip and add transactions later.
       </p>
 
       <button
@@ -15,7 +15,7 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
         <span className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-2xl">📥</span>
         <span className="flex-1">
           <span className="block font-semibold text-slate-800 dark:text-slate-100">Import transactions</span>
-          <span className="block text-sm text-slate-500">Upload a CSV or PDF bank statement and map it to your categories and accounts.</span>
+          <span className="block text-sm text-slate-500">Upload one or more CSV or PDF bank statements and choose the account each one belongs to.</span>
         </span>
         <span className="text-slate-400 text-xl" aria-hidden="true">→</span>
       </button>

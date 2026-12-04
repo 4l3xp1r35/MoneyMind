@@ -18,7 +18,7 @@ const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/
 const amountKey = (n: number) => n.toFixed(2);
 
 /**
- * Finds which import rows already exist as transactions (same day + same amount).
+ * Finds which import rows already exist as transactions in the target account (same day + same amount).
  * Each existing transaction matches at most one row, so a file with two identical
  * purchases on the same day only flags as many as the account already has.
  * Returns `matches[i]` = the existing transaction for row i, or null.
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { rows } = (await request.json()) as { rows?: CheckRow[] };
+  const { rows, walletId } = (await request.json()) as { rows?: CheckRow[]; walletId?: string };
   if (!Array.isArray(rows)) return NextResponse.json({ error: "rows array is required" }, { status: 400 });
 
   const days = rows.map((r) => r.date?.slice(0, 10)).filter((d): d is string => !!d && !isNaN(Date.parse(d))).sort();
@@ -37,8 +37,18 @@ export async function POST(request: NextRequest) {
   const to   = new Date(`${days[days.length - 1]}T00:00:00.000Z`);
   to.setUTCDate(to.getUTCDate() + 1);
 
+  // Only the target account counts: the same amount on the same day in another account
+  // (e.g. the bank debit for a Revolut top-up) is a different movement, not a duplicate.
+  // Legacy transactions without an account belong to the default one.
+  let walletWhere = {};
+  if (walletId) {
+    const w = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true, isDefault: true } });
+    if (!w || w.userId !== session.user.id) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    walletWhere = w.isDefault ? { OR: [{ walletId }, { walletId: null }] } : { walletId };
+  }
+
   const existing = await prisma.transaction.findMany({
-    where: { userId: session.user.id, occurredAt: { gte: from, lt: to } },
+    where: { userId: session.user.id, occurredAt: { gte: from, lt: to }, ...walletWhere },
     select: { id: true, amount: true, occurredAt: true, description: true, direction: true, isTransfer: true, recurrence: true, category: { select: { name: true } } },
   });
 

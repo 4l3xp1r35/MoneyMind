@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
 interface CategoryRule { id: string; pattern: string; categoryId: string }
+interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 
 interface ReviewRow {
   date: string;              // YYYY-MM-DD
@@ -126,7 +127,15 @@ export default function ImportPage() {
 
   // shared
   const [direction,  setDirection]  = useState<"INCOME" | "EXPENSE">("EXPENSE");
-  const [categoryId, setCategoryId] = useState("");
+  // target account for the whole import
+  const [wallets,      setWallets]      = useState<Wallet[]>([]);
+  const [walletId,     setWalletId]     = useState("");
+  const [showNewWallet, setShowNewWallet] = useState(false);
+  const [newWalletName, setNewWalletName] = useState("");
+  const [savingWallet,  setSavingWallet]  = useState(false);
+  const [categoryId, setCategoryId] = useState(""); // bulk "apply to selected" category in the review step
+  // Optional default category per direction, applied when entering the review step
+  const [defaultCat, setDefaultCat] = useState<Record<"INCOME" | "EXPENSE", string>>({ EXPENSE: "", INCOME: "" });
   const [categories, setCategories] = useState<Category[]>([]);
   const [rules,      setRules]      = useState<CategoryRule[]>([]);
 
@@ -161,6 +170,10 @@ export default function ImportPage() {
   useEffect(() => {
     fetch("/api/category").then((r) => r.json()).then(setCategories).catch(() => {});
     fetch("/api/category-rules").then((r) => r.ok ? r.json() : []).then(setRules).catch(() => {});
+    fetch("/api/wallets").then((r) => r.ok ? r.json() : { wallets: [] }).then(({ wallets }: { wallets: Wallet[] }) => {
+      setWallets(wallets);
+      setWalletId((cur) => cur || (wallets.find((w) => w.isDefault) ?? wallets[0])?.id || "");
+    }).catch(() => {});
   }, []);
 
   // ── auto-category rules ───────────────────────────────────────────────────
@@ -201,13 +214,14 @@ export default function ImportPage() {
   }
 
   /** Flags rows that already exist in the account; those start deselected so they aren't imported twice. */
-  async function markDuplicates(rows: ReviewRow[]): Promise<ReviewRow[]> {
+  async function markDuplicates(rows: ReviewRow[], targetWallet: string = walletId): Promise<ReviewRow[]> {
     try {
       const res = await fetch("/api/transactions/import/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description })),
+          walletId: targetWallet || undefined,
         }),
       });
       if (!res.ok) return rows;
@@ -239,7 +253,7 @@ export default function ImportPage() {
         }));
   }
 
-  const filteredCategories = categories.filter((c) => c.direction === direction);
+  const catsFor = (d: "INCOME" | "EXPENSE") => categories.filter((c) => c.direction === d);
   const pdfDetected = reviewRows.filter((r) => r.detectedDirection).length;
 
   // ── upload handler ────────────────────────────────────────────────────────
@@ -317,7 +331,7 @@ export default function ImportPage() {
       date:              csvParseDate(r[dateCol] ?? ""),
       amount:            csvParseAmount(raw),
       description:       (r[descCol] ?? "").slice(0, 300),
-      categoryId:        rowDir === direction ? categoryId : "",
+      categoryId:        defaultCat[rowDir],
       direction:         rowDir,
       detectedDirection: detected,
       selected:          true,
@@ -332,6 +346,13 @@ export default function ImportPage() {
   }
 
   // ── row update helpers ────────────────────────────────────────────────────
+
+  /** Flip income/expense on one row; its category belongs to the old direction, so it is cleared. */
+  function toggleRowDirection(i: number) {
+    setReviewRows((rows) => rows.map((r, idx) => idx === i
+      ? { ...r, direction: r.direction === "EXPENSE" ? "INCOME" : "EXPENSE", categoryId: "", rule: undefined }
+      : r));
+  }
 
   function updateRow(i: number, field: keyof ReviewRow, value: string | boolean) {
     setReviewRows((rows) => rows.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
@@ -358,6 +379,8 @@ export default function ImportPage() {
   }
 
   const selectedRows  = reviewRows.filter((r) => r.selected && !r.imported);
+  const bulkDir       = categories.find((c) => c.id === categoryId)?.direction;
+  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir).length : 0;
   const remainingRows = reviewRows.filter((r) => !r.imported);
   const pendingDups   = remainingRows.filter((r) => r.duplicate);
   const replacingDups = pendingDups.filter((r) => r.replace);
@@ -407,6 +430,7 @@ export default function ImportPage() {
             direction:   r.direction,
             ...(r.duplicate && r.replace ? { replaceId: r.duplicate.id } : {}),
           })),
+          walletId: walletId || undefined,
         }),
       });
       const data = await res.json();
@@ -436,11 +460,70 @@ export default function ImportPage() {
       const cat: Category = await res.json();
       setCategories((prev) => [...prev, cat]);
       setCategoryId(cat.id);
-      setDirection(cat.direction);
       setNewCatName("");
       setShowNewCat(false);
     } finally { setSavingCat(false); }
   }
+
+  const selectCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
+
+  async function handleCreateWallet() {
+    if (!newWalletName.trim()) return;
+    setSavingWallet(true);
+    try {
+      const res = await fetch("/api/wallets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newWalletName.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error ?? "Failed to create account"); return; }
+      setWallets((prev) => [...prev, data]);
+      await changeWallet(data.id);
+      setNewWalletName("");
+      setShowNewWallet(false);
+    } finally { setSavingWallet(false); }
+  }
+
+  /** In the review step, duplicates depend on the account, so switching re-checks them. */
+  async function changeWallet(id: string) {
+    setWalletId(id);
+    if (step !== 3) return;
+    setCheckingDups(true);
+    try { setReviewRows(await markDuplicates(reviewRows, id)); }
+    finally { setCheckingDups(false); }
+  }
+
+  const accountPicker = (
+    <div>
+      <label className="block text-xs font-medium text-slate-500 mb-1">Account</label>
+      <div className="flex items-center gap-2 flex-wrap">
+        <select value={walletId} onChange={(e) => changeWallet(e.target.value)} disabled={checkingDups} className={`${selectCls} flex-1 min-w-40`}>
+          {wallets.length === 0 && <option value="">Loading accounts…</option>}
+          {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}{w.isDefault ? " (default)" : ""}</option>)}
+        </select>
+        {!showNewWallet && (
+          <button onClick={() => setShowNewWallet(true)}
+            className="px-3 py-2 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors">
+            + New account
+          </button>
+        )}
+      </div>
+      {showNewWallet && (
+        <div className="flex items-center gap-2 mt-2 flex-wrap">
+          <input autoFocus type="text" value={newWalletName} onChange={(e) => setNewWalletName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleCreateWallet(); if (e.key === "Escape") setShowNewWallet(false); }}
+            placeholder="Account name (e.g. Revolut)" className={`${selectCls} flex-1 min-w-40`} />
+          <button onClick={handleCreateWallet} disabled={!newWalletName.trim() || savingWallet}
+            className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors">
+            {savingWallet ? "Saving…" : "Create"}
+          </button>
+          <button onClick={() => setShowNewWallet(false)} className="text-xs text-slate-400 hover:underline">Cancel</button>
+        </div>
+      )}
+      <p className="text-xs text-slate-400 mt-1">All imported transactions go to this account. Duplicates are checked against it only.</p>
+    </div>
+  );
 
   function reset() {
     setStep(1); setIsPdf(false); setPdfMeta(null); setFileError(null);
@@ -451,7 +534,6 @@ export default function ImportPage() {
 
   // ── styles ─────────────────────────────────────────────────────────────────
 
-  const selectCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
   const inputCls  = "w-full bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-emerald-400 dark:focus:border-emerald-500 rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:bg-white dark:focus:bg-slate-900 transition-colors";
 
   // Step labels
@@ -561,26 +643,35 @@ export default function ImportPage() {
           {/* Config */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Configure Import</p>
+            {accountPicker}
+            <p className="text-xs text-slate-500">
+              {pdfDetected === reviewRows.length
+                ? <>Income/expense read from the statement for all {reviewRows.length} rows (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories.</>
+                : pdfDetected > 0
+                  ? <>Income/expense read from the statement for {pdfDetected} of {reviewRows.length} rows. Choose below what the other {reviewRows.length - pdfDetected} are.</>
+                  : <>This statement doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Transaction Direction</label>
-                <select value={direction} onChange={(e) => { setDirection(e.target.value as "INCOME" | "EXPENSE"); setCategoryId(""); }} className={selectCls}>
-                  <option value="EXPENSE">Expense — outgoing (debit)</option>
-                  <option value="INCOME">Income — incoming (credit)</option>
-                </select>
-                <p className="text-xs text-slate-400 mt-1">
-                  {pdfDetected > 0
-                    ? `Debit/credit read from the statement for ${pdfDetected} of ${reviewRows.length} rows; this only applies to the rest. Category applies to rows of this direction.`
-                    : "Applied to all rows. You can fine-tune after import."}
-                </p>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Category (applied to all)</label>
-                <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={selectCls}>
-                  <option value="">Select category…</option>
-                  {filteredCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
+              {pdfDetected < reviewRows.length && (
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-500 mb-1">Rows without a detected direction are</label>
+                  <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
+                    <option value="EXPENSE">Expense — outgoing (debit)</option>
+                    <option value="INCOME">Income — incoming (credit)</option>
+                  </select>
+                </div>
+              )}
+              {(["EXPENSE", "INCOME"] as const).map((d) => (
+                <div key={d}>
+                  <label className="block text-xs font-medium text-slate-500 mb-1">
+                    Default {d === "EXPENSE" ? "expense" : "income"} category <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <select value={defaultCat[d]} onChange={(e) => setDefaultCat((prev) => ({ ...prev, [d]: e.target.value }))} className={selectCls}>
+                    <option value="">Leave empty — choose per row</option>
+                    {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -611,10 +702,9 @@ export default function ImportPage() {
             </button>
             <button onClick={() => goToReview(reviewRows.map((r) => {
               if (r.imported) return r;
-              // Rows whose debit/credit came from the statement keep it; the chosen category
-              // only applies to rows of the matching direction.
+              // Direction comes from the statement; the fallback only covers rows it couldn't tell
               const rowDir = r.detectedDirection ?? direction;
-              return { ...r, direction: rowDir, categoryId: rowDir === direction ? categoryId : "", rule: undefined };
+              return { ...r, direction: rowDir, categoryId: defaultCat[rowDir], rule: undefined };
             }))} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
               {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
             </button>
@@ -627,6 +717,7 @@ export default function ImportPage() {
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Map Columns — {csvRaw.length} rows detected</p>
+            {accountPicker}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {([
                 { label: "Date Column",        value: dateCol,   set: setDateCol },
@@ -641,26 +732,32 @@ export default function ImportPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-4 pt-1">
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Direction</label>
-                <select value={direction} onChange={(e) => { setDirection(e.target.value as "INCOME" | "EXPENSE"); setCategoryId(""); }} className={selectCls}>
-                  <option value="EXPENSE">Expense (outgoing)</option>
-                  <option value="INCOME">Income (incoming)</option>
-                </select>
-                <p className="text-xs text-slate-400 mt-1">
-                  {csvSigned
-                    ? "Detected from the amount sign: \"-\" = expense, no sign = income. Category applies to rows of this direction."
-                    : "No signed amounts found — applied to all rows. You can fine-tune in the review step."}
-                </p>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Category</label>
-                <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={selectCls}>
-                  <option value="">Select category…</option>
-                  {filteredCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
+            <p className="text-xs text-slate-500 pt-1">
+              {csvSigned
+                ? <>Income/expense read from the amount sign (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories.</>
+                : <>No signed amounts in this column, so the file doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {!csvSigned && (
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-500 mb-1">All rows are</label>
+                  <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
+                    <option value="EXPENSE">Expense (outgoing)</option>
+                    <option value="INCOME">Income (incoming)</option>
+                  </select>
+                </div>
+              )}
+              {(["EXPENSE", "INCOME"] as const).map((d) => (
+                <div key={d}>
+                  <label className="block text-xs font-medium text-slate-500 mb-1">
+                    Default {d === "EXPENSE" ? "expense" : "income"} category <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <select value={defaultCat[d]} onChange={(e) => setDefaultCat((prev) => ({ ...prev, [d]: e.target.value }))} className={selectCls}>
+                    <option value="">Leave empty — choose per row</option>
+                    {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -699,6 +796,9 @@ export default function ImportPage() {
       {/* ── Step 3: Review & Edit ── */}
       {step === 3 && !done && (
         <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            {accountPicker}
+          </div>
           {/* Success banner after each batch */}
           {lastBatch !== null && (
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3">
@@ -719,7 +819,7 @@ export default function ImportPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 <div>
                   <p>
-                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in your account (same date and amount).
+                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in {wallets.find((w) => w.id === walletId)?.name ?? "this account"} (same date and amount).
                   </p>
                   <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
                     {replacingDups.length > 0
@@ -779,21 +879,18 @@ export default function ImportPage() {
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-medium text-slate-500 shrink-0">Apply to selected:</span>
-                <select value={direction} onChange={(e) => { setDirection(e.target.value as "INCOME" | "EXPENSE"); setCategoryId(""); }}
-                  className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                  <option value="EXPENSE">Expense</option>
-                  <option value="INCOME">Income</option>
-                </select>
                 <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
                   className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
                   <option value="">Category…</option>
-                  {categories.filter((c) => c.direction === direction).map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
+                  {(["EXPENSE", "INCOME"] as const).map((d) => (
+                    <optgroup key={d} label={d === "EXPENSE" ? "Expense" : "Income"}>
+                      {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </optgroup>
                   ))}
                 </select>
                 {/* Add new category */}
                 <button
-                  onClick={() => { setShowNewCat((v) => !v); setNewCatDir(direction); }}
+                  onClick={() => { setShowNewCat((v) => !v); setNewCatDir(bulkDir ?? "EXPENSE"); }}
                   className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -801,16 +898,20 @@ export default function ImportPage() {
                 </button>
                 <button
                   onClick={() => {
-                    if (!categoryId) return;
+                    if (!categoryId || !bulkDir) return;
+                    // Only rows of the category's direction — an expense category never turns income into expense
                     setReviewRows((rows) => rows.map((r) =>
-                      r.selected && !r.imported ? { ...r, categoryId, direction, rule: undefined } : r
+                      r.selected && !r.imported && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
                     ));
                   }}
-                  disabled={!categoryId || selectedRows.length === 0}
+                  disabled={!categoryId || bulkTargets === 0}
                   className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
-                  Apply to {selectedRows.length} row{selectedRows.length !== 1 ? "s" : ""}
+                  Apply to {bulkTargets} {bulkDir === "INCOME" ? "income" : bulkDir === "EXPENSE" ? "expense" : ""} row{bulkTargets !== 1 ? "s" : ""}
                 </button>
+                {bulkDir && selectedRows.length > bulkTargets && (
+                  <span className="text-xs text-slate-400">({selectedRows.length - bulkTargets} {bulkDir === "INCOME" ? "expense" : "income"} row{selectedRows.length - bulkTargets !== 1 ? "s" : ""} skipped)</span>
+                )}
                 {selectedRows.some((r) => r.categoryId) && (
                   <>
                     <span className="text-slate-300 text-xs">·</span>
@@ -989,9 +1090,9 @@ export default function ImportPage() {
                 <colgroup>
                   <col className="w-8" />
                   <col className="w-28" />
-                  <col className="w-24" />
+                  <col className="w-32" />
                   <col />
-                  <col className="w-36" />
+                  <col className="w-44" />
                   <col className="w-8" />
                 </colgroup>
                 <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/90 backdrop-blur-sm">
@@ -1047,16 +1148,30 @@ export default function ImportPage() {
 
                       {/* Amount */}
                       <td className="px-2 py-1.5 align-middle">
-                        <div className="relative">
-                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">€</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={r.amount}
-                            onChange={(e) => updateRow(i, "amount", e.target.value)}
-                            className={`${inputCls} pl-5`}
-                          />
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => !r.imported && toggleRowDirection(i)}
+                            disabled={r.imported}
+                            title={`${r.direction === "EXPENSE" ? "Expense" : "Income"}${r.detectedDirection ? " (read from the statement)" : ""} — click to switch`}
+                            className={`shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
+                              r.direction === "EXPENSE"
+                                ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100"
+                                : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100"
+                            }`}
+                          >
+                            {r.direction === "EXPENSE" ? "−" : "+"}
+                          </button>
+                          <div className="relative flex-1 min-w-0">
+                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">€</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={r.amount}
+                              onChange={(e) => updateRow(i, "amount", e.target.value)}
+                              className={`${inputCls} pl-5 ${r.direction === "EXPENSE" ? "!text-red-600 dark:!text-red-400" : "!text-emerald-600 dark:!text-emerald-400"}`}
+                            />
+                          </div>
                         </div>
                       </td>
 
@@ -1091,35 +1206,41 @@ export default function ImportPage() {
                         )}
                       </td>
 
-                      {/* Category badge */}
+                      {/* Category — only categories of this row's direction */}
                       <td className="px-2 py-1.5 align-middle overflow-hidden">
-                        {(() => {
-                          const cat = categories.find((c) => c.id === r.categoryId);
-                          return cat ? (
-                            <div className="flex items-center gap-1 min-w-0">
-                              <span
-                                title={r.rule ? `Auto: description contains "${r.rule}"` : undefined}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium truncate ${r.rule ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}
+                        <div className="flex items-center gap-1 min-w-0">
+                          <select
+                            value={r.categoryId}
+                            disabled={r.imported}
+                            onChange={(e) => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, categoryId: e.target.value, rule: undefined } : x))}
+                            title={r.rule ? `Auto: description contains "${r.rule}"` : undefined}
+                            className={`min-w-0 flex-1 px-1.5 py-0.5 text-xs rounded-md border focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                              !r.categoryId
+                                ? "border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-400"
+                                : r.rule
+                                  ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400"
+                                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            <option value="">{r.direction === "EXPENSE" ? "Expense category…" : "Income category…"}</option>
+                            {catsFor(r.direction).map((c) => <option key={c.id} value={c.id}>{r.rule && c.id === r.categoryId ? "⚡ " : ""}{c.name}</option>)}
+                          </select>
+                          {(() => {
+                            const cat = categories.find((c) => c.id === r.categoryId);
+                            return cat && !r.imported && !r.rule ? (
+                              <button
+                                onClick={() => {
+                                  const p = window.prompt(`Always categorize as "${cat.name}" when the description contains:`, r.description);
+                                  if (p && p.trim()) saveRule(p, cat.id);
+                                }}
+                                title="Create a rule from this description"
+                                className="shrink-0 text-slate-300 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
                               >
-                                {r.rule && "⚡"}{cat.name}
-                              </span>
-                              {!r.imported && !r.rule && (
-                                <button
-                                  onClick={() => {
-                                    const p = window.prompt(`Always categorize as "${cat.name}" when the description contains:`, r.description);
-                                    if (p && p.trim()) saveRule(p, cat.id);
-                                  }}
-                                  title="Create a rule from this description"
-                                  className="shrink-0 text-slate-300 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
-                                >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
-                                </button>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-300 dark:text-slate-600 italic">none</span>
-                          );
-                        })()}
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                              </button>
+                            ) : null;
+                          })()}
+                        </div>
                       </td>
 
                       {/* Delete */}

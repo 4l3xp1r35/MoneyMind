@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
+import { getOrCreateDefaultWallet } from "@/lib/wallet";
 
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { rows } = await request.json();
+  const { rows, walletId } = await request.json();
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return NextResponse.json({ error: "rows array is required" }, { status: 400 });
@@ -25,6 +26,17 @@ export async function POST(request: NextRequest) {
   });
   const validCatMap = new Map(validCategories.map((c) => [c.id, c.direction]));
 
+  // Every imported transaction belongs to the chosen account (default account if none given)
+  let resolvedWalletId: string;
+  if (typeof walletId === "string" && walletId) {
+    const wallet = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true } });
+    if (!wallet || wallet.userId !== session.user.id)
+      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    resolvedWalletId = walletId;
+  } else {
+    resolvedWalletId = await getOrCreateDefaultWallet(session.user.id);
+  }
+
   const data = rows
     .filter((r: { date?: string; amount?: number; categoryId?: string }) =>
       r.amount > 0 && r.date && r.categoryId && validCatMap.has(r.categoryId)
@@ -37,6 +49,7 @@ export async function POST(request: NextRequest) {
       amount:      r.amount,
       description: r.description?.slice(0, 500) || null,
       occurredAt:  new Date(r.date),
+      walletId:    resolvedWalletId,
     }));
 
   // Rows marked with replaceId overwrite that existing transaction in place (keeps its wallet/links).
@@ -56,7 +69,7 @@ export async function POST(request: NextRequest) {
   const results = await prisma.$transaction([
     ...toUpdate
       .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
-      .map(({ replaceId, userId: _u, ...fields }) =>
+      .map(({ replaceId, userId: _u, walletId: _w, ...fields }) =>
         prisma.transaction.update({ where: { id: replaceId! }, data: fields })),
     prisma.transaction.createMany({ data: toCreate.map(({ replaceId: _r, ...d }) => d) }),
   ]);

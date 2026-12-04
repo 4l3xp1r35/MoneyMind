@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
     if (rows.length === 0) {
       return NextResponse.json(
         {
-          error: "Não foram encontradas transações neste PDF. O formato deste extrato ainda não é suportado. Tenta exportar o extrato em CSV ou Excel.",
+          error: "Não foram encontradas transações neste PDF. O formato deste extrato ainda não é suportado. Tenta exportar o extrato em CSV.",
           pageCount: data.numpages,
         },
         { status: 422 }

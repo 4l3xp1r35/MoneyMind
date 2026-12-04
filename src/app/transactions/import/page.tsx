@@ -54,56 +54,6 @@ function csvParseDate(raw: string): string {
   return "";
 }
 
-const EXCEL_EXT = /\.(xlsx|xlsm|xls|ods)$/i;
-
-function isExcelFile(file: File): boolean {
-  return EXCEL_EXT.test(file.name)
-    || file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    || file.type === "application/vnd.ms-excel";
-}
-
-// Reads the first sheet of an Excel workbook into header-keyed rows (same shape as Papa's output).
-// Bank exports often have title/account lines above the table, so the header row is detected
-// as the first row with ≥2 non-empty cells that looks like it names a date column (fallback: first row with ≥2 cells).
-async function parseExcel(file: File): Promise<{ rows: Record<string, string>[]; cols: string[] }> {
-  const XLSX = await import("xlsx");
-  const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  if (!sheet) return { rows: [], cols: [] };
-
-  const toStr = (v: unknown): string => {
-    if (v instanceof Date) {
-      // cellDates yields local-midnight Dates; format with local parts to avoid TZ shifts
-      const y = v.getFullYear(), m = String(v.getMonth() + 1).padStart(2, "0"), d = String(v.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
-    return v == null ? "" : String(v).trim();
-  };
-
-  const grid = (XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" }) as unknown[][])
-    .map((r) => r.map(toStr));
-
-  const filled = (r: string[]) => r.filter((c) => c !== "").length;
-  let headerIdx = grid.findIndex((r) => filled(r) >= 2 && r.some((c) => /date|data|datum/i.test(c)));
-  if (headerIdx === -1) headerIdx = grid.findIndex((r) => filled(r) >= 2);
-  if (headerIdx === -1) return { rows: [], cols: [] };
-
-  // Unique, non-empty column names
-  const seen = new Map<string, number>();
-  const cols = grid[headerIdx].map((c, i) => {
-    const base = c || `Column ${i + 1}`;
-    const n = seen.get(base) ?? 0;
-    seen.set(base, n + 1);
-    return n ? `${base} (${n + 1})` : base;
-  });
-
-  const rows = grid.slice(headerIdx + 1)
-    .filter((r) => filled(r) > 0)
-    .map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ""])));
-
-  return { rows, cols };
-}
-
 function normalizePattern(p: string): string {
   return p.toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -305,12 +255,6 @@ export default function ImportPage() {
         setStep(2); // PDF → configure step
       } catch (e) { setFileError(`Failed to upload or parse the PDF: ${e instanceof Error ? e.message : String(e)}`); }
       finally  { setPdfLoading(false); }
-    } else if (isExcelFile(file)) {
-      try {
-        const { rows, cols } = await parseExcel(file);
-        if (rows.length === 0) { setFileError("No rows found in the spreadsheet."); return; }
-        applyTabular(rows, cols);
-      } catch (e) { setFileError(`Failed to read the Excel file: ${e instanceof Error ? e.message : String(e)}`); }
     } else {
       Papa.parse(file, {
         header: true,
@@ -491,7 +435,7 @@ export default function ImportPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Import Transactions</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Upload a bank statement (CSV, Excel or PDF) to bulk-import transactions</p>
+          <p className="text-sm text-slate-500 mt-0.5">Upload a bank statement (CSV or PDF) to bulk-import transactions</p>
         </div>
       </div>
 
@@ -545,17 +489,13 @@ export default function ImportPage() {
                     CSV export
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="9" x2="12" y2="21"/></svg>
-                    Excel (.xlsx)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                     PDF bank statement
                   </span>
                 </div>
               </>
             )}
-            <input ref={fileRef} type="file" accept=".csv,.pdf,.xlsx,.xlsm,.xls,.ods" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+            <input ref={fileRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
           </div>
           {fileError && (
             <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
@@ -1005,7 +945,7 @@ export default function ImportPage() {
 
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="overflow-x-auto max-h-[58vh] overflow-y-auto">
-              <table className="w-full table-fixed">
+              <table className="w-full min-w-[680px] table-fixed">
                 <colgroup>
                   <col className="w-8" />
                   <col className="w-28" />
@@ -1112,7 +1052,7 @@ export default function ImportPage() {
                       </td>
 
                       {/* Category badge */}
-                      <td className="px-2 py-1.5 align-middle">
+                      <td className="px-2 py-1.5 align-middle overflow-hidden">
                         {(() => {
                           const cat = categories.find((c) => c.id === r.categoryId);
                           return cat ? (

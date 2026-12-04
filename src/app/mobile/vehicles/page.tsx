@@ -405,7 +405,7 @@ export default function MobileVehiclesPage() {
     const map = new Map<string, { kwh: number; fuelCost: number; liters: number }>();
     const row = (k: string) => map.get(k) ?? { kwh: 0, fuelCost: 0, liters: 0 };
     for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.kwh += s.energyKwh; map.set(k, m); }
-    for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters; map.set(k, m); }
+    for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters ?? 0; map.set(k, m); }
     return map;
   }, [sessions, fuel]);
 
@@ -620,8 +620,8 @@ export default function MobileVehiclesPage() {
                   let title = "", sub = "", value = "";
                   if (item.kind === "fuel") {
                     const f = item.entry;
-                    title = f.station ?? t("Refuel");
-                    sub = `${shortDate(f.date)} · ${liters(f.liters)} · ${eur(f.totalCost / f.liters)}/L${f.odometerKm !== null ? ` · ${num(f.odometerKm, 0)} km` : ""}`;
+                    title = f.station ?? f.description ?? t("Refuel");
+                    sub = `${shortDate(f.date)} · ${f.liters !== null ? `${liters(f.liters)} · ${eur(f.totalCost / f.liters)}/L` : t("no liters yet")}${f.odometerKm !== null ? ` · ${num(f.odometerKm, 0)} km` : ""}`;
                     value = eur(f.totalCost);
                   } else if (item.kind === "charge") {
                     const s = item.session;

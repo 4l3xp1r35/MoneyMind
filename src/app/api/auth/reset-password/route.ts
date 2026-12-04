@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hash } from "bcrypt";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rateLimit";
+import { getClientIp } from "@/lib/clientIp";
 import { hashResetToken, RESET_IDENTIFIER_PREFIX } from "@/lib/passwordReset";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
+  // Max 10 attempts per IP per 15 min
+  const limited = rateLimit(`reset:${getClientIp(request.headers)}`, 10, 15 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: `Too many attempts. Try again in ${limited.retryAfterSec} s.` }, { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } });
+
   try {
     const { token, password } = await request.json();
 

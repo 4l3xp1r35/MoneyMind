@@ -4,18 +4,26 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
-import { validateFuel } from "@/lib/vehicles/validate";
+import { validateFuel, validateFuelPatch } from "@/lib/vehicles/validate";
 
 async function ownedVehicle(id: string, userId: string) {
   const v = await prisma.vehicle.findUnique({ where: { id } });
   return v && v.userId === userId ? v : null;
 }
 
-const toJson = (e: { id: string; date: Date; liters: unknown; totalCost: unknown; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }) => ({
+type Row = {
+  id: string; date: Date; liters: unknown; totalCost: unknown; odometerKm: number | null; station: string | null;
+  source: string; transactionId: string | null;
+  transaction?: { amount: unknown; occurredAt: Date; description: string | null } | null;
+};
+
+/** Refuels linked from Transactions follow the transaction: its amount/date are the truth if edited there. */
+const toJson = (e: Row) => ({
   id: e.id,
-  date: e.date.toISOString(),
-  liters: Number(e.liters),
-  totalCost: Number(e.totalCost),
+  date: (e.source === "transaction" && e.transaction ? e.transaction.occurredAt : e.date).toISOString(),
+  liters: e.liters === null || e.liters === undefined ? null : Number(e.liters),
+  totalCost: Number(e.source === "transaction" && e.transaction ? e.transaction.amount : e.totalCost),
+  description: e.transaction?.description ?? null,
   odometerKm: e.odometerKm,
   station: e.station,
   source: e.source,
@@ -28,7 +36,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const rows = await prisma.fuelEntry.findMany({ where: { vehicleId: id, userId: session.user.id }, orderBy: { date: "desc" }, take: 5000 });
+  const rows = await prisma.fuelEntry.findMany({
+    where: { vehicleId: id, userId: session.user.id },
+    include: { transaction: { select: { amount: true, occurredAt: true, description: true } } },
+    orderBy: { date: "desc" },
+    take: 5000,
+  });
   return NextResponse.json(rows.map(toJson));
 }
 
@@ -86,7 +99,38 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return NextResponse.json(toJson(entry), { status: 201 });
 }
 
-/** ?entryId=… deletes a refuel and the expense transaction created with it. */
+/**
+ * ?entryId=… fills in a refuel later. Body: { liters?, odometerKm?, station? }
+ * Used for refuels linked from Transactions (no liters yet), by hand or from a receipt photo.
+ */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!rateLimit(`fuel:${session.user.id}`, 120, 10 * 60_000).ok)
+    return NextResponse.json({ error: "Too many requests, try again later" }, { status: 429 });
+  const { id } = await params;
+  if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const entryId = new URL(request.url).searchParams.get("entryId") ?? "";
+  const entry = entryId ? await prisma.fuelEntry.findUnique({ where: { id: entryId }, include: { transaction: { select: { amount: true } } } }) : null;
+  if (!entry || entry.userId !== session.user.id || entry.vehicleId !== id) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const total = Number(entry.source === "transaction" && entry.transaction ? entry.transaction.amount : entry.totalCost);
+  const patch = validateFuelPatch(await request.json().catch(() => null) as Record<string, unknown> | null, total);
+  if (typeof patch === "string") return NextResponse.json({ error: patch }, { status: 400 });
+
+  const updated = await prisma.fuelEntry.update({
+    where: { id: entry.id },
+    data: patch,
+    include: { transaction: { select: { amount: true, occurredAt: true, description: true } } },
+  });
+  return NextResponse.json(toJson(updated));
+}
+
+/**
+ * ?entryId=… deletes a refuel. An expense created together with it is deleted too; a transaction
+ * that existed before (linked from Transactions) is left untouched — it's only unlinked.
+ */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -99,7 +143,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   await prisma.$transaction(async (tx) => {
     await tx.fuelEntry.delete({ where: { id: entry.id } });
-    if (entry.transactionId) await tx.transaction.deleteMany({ where: { id: entry.transactionId, userId: session.user.id } });
+    if (entry.transactionId && entry.source !== "transaction") await tx.transaction.deleteMany({ where: { id: entry.transactionId, userId: session.user.id } });
   });
   return NextResponse.json({ ok: true });
 }

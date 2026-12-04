@@ -4,6 +4,12 @@ import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import { compare } from "bcrypt";
+import { rateLimit } from "@/lib/rateLimit";
+import { getClientIp } from "@/lib/clientIp";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_PER_EMAIL = 10; // brute force against one account
+const LOGIN_MAX_PER_IP = 30;    // credential stuffing from one client
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -21,11 +27,19 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (
           !credentials?.email || !credentials?.password ||
           typeof credentials.email !== "string" || typeof credentials.password !== "string"
         ) {
+          return null;
+        }
+
+        // Brute-force protection: limit attempts per account and per client IP
+        const ip = getClientIp(req?.headers);
+        const byEmail = rateLimit(`login:email:${credentials.email.trim().toLowerCase()}`, LOGIN_MAX_PER_EMAIL, LOGIN_WINDOW_MS);
+        const byIp = rateLimit(`login:ip:${ip}`, LOGIN_MAX_PER_IP, LOGIN_WINDOW_MS);
+        if (!byEmail.ok || !byIp.ok) {
           return null;
         }
 

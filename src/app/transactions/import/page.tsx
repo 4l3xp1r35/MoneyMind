@@ -302,6 +302,17 @@ export default function ImportPage() {
   const saveTransferRule = (pattern: string, transferWalletId: string, direction: "INCOME" | "EXPENSE") =>
     saveRules([pattern], { transferWalletId, direction });
 
+  /** "Add rule" in the rules panel: the select holds a category id or TRANSFER_OPT + account id. */
+  function addPanelRule() {
+    const patterns = splitPatterns(newRulePattern);
+    if (patterns.length === 0 || !newRuleCat) return;
+    // A transfer rule keeps each row's own direction on import; `direction` only picks the stored Transfer category
+    saveRules(patterns, newRuleCat.startsWith(TRANSFER_OPT)
+      ? { transferWalletId: newRuleCat.slice(TRANSFER_OPT.length), direction: "EXPENSE" }
+      : { categoryId: newRuleCat });
+    setNewRulePattern("");
+  }
+
   async function deleteRule(id: string) {
     const res = await fetch(`/api/category-rules?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) setRules((prev) => prev.filter((r) => r.id !== id));
@@ -1395,7 +1406,7 @@ export default function ImportPage() {
                     type="text"
                     value={newRulePattern}
                     onChange={(e) => setNewRulePattern(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && newRulePattern.trim() && newRuleCat) { saveRules(splitPatterns(newRulePattern), { categoryId: newRuleCat }); setNewRulePattern(""); } }}
+                    onKeyDown={(e) => { if (e.key === "Enter") addPanelRule(); }}
                     placeholder={t("Description contains… (several: continente, pingo doce, lidl)")}
                     className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
@@ -1404,12 +1415,17 @@ export default function ImportPage() {
                     <option value="">{t("Category…")}</option>
                     {(["EXPENSE", "INCOME"] as const).map((d) => (
                       <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : t("Income")}>
-                        {categories.filter((c) => c.direction === d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        {categories.filter((c) => c.direction === d && !transferCatIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </optgroup>
                     ))}
+                    {wallets.length > 0 && (
+                      <optgroup label={t("⇄ Transfer with account")}>
+                        {wallets.map((w) => <option key={w.id} value={TRANSFER_OPT + w.id}>⇄ {w.icon} {w.name}</option>)}
+                      </optgroup>
+                    )}
                   </select>
                   <button
-                    onClick={() => { saveRules(splitPatterns(newRulePattern), { categoryId: newRuleCat }); setNewRulePattern(""); }}
+                    onClick={addPanelRule}
                     disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
                     className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
                   >
@@ -1424,7 +1440,7 @@ export default function ImportPage() {
                   </button>
                 </div>
                 {rules.length === 0 ? (
-                  <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row.")}</p>
+                  <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row. Pick an account (⇄) to always import matching rows as a transfer with it.")}</p>
                 ) : (
                   <div className="space-y-1.5 max-h-64 overflow-y-auto">
                     {ruleGroups.map((g) => (

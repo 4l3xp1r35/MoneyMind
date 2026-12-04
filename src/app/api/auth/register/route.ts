@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hash } from "bcrypt";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rateLimit";
+import { getClientIp } from "@/lib/clientIp";
 
 export async function POST(request: NextRequest) {
+  // Max 5 accounts per IP per hour
+  const limited = rateLimit(`register:${getClientIp(request.headers)}`, 5, 60 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: `Too many attempts. Try again in ${limited.retryAfterSec} s.` }, { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } });
+
   try {
     const body = await request.json();
     const { name, email, password } = body;

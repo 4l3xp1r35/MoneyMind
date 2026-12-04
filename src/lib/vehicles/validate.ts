@@ -106,3 +106,30 @@ export function parseKm(v: unknown): number | null {
   const n = num(v);
   return Number.isInteger(n) && n >= 0 && n <= 3_000_000 ? n : null;
 }
+
+export interface FuelPatch { liters?: number; odometerKm?: number | null; station?: string | null }
+
+/** Fields that can be filled in later (e.g. on a refuel linked from a transaction). */
+export function validateFuelPatch(o: Record<string, unknown> | null, totalCost: number): FuelPatch | string {
+  if (!o) return "Invalid request";
+  const out: FuelPatch = {};
+  if (o.liters !== undefined) {
+    const l = num(o.liters);
+    if (!(l > 0 && l <= 500)) return "Liters must be between 0 and 500";
+    const perLiter = totalCost / l;
+    if (perLiter < 0.1 || perLiter > 20) return "Price per liter looks wrong — check liters and total";
+    out.liters = Math.round(l * 1000) / 1000;
+  }
+  if (o.odometerKm !== undefined) {
+    if (o.odometerKm === null || o.odometerKm === "") out.odometerKm = null;
+    else {
+      const km = parseKm(o.odometerKm);
+      if (km === null) return "Invalid odometer";
+      out.odometerKm = km;
+    }
+  }
+  if (o.station !== undefined) {
+    out.station = typeof o.station === "string" ? o.station.replace(/[^\p{L}\p{N} .,'&()/-]/gu, "").trim().slice(0, 80) || null : null;
+  }
+  return Object.keys(out).length ? out : "Nothing to update";
+}

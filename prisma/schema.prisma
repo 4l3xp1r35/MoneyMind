@@ -525,12 +525,13 @@ model FuelEntry {
   vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   date       DateTime
-  liters     Decimal  @db.Decimal(10, 3)
+  liters     Decimal? @db.Decimal(10, 3)
+  /// null until filled in (refuels imported from Transactions have no liters yet)
   totalCost  Decimal  @db.Decimal(19, 4)
   /// Odometer at the pump, if the user entered it
   odometerKm Int?
   station    String?
-  /// "manual" or "receipt"
+  /// "manual", "receipt" or "transaction" (linked from an existing expense)
   source     String   @default("manual")
 
   /// Expense transaction created for this refuel (link cleared if the transaction is deleted)

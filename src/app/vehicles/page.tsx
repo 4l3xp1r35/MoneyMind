@@ -247,7 +247,7 @@ export default function VehiclesPage() {
     const map = new Map<string, { sessions: number; kwh: number; minutes: number; fuelCost: number; liters: number }>();
     const row = (k: string) => map.get(k) ?? { sessions: 0, kwh: 0, minutes: 0, fuelCost: 0, liters: 0 };
     for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.sessions++; m.kwh += s.energyKwh; m.minutes += s.durationMin; map.set(k, m); }
-    for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters; map.set(k, m); }
+    for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters ?? 0; map.set(k, m); }
     for (const k of kmMonths.keys()) if (!map.has(k)) map.set(k, row(k));
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [sessions, fuel, kmMonths]);
@@ -262,7 +262,12 @@ export default function VehiclesPage() {
   }, [months, unitPrice]);
 
   const chargingCost = (active?.totalKwh ?? 0) * unitPrice;
-  const fuelCost = active?.totalFuelCost ?? 0;
+  // From the refuel list: linked refuels follow their transaction, and liters may still be missing
+  const fuelCost = fuel.reduce((n, f) => n + f.totalCost, 0);
+  const withLiters = fuel.filter((f) => f.liters !== null);
+  const litersSum = withLiters.reduce((n, f) => n + (f.liters ?? 0), 0);
+  const costWithLiters = withLiters.reduce((n, f) => n + f.totalCost, 0);
+  const missingLiters = fuel.length - withLiters.length;
   const totalCost = chargingCost + fuelCost;
 
   if (vehicles === null) return <div className="p-6 md:p-8 text-sm text-slate-400">{t("Loading…")}</div>;
@@ -357,9 +362,9 @@ export default function VehiclesPage() {
                 <Stat label={t("Consumption")}
                   value={kmTotal ? [
                     meta.charging && active.totalKwh ? `${num((active.totalKwh / kmTotal) * 100, 1)} kWh` : null,
-                    meta.fuel && active.totalLiters ? `${num((active.totalLiters / kmTotal) * 100, 1)} L` : null,
+                    meta.fuel && litersSum && !missingLiters ? `${num((litersSum / kmTotal) * 100, 1)} L` : null,
                   ].filter(Boolean).join(" · ") || "—" : "—"}
-                  sub={kmTotal ? t("per 100 km (average)") : undefined} />
+                  sub={meta.fuel && missingLiters ? t("{n} refuels without liters", { n: missingLiters }) : kmTotal ? t("per 100 km (average)") : undefined} />
               </div>
 
               <SpendingChart data={chartData} />
@@ -570,9 +575,9 @@ export default function VehiclesPage() {
           {tab === "fuel" && meta.fuel && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Stat label={t("Refuels")} value={String(active.refuels)} />
-                <Stat label={t("Liters")} value={liters(active.totalLiters)} />
-                <Stat label={t("Average price")} value={active.totalLiters ? `${eur(fuelCost / active.totalLiters)}/L` : "—"} />
+                <Stat label={t("Refuels")} value={String(fuel.length)} sub={missingLiters ? t("{n} refuels without liters", { n: missingLiters }) : undefined} />
+                <Stat label={t("Liters")} value={liters(litersSum)} />
+                <Stat label={t("Average price")} value={litersSum ? `${eur(costWithLiters / litersSum)}/L` : "—"} />
                 <Stat label={t("Fuel cost")} value={eur(fuelCost)} accent />
               </div>
               <FuelPanel vehicle={active} entries={fuel} categories={categories} wallets={wallets} lastKm={lastKm}

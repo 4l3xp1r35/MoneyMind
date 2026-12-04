@@ -8,7 +8,8 @@ export interface Vehicle {
   refuels: number; totalLiters: number; totalFuelCost: number;
 }
 export interface Session { id: string; startAt: string; endAt: string | null; durationMin: number; energyKwh: number; cardNo: string | null; source: string }
-export interface FuelEntry { id: string; date: string; liters: number; totalCost: number; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }
+/** `liters` is null on refuels linked from Transactions until filled in. */
+export interface FuelEntry { id: string; date: string; liters: number | null; totalCost: number; description: string | null; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }
 export interface Reading { id: string; date: string; km: number }
 export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
 export interface Wallet { id: string; name: string; icon: string; isDefault: boolean }

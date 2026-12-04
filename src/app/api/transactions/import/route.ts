@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { randomUUID } from "crypto";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDefaultWallet, getOrCreateTransferCategories } from "@/lib/wallet";
 
@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
   if (!Array.isArray(rows) || rows.length === 0) {
     return NextResponse.json({ error: "rows array is required" }, { status: 400 });
   }
+  if (rows.length > 5000) return NextResponse.json({ error: "Too many rows (max 5000 per request)" }, { status: 413 });
 
   // ── accounts: every wallet referenced must belong to this user ──
   const fallbackWallet = typeof walletId === "string" && walletId ? walletId : await getOrCreateDefaultWallet(userId);

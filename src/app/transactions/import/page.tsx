@@ -5,6 +5,9 @@ import Papa from "papaparse";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useI18n } from "@/components/I18nProvider";
+import { collectFromEntries, collectFromFileList, entriesFromDrop, STATEMENT_LIMITS, type CollectResult } from "@/lib/statementFiles";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
 interface CategoryRule { id: string; pattern: string; categoryId: string }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
@@ -50,14 +53,13 @@ function syncPairs(rows: ReviewRow[]): ReviewRow[] {
 interface QueueItem {
   id: string;
   file: File;
+  path: string;              // relative path inside a dropped folder (display only)
   walletId: string;
   status: "pending" | "current" | "done";
   imported: number;
 }
 
-const isStatementFile = (f: File) => /\.(csv|pdf)$/i.test(f.name) || f.type === "application/pdf" || f.type === "text/csv";
-
-/** Suggest an account from the file name, e.g. "revolut_2024.pdf" → "Revolut". */
+/** Suggest an account from the file path, e.g. "Revolut/2024/jan.pdf" or "revolut_2024.pdf" → "Revolut". */
 function guessWalletFor(fileName: string, wallets: Wallet[], fallback: string): string {
   const name = fileName.toLowerCase();
   const hit = wallets.find((w) => w.name.toLowerCase().split(/[^a-z0-9]+/).some((t) => t.length >= 3 && name.includes(t)));
@@ -146,6 +148,7 @@ function guessColumn(columns: string[], patterns: RegExp[]): string {
 // ── component ─────────────────────────────────────────────────────────────────
 
 export default function ImportPage() {
+  const { t } = useI18n();
   // when rendered under /mobile/import, links go back to the mobile view
   const isMobile = usePathname()?.startsWith("/mobile") ?? false;
   const backHref = isMobile ? "/mobile" : "/transactions";
@@ -214,6 +217,9 @@ export default function ImportPage() {
   const nextItem    = queue.find((q) => q.status === "pending");
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [addNotice, setAddNotice] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/category").then((r) => r.json()).then(setCategories).catch(() => {});
@@ -248,7 +254,7 @@ export default function ImportPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pattern: norm, categoryId: catId }),
       });
-      if (!res.ok) { alert("Failed to save rule."); return; }
+      if (!res.ok) { alert(t("Failed to save rule.")); return; }
       const rule: CategoryRule = await res.json();
       const next = [...rules.filter((r) => r.pattern !== rule.pattern), rule];
       setRules(next);
@@ -323,7 +329,7 @@ export default function ImportPage() {
 
     if (isPdfFile) {
       if (file.size > 3 * 1024 * 1024) {
-        setFileError("PDF is too large (max 3 MB). Try splitting it into smaller files.");
+        setFileError(t("PDF is too large (max 3 MB). Try splitting it into smaller files."));
         return;
       }
       setPdfLoading(true);
@@ -342,7 +348,7 @@ export default function ImportPage() {
           body: JSON.stringify({ name: file.name, data: base64 }),
         });
         const data = await res.json();
-        if (!res.ok) { setFileError(`Failed to parse PDF (${res.status}): ${data.error ?? "Unknown error"}`); return; }
+        if (!res.ok) { setFileError(t("Failed to parse PDF ({0}): {1}", { 0: res.status, 1: data.error ?? "Unknown error" })); return; }
         const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean; account?: string; pairId?: string }[]).map((r) => ({
           date:              isoToInputDate(r.date),
           amount:            r.amount.toFixed(2),
@@ -370,7 +376,7 @@ export default function ImportPage() {
         setReviewRows(rows);
         setStep(2); // PDF → configure step
         setMaxStep(2);
-      } catch (e) { setFileError(`Failed to upload or parse the PDF: ${e instanceof Error ? e.message : String(e)}`); }
+      } catch (e) { setFileError(t("Failed to upload or parse the PDF: {0}", { 0: e instanceof Error ? e.message : String(e) })); }
       finally  { setPdfLoading(false); }
     } else {
       Papa.parse(file, {
@@ -385,25 +391,63 @@ export default function ImportPage() {
 
   // ── statements queue ──────────────────────────────────────────────────────
 
+  /** Summarises what was skipped while adding files/folders, so nothing is dropped silently. */
+  function describeRejections(r: CollectResult): string | null {
+    const parts: string[] = [];
+    if (r.rejected.unsupported) parts.push(t("{n} not CSV/PDF", { n: r.rejected.unsupported }));
+    if (r.rejected.invalidContent) parts.push(t("{n} with invalid content (not a real PDF/CSV)", { n: r.rejected.invalidContent }));
+    if (r.rejected.tooLarge) parts.push(t("{n} too large (max 3 MB per PDF, 5 MB per CSV)", { n: r.rejected.tooLarge }));
+    if (r.rejected.empty) parts.push(t("{n} empty", { n: r.rejected.empty }));
+    if (r.rejected.hidden) parts.push(t("{n} hidden/system files", { n: r.rejected.hidden }));
+    if (r.rejected.limit) parts.push(t("{n} over the limit of {max} statements", { n: r.rejected.limit, max: STATEMENT_LIMITS.maxFiles }));
+    const head = r.truncated ? t("The folder is too big or too deep — only part of it was read.") + " " : "";
+    return parts.length || head ? head + t("Skipped: {list}.", { list: parts.join(", ") || "—" }) : null;
+  }
+
+  async function addCollected(collect: Promise<CollectResult>) {
+    setFileError(null); setAddNotice(null); setScanning(true);
+    try {
+      const res = await collect;
+      const fallback = walletId || wallets.find((w) => w.isDefault)?.id || "";
+      setQueue((q) => [
+        ...q,
+        ...res.files
+          .filter((c) => !q.some((x) => x.path === c.path && x.file.size === c.file.size && x.status !== "done"))
+          .map((c) => ({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            file: c.file,
+            path: c.path,
+            walletId: guessWalletFor(c.path, wallets, fallback),
+            status: "pending" as const,
+            imported: 0,
+          })),
+      ]);
+      const notice = describeRejections(res);
+      if (res.files.length === 0) setFileError(notice ?? t("No CSV or PDF statements found."));
+      else setAddNotice(notice);
+    } catch {
+      setFileError(t("Could not read the selected files."));
+    } finally {
+      setScanning(false);
+      if (fileRef.current) fileRef.current.value = "";
+      if (folderRef.current) folderRef.current.value = "";
+    }
+  }
+
+  const pendingCount = () => queue.filter((x) => x.status !== "done").length;
+
   function addFiles(list: FileList | File[] | null | undefined) {
-    const files = Array.from(list ?? []);
-    const valid = files.filter(isStatementFile);
-    setFileError(valid.length < files.length ? "Only CSV and PDF files are supported — other files were ignored." : null);
-    if (valid.length === 0) return;
-    const fallback = walletId || wallets.find((w) => w.isDefault)?.id || "";
-    setQueue((q) => [
-      ...q,
-      ...valid
-        .filter((f) => !q.some((x) => x.file.name === f.name && x.file.size === f.size && x.status !== "done"))
-        .map((f) => ({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          file: f,
-          walletId: guessWalletFor(f.name, wallets, fallback),
-          status: "pending" as const,
-          imported: 0,
-        })),
-    ]);
-    if (fileRef.current) fileRef.current.value = "";
+    if (!list || list.length === 0) return;
+    void addCollected(collectFromFileList(list, pendingCount()));
+  }
+
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    if (pdfLoading || scanning) return;
+    // Entries must be taken synchronously, before the event returns
+    const { entries, files } = entriesFromDrop(e.dataTransfer);
+    if (entries.length) void addCollected(collectFromEntries(entries, pendingCount()));
+    else addFiles(files);
   }
 
   function setItemWallet(id: string, wid: string) {
@@ -554,7 +598,7 @@ export default function ImportPage() {
 
   async function handleImport() {
     const validSelected = selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
-    if (validSelected.length === 0) return alert("No valid rows selected. Make sure each selected row has a category.");
+    if (validSelected.length === 0) return alert(t("No valid rows selected. Make sure each selected row has a category."));
 
     // track which original indices are being imported
     const importingIndices = new Set(
@@ -584,7 +628,7 @@ export default function ImportPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { alert(`Import failed: ${data.error ?? res.status}`); return; }
+      if (!res.ok) { alert(t("Import failed: {0}", { 0: data.error ?? res.status })); return; }
       // Mark imported rows; deselect them so they can't be imported again
       setReviewRows((rows) =>
         rows.map((r, i) =>
@@ -607,7 +651,7 @@ export default function ImportPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newCatName.trim(), direction: newCatDir }),
       });
-      if (!res.ok) { alert("Failed to create category — name may already exist."); return; }
+      if (!res.ok) { alert(t("Failed to create category — name may already exist.")); return; }
       const cat: Category = await res.json();
       setCategories((prev) => [...prev, cat]);
       setCategoryId(cat.id);
@@ -628,7 +672,7 @@ export default function ImportPage() {
         body: JSON.stringify({ name: newWalletName.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) { alert(data.error ?? "Failed to create account"); return; }
+      if (!res.ok) { alert(data.error ?? t("Failed to create account")); return; }
       setWallets((prev) => [...prev, data]);
       if (newWalletFor.startsWith("file:")) setItemWallet(newWalletFor.slice(5), data.id);
       else if (newWalletFor) await changeSectionWallet(newWalletFor, data.id);
@@ -666,25 +710,25 @@ export default function ImportPage() {
     return (
       <div className="flex items-center gap-2 flex-wrap">
         <select value={value} onChange={(e) => onChange(e.target.value)} disabled={checkingDups} className={`${selectCls} flex-1 min-w-40`}>
-          {wallets.length === 0 && <option value="">Loading accounts…</option>}
-          {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}{w.isDefault ? " (default)" : ""}</option>)}
+          {wallets.length === 0 && <option value="">{t("Loading accounts…")}</option>}
+          {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}{w.isDefault ? " " + t("(default)") : ""}</option>)}
         </select>
         {newWalletFor !== target && (
           <button onClick={() => { setNewWalletFor(target); setNewWalletName(""); }}
             className="px-3 py-2 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors">
-            + New account
+            {t("+ New account")}
           </button>
         )}
         {newWalletFor === target && (
           <div className="flex items-center gap-2 w-full flex-wrap">
             <input autoFocus type="text" value={newWalletName} onChange={(e) => setNewWalletName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleCreateWallet(); if (e.key === "Escape") setNewWalletFor(null); }}
-              placeholder="Account name (e.g. Revolut USD)" className={`${selectCls} flex-1 min-w-40`} />
+              placeholder={t("Account name (e.g. Revolut USD)")} className={`${selectCls} flex-1 min-w-40`} />
             <button onClick={handleCreateWallet} disabled={!newWalletName.trim() || savingWallet}
               className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors">
-              {savingWallet ? "Saving…" : "Create"}
+              {savingWallet ? t("Saving…") : t("Create")}
             </button>
-            <button onClick={() => setNewWalletFor(null)} className="text-xs text-slate-400 hover:underline">Cancel</button>
+            <button onClick={() => setNewWalletFor(null)} className="text-xs text-slate-400 hover:underline">{t("Cancel")}</button>
           </div>
         )}
       </div>
@@ -694,13 +738,13 @@ export default function ImportPage() {
   const accountPicker = sections.length > 1 ? (
     <div className="space-y-3">
       <div>
-        <p className="block text-xs font-medium text-slate-500">Accounts</p>
-        <p className="text-xs text-slate-400">This statement has {sections.length} accounts. Choose where each one goes; duplicates are checked per account.</p>
+        <p className="block text-xs font-medium text-slate-500">{t("Accounts")}</p>
+        <p className="text-xs text-slate-400">{t("This statement has {n} accounts. Choose where each one goes; duplicates are checked per account.", { n: sections.length })}</p>
       </div>
       {sections.map((sec) => (
         <div key={sec}>
           <label className="block text-xs text-slate-500 mb-1">
-            {sec} <span className="text-slate-400">· {reviewRows.filter((r) => r.sourceAccount === sec).length} rows</span>
+            {sec} <span className="text-slate-400">· {t("{n} rows", { n: reviewRows.filter((r) => r.sourceAccount === sec).length })}</span>
           </label>
           {walletSelect(accountMap[sec], (id) => changeSectionWallet(sec, id), sec)}
         </div>
@@ -708,16 +752,16 @@ export default function ImportPage() {
       {hasPairs && (
         <p className={`text-xs ${sameAccountForAll ? "text-amber-600 dark:text-amber-400" : "text-slate-400"}`}>
           {sameAccountForAll
-            ? "Currency exchanges become transfers between these accounts — with both going to the same account they cancel out. Pick a different account for each to track each balance."
-            : "Currency exchanges between them are imported as transfers (they don't count as income or expense)."}
+            ? t("Currency exchanges become transfers between these accounts — with both going to the same account they cancel out. Pick a different account for each to track each balance.")
+            : t("Currency exchanges between them are imported as transfers (they don't count as income or expense).")}
         </p>
       )}
     </div>
   ) : (
     <div>
-      <label className="block text-xs font-medium text-slate-500 mb-1">Account</label>
+      <label className="block text-xs font-medium text-slate-500 mb-1">{t("Account")}</label>
       {walletSelect(walletId, changeWallet, "")}
-      <p className="text-xs text-slate-400 mt-1">All imported transactions go to this account. Duplicates are checked against it only.</p>
+      <p className="text-xs text-slate-400 mt-1">{t("All imported transactions go to this account. Duplicates are checked against it only.")}</p>
     </div>
   );
 
@@ -747,8 +791,8 @@ export default function ImportPage() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Import Transactions</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Upload a bank statement (CSV or PDF) to bulk-import transactions</p>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Import Transactions")}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t("Upload a bank statement (CSV or PDF) to bulk-import transactions")}</p>
         </div>
       </div>
 
@@ -766,13 +810,13 @@ export default function ImportPage() {
                   type="button"
                   onClick={() => goToStep(n as 1 | 2 | 3)}
                   disabled={!canGo}
-                  title={canGo ? `Go to ${label}` : undefined}
+                  title={canGo ? t("Go to {0}", { 0: label }) : undefined}
                   className={`flex items-center gap-2 rounded-lg -mx-1 px-1 py-0.5 transition-colors ${canGo ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" : "cursor-default"}`}
                 >
                   <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-500 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
                     {stepDone ? "✓" : n}
                   </span>
-                  <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : canGo ? "text-slate-600 dark:text-slate-300" : "text-slate-400"}`}>{label}</span>
+                  <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : canGo ? "text-slate-600 dark:text-slate-300" : "text-slate-400"}`}>{t(label)}</span>
                 </button>
                 {i < 2 && <div className="w-8 h-px bg-slate-200 dark:bg-slate-700" />}
               </div>
@@ -785,13 +829,13 @@ export default function ImportPage() {
       {step > 1 && currentItem && queue.length > 1 && (
         <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 mb-4 text-sm">
           <span className="text-slate-600 dark:text-slate-300 min-w-0 truncate">
-            Statement <strong>{queue.indexOf(currentItem) + 1}</strong> of {queue.length}: <span className="font-medium">{currentItem.file.name}</span>
+            {t("Statement {i} of {n}:", { i: queue.indexOf(currentItem) + 1, n: queue.length })}{" "}<span className="font-medium">{currentItem.path}</span>
           </span>
           <span className="flex items-center gap-3 text-xs">
-            <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">All statements</button>
+            <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">{t("All statements")}</button>
             {nextItem && (
               <button onClick={() => startItem(nextItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
-                {currentItem.imported > 0 ? "Next statement →" : "Skip to next statement →"}
+                {currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")}
               </button>
             )}
           </span>
@@ -803,11 +847,13 @@ export default function ImportPage() {
         <div className="space-y-4">
           <div
             className={`border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl ${queue.length ? "p-8" : "p-16"} text-center cursor-pointer hover:border-emerald-400 transition-colors`}
-            onClick={() => !pdfLoading && fileRef.current?.click()}
+            onClick={() => !pdfLoading && !scanning && fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); if (!pdfLoading) addFiles(e.dataTransfer.files); }}
+            onDrop={handleDrop}
           >
-            {pdfLoading ? (
+            {scanning ? (
+              <p className="text-slate-600 dark:text-slate-400 font-medium">{t("Checking files…")}</p>
+            ) : pdfLoading ? (
               <>
                 <div className="flex justify-center mb-4">
                   <svg className="animate-spin w-10 h-10 text-emerald-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -815,35 +861,49 @@ export default function ImportPage() {
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                   </svg>
                 </div>
-                <p className="text-slate-600 dark:text-slate-400 font-medium">Parsing PDF…</p>
-                <p className="text-xs text-slate-400 mt-1">Extracting transactions from your bank statement</p>
+                <p className="text-slate-600 dark:text-slate-400 font-medium">{t("Parsing PDF…")}</p>
+                <p className="text-xs text-slate-400 mt-1">{t("Extracting transactions from your bank statement")}</p>
               </>
             ) : (
               <>
                 <div className="text-4xl mb-4">📂</div>
-                <p className="text-slate-600 dark:text-slate-400 font-medium mb-1">Drop your statements here or click to browse</p>
-                <p className="text-xs text-slate-400">You can add several files and choose the account for each one</p>
+                <p className="text-slate-600 dark:text-slate-400 font-medium mb-1">{t("Drop your statements here or click to browse")}</p>
+                <p className="text-xs text-slate-400">{t("You can add several files or whole folders (subfolders included) and choose the account for each one")}</p>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); folderRef.current?.click(); }}
+                  className="mt-3 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
+                >
+                  📁 {t("Choose a folder")}
+                </button>
                 <div className="flex items-center justify-center gap-3 mt-3">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-                    CSV export
+                    {t("CSV export")}
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    PDF bank statement
+                    {t("PDF bank statement")}
                   </span>
                 </div>
               </>
             )}
             <input ref={fileRef} type="file" accept=".csv,.pdf" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+            {/* webkitdirectory isn't in React's typings, so it is set through the ref */}
+            <input
+              ref={(el) => { folderRef.current = el; if (el) { el.setAttribute("webkitdirectory", ""); el.setAttribute("directory", ""); } }}
+              type="file" multiple className="hidden"
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => addFiles(e.target.files)}
+            />
           </div>
           {queue.length > 0 && !pdfLoading && (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
               <div>
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {queue.length} statement{queue.length !== 1 ? "s" : ""}
+                  {t(queue.length === 1 ? "{n} statement" : "{n} statements", { n: queue.length })}
                 </p>
-                <p className="text-xs text-slate-400">Choose which account each statement belongs to. They are reviewed and imported one at a time.</p>
+                <p className="text-xs text-slate-400">{t("Choose which account each statement belongs to. They are reviewed and imported one at a time.")}</p>
               </div>
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {queue.map((q, idx) => (
@@ -853,9 +913,9 @@ export default function ImportPage() {
                         {q.status === "done" ? "✓" : idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm text-slate-700 dark:text-slate-200 truncate" title={q.file.name}>{q.file.name}</p>
+                        <p className="text-sm text-slate-700 dark:text-slate-200 truncate" title={q.path}>{q.path}</p>
                         <p className="text-xs text-slate-400">
-                          {q.status === "done" ? `${q.imported} imported` : q.status === "current" ? "In progress" : `${(q.file.size / 1024).toFixed(0)} KB`}
+                          {q.status === "done" ? t("{n} imported", { n: q.imported }) : q.status === "current" ? t("In progress") : `${(q.file.size / 1024).toFixed(0)} KB`}
                         </p>
                       </div>
                     </div>
@@ -867,7 +927,7 @@ export default function ImportPage() {
                           </p>}
                     </div>
                     {q.status === "pending" && (
-                      <button onClick={() => removeItem(q.id)} title="Remove statement"
+                      <button onClick={() => removeItem(q.id)} title={t("Remove statement")}
                         className="self-end sm:self-center p-1 text-slate-400 hover:text-red-500 transition-colors">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                       </button>
@@ -879,16 +939,21 @@ export default function ImportPage() {
                 {currentItem && maxStep > 1 && (
                   <button onClick={() => goToStep(maxStep)}
                     className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                    Continue {currentItem.file.name} →
+                    {t("Continue")}{" "}{currentItem.path} →
                   </button>
                 )}
                 {nextItem && (
                   <button onClick={() => startItem(nextItem)} disabled={!nextItem.walletId}
                     className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
-                    {currentItem ? "Start next statement →" : `Start import${queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : ""} →`}
+                    {currentItem ? t("Start next statement →") : t("Start import{0} →", { 0: queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : "" })}
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {addNotice && !fileError && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+              {addNotice}
             </div>
           )}
           {fileError && (
@@ -909,31 +974,31 @@ export default function ImportPage() {
             </svg>
             <div>
               <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-                {pdfMeta?.detected} transactions detected across {pdfMeta?.pages} page{pdfMeta?.pages !== 1 ? "s" : ""}
+                {t(pdfMeta?.pages === 1 ? "{n} transactions detected across {pages} page" : "{n} transactions detected across {pages} pages", { n: pdfMeta?.detected ?? 0, pages: pdfMeta?.pages ?? 0 })}
               </p>
               <p className="text-xs text-emerald-600/70 dark:text-emerald-500/70">
-                Review each row in the next step — you can edit or remove anything that looks wrong
+                {t("Review each row in the next step — you can edit or remove anything that looks wrong")}
               </p>
             </div>
           </div>
 
           {/* Config */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Configure Import</p>
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("Configure Import")}</p>
             {accountPicker}
             <p className="text-xs text-slate-500">
               {pdfDetected === reviewRows.length
-                ? <>Income/expense read from the statement for all {reviewRows.length} rows (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories in the next step.</>
+                ? <>{t("Income/expense read from the statement for all {n} rows (“-” = expense, no sign = income). You only need to pick categories in the next step.", { n: reviewRows.length })}</>
                 : pdfDetected > 0
-                  ? <>Income/expense read from the statement for {pdfDetected} of {reviewRows.length} rows. Choose below what the other {reviewRows.length - pdfDetected} are.</>
-                  : <>This statement doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
+                  ? <>{t("Income/expense read from the statement for {n} of {total} rows. Choose below what the other {rest} are.", { n: pdfDetected, total: reviewRows.length, rest: reviewRows.length - pdfDetected })}</>
+                  : <>{t("This statement doesn't say which rows are income or expense — choose it below; you can flip single rows in the review.")}</>}
             </p>
             {pdfDetected < reviewRows.length && (
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">Rows without a detected direction are</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">{t("Rows without a detected direction are")}</label>
                 <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
-                  <option value="EXPENSE">Expense — outgoing (debit)</option>
-                  <option value="INCOME">Income — incoming (credit)</option>
+                  <option value="EXPENSE">{t("Expense — outgoing (debit)")}</option>
+                  <option value="INCOME">{t("Income — incoming (credit)")}</option>
                 </select>
               </div>
             )}
@@ -942,7 +1007,7 @@ export default function ImportPage() {
           {/* Preview first 3 rows */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              Preview — first {Math.min(3, reviewRows.length)} rows
+              {t("Preview — first {n} rows", { n: Math.min(3, reviewRows.length) })}
             </p>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
@@ -951,7 +1016,7 @@ export default function ImportPage() {
               <tbody>
                 {reviewRows.slice(0, 3).map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleDateString("en-IE") : <span className="text-red-400">—</span>}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleDateString(intlLocale()) : <span className="text-red-400">—</span>}</td>
                     <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{parseFloat(r.amount || "0").toFixed(2)}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
@@ -962,10 +1027,10 @@ export default function ImportPage() {
 
           <div className="flex justify-between gap-2">
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-              Upload Different File
+              {t("Upload Different File")}
             </button>
             <button onClick={continueToReview} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
-              {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
+              {checkingDups ? t("Checking for duplicates…") : <>{t("Review & Edit All Rows →")}</>}
             </button>
           </div>
         </div>
@@ -975,7 +1040,7 @@ export default function ImportPage() {
       {step === 2 && !isPdf && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Map Columns — {csvRaw.length} rows detected</p>
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("Map Columns —")}{" "}{csvRaw.length}{" "}{t("rows detected")}</p>
             {accountPicker}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {([
@@ -984,7 +1049,7 @@ export default function ImportPage() {
                 { label: "Description Column", value: descCol,   set: setDescCol },
               ] as const).map(({ label, value, set }) => (
                 <div key={label}>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">{label}</label>
+                  <label className="block text-xs font-medium text-slate-500 mb-1">{t(label)}</label>
                   <select value={value} onChange={(e) => set(e.target.value)} className={selectCls}>
                     {columns.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
@@ -993,15 +1058,15 @@ export default function ImportPage() {
             </div>
             <p className="text-xs text-slate-500 pt-1">
               {csvSigned
-                ? <>Income/expense read from the amount sign (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories in the next step.</>
-                : <>No signed amounts in this column, so the file doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
+                ? <>{t("Income/expense read from the amount sign (“-” = expense, no sign = income). You only need to pick categories in the next step.")}</>
+                : <>{t("No signed amounts in this column, so the file doesn't say which rows are income or expense — choose it below; you can flip single rows in the review.")}</>}
             </p>
             {!csvSigned && (
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">All rows are</label>
+                <label className="block text-xs font-medium text-slate-500 mb-1">{t("All rows are")}</label>
                 <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
-                  <option value="EXPENSE">Expense (outgoing)</option>
-                  <option value="INCOME">Income (incoming)</option>
+                  <option value="EXPENSE">{t("Expense (outgoing)")}</option>
+                  <option value="INCOME">{t("Income (incoming)")}</option>
                 </select>
               </div>
             )}
@@ -1009,7 +1074,7 @@ export default function ImportPage() {
 
           {/* Preview */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">Preview (first 5 rows)</p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("Preview (first 5 rows)")}</p>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
                 <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>)}</tr>
@@ -1017,7 +1082,7 @@ export default function ImportPage() {
               <tbody>
                 {csvPreview.map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">{r.date ? new Date(r.date).toLocaleDateString("en-IE") : <span className="text-red-400">invalid</span>}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">{r.date ? new Date(r.date).toLocaleDateString(intlLocale()) : <span className="text-red-400">{t("invalid")}</span>}</td>
                     <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{r.amount}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
@@ -1027,13 +1092,13 @@ export default function ImportPage() {
           </div>
 
           <div className="flex justify-between gap-2">
-            <button onClick={() => setStep(1)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Back</button>
+            <button onClick={() => setStep(1)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Back")}</button>
             <button
               onClick={continueToReview}
               disabled={checkingDups}
               className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60"
             >
-              {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
+              {checkingDups ? t("Checking for duplicates…") : <>{t("Review & Edit All Rows →")}</>}
             </button>
           </div>
         </div>
@@ -1050,7 +1115,7 @@ export default function ImportPage() {
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3">
               <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>{lastBatch}</strong> transaction{lastBatch !== 1 ? "s" : ""} imported · <strong>{totalImported}</strong> total so far</span>
+                <span>{t(lastBatch === 1 ? "{n} transaction imported · {total} total so far" : "{n} transactions imported · {total} total so far", { n: lastBatch, total: totalImported })}</span>
               </div>
               <button onClick={() => setLastBatch(null)} className="text-emerald-500 hover:text-emerald-700">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1065,27 +1130,27 @@ export default function ImportPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 <div>
                   <p>
-                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in {sections.length > 1 ? "the chosen accounts" : wallets.find((w) => w.id === walletId)?.name ?? "this account"} (same date and amount).
+                    {t(pendingDups.length === 1 ? "{n} transaction in this file already exists in {where} (same date and amount)." : "{n} transactions in this file already exist in {where} (same date and amount).", { n: pendingDups.length, where: sections.length > 1 ? t("the chosen accounts") : wallets.find((w) => w.id === walletId)?.name ?? t("this account") })}
                   </p>
                   <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
                     {replacingDups.length > 0
-                      ? `${replacingDups.length} will replace the existing one${replacingDups.length !== 1 ? "s" : ""} (keeps wallet, updates date, amount, description and category).`
-                      : "They're unselected and won't be imported. Do you want to replace the existing ones?"}
+                      ? t(replacingDups.length === 1 ? "{n} will replace the existing one (keeps wallet, updates date, amount, description and category)." : "{n} will replace the existing ones (keeps wallet, updates date, amount, description and category).", { n: replacingDups.length })
+                      : t("They're unselected and won't be imported. Do you want to replace the existing ones?")}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <button onClick={() => setDuplicateAction("replace")} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
-                  Replace existing
+                  {t("Replace existing")}
                 </button>
                 <button onClick={() => setDuplicateAction("skip")} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-colors">
-                  Skip them
+                  {t("Skip them")}
                 </button>
                 <button onClick={() => setDuplicateAction("remove")} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-colors">
-                  Remove from list
+                  {t("Remove from list")}
                 </button>
                 <button onClick={() => setFilterCat(filterCat === "dup" ? "all" : "dup")} className="text-xs text-amber-700 dark:text-amber-400 hover:underline">
-                  {filterCat === "dup" ? "Show all rows" : "Show only these"}
+                  {filterCat === "dup" ? t("Show all rows") : t("Show only these")}
                 </button>
               </div>
             </div>
@@ -1096,25 +1161,25 @@ export default function ImportPage() {
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  {selectedRows.length} of {remainingRows.length} remaining selected
-                  {(searchLower || dateFrom || dateTo || filterCat !== "all") && <span className="text-slate-400 font-normal"> · {visibleRows.length} shown</span>}
+                  {t("{n} of {total} remaining selected", { n: selectedRows.length, total: remainingRows.length })}
+                  {(searchLower || dateFrom || dateTo || filterCat !== "all") && <span className="text-slate-400 font-normal"> · {t("{n} shown", { n: visibleRows.length })}</span>}
                   {reviewRows.some((r) => r.imported) && (
                     <span className="ml-2 text-xs font-normal text-slate-400">
-                      ({reviewRows.filter((r) => r.imported).length} already imported)
+                      ({reviewRows.filter((r) => r.imported).length}{" "}{t("already imported)")}
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-slate-400 mt-0.5">Select rows, pick a category above, then click Apply</p>
+                <p className="text-xs text-slate-400 mt-0.5">{t("Select rows, pick a category above, then click Apply")}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => toggleAll(true)} className="text-xs text-emerald-600 hover:underline">Select all</button>
+                <button onClick={() => toggleAll(true)} className="text-xs text-emerald-600 hover:underline">{t("Select all")}</button>
                 <span className="text-slate-300 text-xs">·</span>
-                <button onClick={() => toggleAll(false)} className="text-xs text-slate-500 hover:underline">None</button>
+                <button onClick={() => toggleAll(false)} className="text-xs text-slate-500 hover:underline">{t("None")}</button>
                 {selectedRows.length > 0 && (
                   <>
                     <span className="text-slate-300 text-xs">·</span>
                     <button onClick={removeSelected} className="text-xs text-red-500 hover:underline">
-                      Remove {selectedRows.length} selected
+                      {t("Remove {n} selected", { n: selectedRows.length })}
                     </button>
                   </>
                 )}
@@ -1124,12 +1189,12 @@ export default function ImportPage() {
             {/* Category apply bar */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-medium text-slate-500 shrink-0">Apply to selected:</span>
+                <span className="text-xs font-medium text-slate-500 shrink-0">{t("Apply to selected:")}</span>
                 <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
                   className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
-                  <option value="">Category…</option>
+                  <option value="">{t("Category…")}</option>
                   {(["EXPENSE", "INCOME"] as const).map((d) => (
-                    <optgroup key={d} label={d === "EXPENSE" ? "Expense" : "Income"}>
+                    <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : t("Income")}>
                       {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </optgroup>
                   ))}
@@ -1140,7 +1205,7 @@ export default function ImportPage() {
                   className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  New
+                  {t("New")}
                 </button>
                 <button
                   onClick={() => {
@@ -1153,10 +1218,10 @@ export default function ImportPage() {
                   disabled={!categoryId || bulkTargets === 0}
                   className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
-                  Apply to {bulkTargets} {bulkDir === "INCOME" ? "income" : bulkDir === "EXPENSE" ? "expense" : ""} row{bulkTargets !== 1 ? "s" : ""}
+                  {bulkDir === "INCOME" ? t(bulkTargets === 1 ? "Apply to {n} income row" : "Apply to {n} income rows", { n: bulkTargets }) : bulkDir === "EXPENSE" ? t(bulkTargets === 1 ? "Apply to {n} expense row" : "Apply to {n} expense rows", { n: bulkTargets }) : t(bulkTargets === 1 ? "Apply to {n} row" : "Apply to {n} rows", { n: bulkTargets })}
                 </button>
                 {bulkDir && selectedRows.length > bulkTargets && (
-                  <span className="text-xs text-slate-400">({selectedRows.length - bulkTargets} {bulkDir === "INCOME" ? "expense" : "income"} row{selectedRows.length - bulkTargets !== 1 ? "s" : ""} skipped)</span>
+                  <span className="text-xs text-slate-400">({bulkDir === "INCOME" ? t(selectedRows.length - bulkTargets === 1 ? "{n} expense row skipped" : "{n} expense rows skipped", { n: selectedRows.length - bulkTargets }) : t(selectedRows.length - bulkTargets === 1 ? "{n} income row skipped" : "{n} income rows skipped", { n: selectedRows.length - bulkTargets })})</span>
                 )}
                 {selectedRows.some((r) => r.categoryId) && (
                   <>
@@ -1167,7 +1232,7 @@ export default function ImportPage() {
                       ))}
                       className="text-xs text-slate-400 hover:text-red-500 hover:underline"
                     >
-                      Clear selected
+                      {t("Clear selected")}
                     </button>
                   </>
                 )}
@@ -1177,10 +1242,10 @@ export default function ImportPage() {
                     <button
                       onClick={() => saveRule(search, categoryId)}
                       disabled={savingRule}
-                      title="Every future import whose description contains this text gets this category automatically"
+                      title={t("Every future import whose description contains this text gets this category automatically")}
                       className="px-2 py-1 text-xs rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-40 transition-colors"
                     >
-                      Always: &ldquo;{search.trim()}&rdquo; → {categories.find((c) => c.id === categoryId)?.name}
+                      {t("Always: “")}{search.trim()}&rdquo; → {categories.find((c) => c.id === categoryId)?.name}
                     </button>
                   </>
                 )}
@@ -1189,29 +1254,29 @@ export default function ImportPage() {
               {/* Inline new-category form */}
               {showNewCat && (
                 <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-400 shrink-0">New category:</span>
+                  <span className="text-xs text-slate-400 shrink-0">{t("New category:")}</span>
                   <input
                     autoFocus
                     type="text"
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") handleCreateCategory(); if (e.key === "Escape") setShowNewCat(false); }}
-                    placeholder="Name…"
+                    placeholder={t("Name…")}
                     className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 w-36"
                   />
                   <select value={newCatDir} onChange={(e) => setNewCatDir(e.target.value as "INCOME" | "EXPENSE")}
                     className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <option value="EXPENSE">Expense</option>
-                    <option value="INCOME">Income</option>
+                    <option value="EXPENSE">{t("Expense")}</option>
+                    <option value="INCOME">{t("Income")}</option>
                   </select>
                   <button
                     onClick={handleCreateCategory}
                     disabled={!newCatName.trim() || savingCat}
                     className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
                   >
-                    {savingCat ? "Saving…" : "Create"}
+                    {savingCat ? t("Saving…") : t("Create")}
                   </button>
-                  <button onClick={() => setShowNewCat(false)} className="text-xs text-slate-400 hover:underline">Cancel</button>
+                  <button onClick={() => setShowNewCat(false)} className="text-xs text-slate-400 hover:underline">{t("Cancel")}</button>
                 </div>
               )}
             </div>
@@ -1224,7 +1289,7 @@ export default function ImportPage() {
               className="w-full flex items-center justify-between px-3 py-2.5 text-left"
             >
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Auto-category rules <span className="text-slate-400 font-normal">({rules.length}) · description contains → category</span>
+                {t("Auto-category rules")}{" "}<span className="text-slate-400 font-normal">({rules.length}{t(") · description contains → category")}</span>
               </span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-400 transition-transform ${showRules ? "rotate-180" : ""}`}><polyline points="6 9 12 15 18 9"/></svg>
             </button>
@@ -1236,14 +1301,14 @@ export default function ImportPage() {
                     value={newRulePattern}
                     onChange={(e) => setNewRulePattern(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && newRulePattern.trim() && newRuleCat) { saveRule(newRulePattern, newRuleCat); setNewRulePattern(""); } }}
-                    placeholder="Description contains… (e.g. continente)"
+                    placeholder={t("Description contains… (e.g. continente)")}
                     className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                   <select value={newRuleCat} onChange={(e) => setNewRuleCat(e.target.value)}
                     className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
-                    <option value="">Category…</option>
+                    <option value="">{t("Category…")}</option>
                     {(["EXPENSE", "INCOME"] as const).map((d) => (
-                      <optgroup key={d} label={d === "EXPENSE" ? "Expense" : "Income"}>
+                      <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : t("Income")}>
                         {categories.filter((c) => c.direction === d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </optgroup>
                     ))}
@@ -1253,18 +1318,18 @@ export default function ImportPage() {
                     disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
                     className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
                   >
-                    Add rule
+                    {t("Add rule")}
                   </button>
                   <button
                     onClick={() => setReviewRows((rows) => applyRules(rows))}
                     disabled={rules.length === 0}
                     className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
                   >
-                    Re-apply rules
+                    {t("Re-apply rules")}
                   </button>
                 </div>
                 {rules.length === 0 ? (
-                  <p className="text-xs text-slate-400">No rules yet. Tip: search for a description, pick a category and click &ldquo;Always&rdquo;, or use the pin icon on a row.</p>
+                  <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row.")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                     {[...rules].sort((a, b) => a.pattern.localeCompare(b.pattern)).map((r) => {
@@ -1274,7 +1339,7 @@ export default function ImportPage() {
                           <span className="font-mono">{r.pattern}</span>
                           <span className="text-slate-400">→</span>
                           <span className="font-medium">{cat?.name ?? "?"}</span>
-                          <button onClick={() => deleteRule(r.id)} title="Delete rule" className="text-slate-400 hover:text-red-500 px-0.5">
+                          <button onClick={() => deleteRule(r.id)} title={t("Delete rule")} className="text-slate-400 hover:text-red-500 px-0.5">
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                           </button>
                         </span>
@@ -1296,7 +1361,7 @@ export default function ImportPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by description, date (YYYY-MM-DD) or amount…"
+                placeholder={t("Search by description, date (YYYY-MM-DD) or amount…")}
                 className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {search && (
@@ -1310,9 +1375,9 @@ export default function ImportPage() {
               onChange={(e) => setFilterCat(e.target.value)}
               className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
-              <option value="all">All categories</option>
-              <option value="none">No category</option>
-              {pendingDups.length > 0 && <option value="dup">Already exist ({pendingDups.length})</option>}
+              <option value="all">{t("All categories")}</option>
+              <option value="none">{t("No category")}</option>
+              {pendingDups.length > 0 && <option value="dup">{t("Already exist (")}{pendingDups.length})</option>}
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -1321,12 +1386,12 @@ export default function ImportPage() {
 
           {/* Date range filter */}
           <div className="flex items-center gap-2 flex-wrap text-sm text-slate-500">
-            <span>From</span>
+            <span>{t("From")}</span>
             <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} className="px-2 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <span>to</span>
+            <span>{t("to")}</span>
             <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} className="px-2 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             {(dateFrom || dateTo) && (
-              <button onClick={() => { setDateFrom(""); setDateTo(""); }} className="text-xs text-slate-400 hover:text-slate-600 underline">Clear dates</button>
+              <button onClick={() => { setDateFrom(""); setDateTo(""); }} className="text-xs text-slate-400 hover:text-slate-600 underline">{t("Clear dates")}</button>
             )}
           </div>
 
@@ -1344,16 +1409,16 @@ export default function ImportPage() {
                 <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/90 backdrop-blur-sm">
                   <tr>
                     <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"></th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Amount (€)</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Description</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Category</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Date")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Amount (€)")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Description")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Category")}</th>
                     <th className="px-2 py-2.5"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.length === 0 && (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">No rows match your search.</td></tr>
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">{t("No rows match your search.")}</td></tr>
                   )}
                   {visibleRows.map(({ originalIndex: i, ...r }) => (
                     <tr
@@ -1398,7 +1463,7 @@ export default function ImportPage() {
                           <button
                             onClick={() => !r.imported && !r.pairId && toggleRowDirection(i)}
                             disabled={r.imported || !!r.pairId}
-                            title={`${r.direction === "EXPENSE" ? "Expense" : "Income"}${r.detectedDirection ? " (read from the statement)" : ""} — click to switch`}
+                            title={t("{0}{1} — click to switch", { 0: r.direction === "EXPENSE" ? "Expense" : "Income", 1: r.detectedDirection ? " (read from the statement)" : "" })}
                             className={`shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
                               r.direction === "EXPENSE"
                                 ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100"
@@ -1427,26 +1492,26 @@ export default function ImportPage() {
                           type="text"
                           value={r.description}
                           onChange={(e) => updateRow(i, "description", e.target.value)}
-                          placeholder="Description…"
+                          placeholder={t("Description…")}
                           className={inputCls}
                         />
                         {r.duplicate && !r.imported && (
                           <div className="flex items-center gap-1.5 px-1.5 mt-0.5 min-w-0">
                             <span
-                              title={`Existing: ${r.duplicate.description ?? "(no description)"} · ${r.duplicate.categoryName}`}
+                              title={t("Existing: {0} · {1}", { 0: r.duplicate.description ?? "(no description)", 1: r.duplicate.categoryName })}
                               className="text-[11px] text-amber-600 dark:text-amber-400 truncate"
                             >
-                              {r.replace ? "↻ Replaces" : "Already exists"}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
+                              {r.replace ? t("↻ Replaces") : t("Already exists")}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
                             </span>
                             {r.duplicate.replaceable && !r.pairId ? (
                               <button
                                 onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, replace: !x.replace, selected: !x.replace } : x))}
                                 className="shrink-0 text-[11px] font-medium text-amber-700 dark:text-amber-300 underline"
                               >
-                                {r.replace ? "Don't replace" : "Replace"}
+                                {r.replace ? t("Don't replace") : t("Replace")}
                               </button>
                             ) : (
-                              <span className="shrink-0 text-[11px] text-slate-400" title="Transfers and recurring transactions can't be replaced from an import">transfer/recurring</span>
+                              <span className="shrink-0 text-[11px] text-slate-400" title={t("Transfers and recurring transactions can't be replaced from an import")}>{t("transfer/recurring")}</span>
                             )}
                           </div>
                         )}
@@ -1458,9 +1523,9 @@ export default function ImportPage() {
                           const other = reviewRows.find((x) => x.pairId === r.pairId && x !== reviewRows[i]);
                           const otherWallet = other && wallets.find((w) => w.id === walletOf(other));
                           return (
-                            <span title="Currency exchange between your own accounts — imported as a transfer, not as income/expense"
+                            <span title={t("Currency exchange between your own accounts — imported as a transfer, not as income/expense")}
                               className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 truncate">
-                              ⇄ Transfer {r.direction === "EXPENSE" ? "to" : "from"} {otherWallet?.name ?? other?.sourceAccount ?? "other account"}
+                              {t(r.direction === "EXPENSE" ? "⇄ Transfer to {account}" : "⇄ Transfer from {account}", { account: otherWallet?.name ?? other?.sourceAccount ?? t("other account") })}
                             </span>
                           );
                         })() : (
@@ -1469,7 +1534,7 @@ export default function ImportPage() {
                             value={r.categoryId}
                             disabled={r.imported}
                             onChange={(e) => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, categoryId: e.target.value, rule: undefined } : x))}
-                            title={r.rule ? `Auto: description contains "${r.rule}"` : undefined}
+                            title={r.rule ? t("Auto: description contains \"{0}\"", { 0: r.rule }) : undefined}
                             className={`min-w-0 flex-1 px-1.5 py-0.5 text-xs rounded-md border focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
                               !r.categoryId
                                 ? "border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-400"
@@ -1478,7 +1543,7 @@ export default function ImportPage() {
                                   : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                             }`}
                           >
-                            <option value="">{r.direction === "EXPENSE" ? "Expense category…" : "Income category…"}</option>
+                            <option value="">{r.direction === "EXPENSE" ? t("Expense category…") : t("Income category…")}</option>
                             {catsFor(r.direction).map((c) => <option key={c.id} value={c.id}>{r.rule && c.id === r.categoryId ? "⚡ " : ""}{c.name}</option>)}
                           </select>
                           {(() => {
@@ -1486,10 +1551,10 @@ export default function ImportPage() {
                             return cat && !r.imported && !r.rule ? (
                               <button
                                 onClick={() => {
-                                  const p = window.prompt(`Always categorize as "${cat.name}" when the description contains:`, r.description);
+                                  const p = window.prompt(t("Always categorize as \"{0}\" when the description contains:", { 0: cat.name }), r.description);
                                   if (p && p.trim()) saveRule(p, cat.id);
                                 }}
-                                title="Create a rule from this description"
+                                title={t("Create a rule from this description")}
                                 className="shrink-0 text-slate-300 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
                               >
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
@@ -1505,7 +1570,7 @@ export default function ImportPage() {
                         <button
                           onClick={() => deleteRow(i)}
                           className="p-1 -m-1 text-slate-400 md:text-slate-300 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 transition-all"
-                          title="Remove row"
+                          title={t("Remove row")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -1522,14 +1587,14 @@ export default function ImportPage() {
           <div className="flex justify-between gap-2">
             <div className="flex gap-2">
               <button onClick={() => setStep(2)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                Back
+                {t("Back")}
               </button>
               {totalImported > 0 && (
                 <button
                   onClick={() => setDone(true)}
                   className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {nextItem ? "Done with this statement" : "Finish"} ({totalImported} imported)
+                  {nextItem ? t("Done with this statement") : t("Finish")} ({totalImported}{" "}{t("imported)")}
                 </button>
               )}
             </div>
@@ -1538,12 +1603,12 @@ export default function ImportPage() {
               disabled={importing || !selectedRows.some(hasCategory)}
               className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {importing ? "Importing…" : `Import ${selectedRows.length} Selected`}
+              {importing ? t("Importing…") : t("Import {0} Selected", { 0: selectedRows.length })}
             </button>
           </div>
           {selectedRows.some((r) => !hasCategory(r)) && (
             <p className="text-xs text-amber-600 dark:text-amber-400 text-right">
-              {selectedRows.filter((r) => !hasCategory(r)).length} selected row{selectedRows.filter((r) => !hasCategory(r)).length !== 1 ? "s" : ""} still need a category
+              {t(selectedRows.filter((r) => !hasCategory(r)).length === 1 ? "{n} selected row still needs a category" : "{n} selected rows still need a category", { n: selectedRows.filter((r) => !hasCategory(r)).length })}
             </p>
           )}
         </div>
@@ -1553,11 +1618,11 @@ export default function ImportPage() {
       {done && (
         <div className="py-16 text-center">
           <div className="text-5xl mb-4">✅</div>
-          <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Import Complete</p>
+          <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">{t("Import Complete")}</p>
           <p className="text-slate-500 mb-8">
             {queue.length > 1
-              ? <>{queue.reduce((n, q) => n + q.imported, 0)} transactions imported from {queue.filter((q) => q.status !== "pending").length} of {queue.length} statements.</>
-              : <>{totalImported} transaction{totalImported !== 1 ? "s" : ""} imported successfully.</>}
+              ? <>{t("{n} transactions imported from {done} of {total} statements.", { n: queue.reduce((n, q) => n + q.imported, 0), done: queue.filter((q) => q.status !== "pending").length, total: queue.length })}</>
+              : <>{t(totalImported === 1 ? "{n} transaction imported successfully." : "{n} transactions imported successfully.", { n: totalImported })}</>}
           </p>
           {queue.length > 1 && (
             <ul className="max-w-md mx-auto mb-8 text-left text-sm divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
@@ -1565,8 +1630,8 @@ export default function ImportPage() {
                 const w = wallets.find((x) => x.id === q.walletId);
                 return (
                   <li key={q.id} className="px-4 py-2 flex items-center justify-between gap-3">
-                    <span className="truncate text-slate-600 dark:text-slate-300">{q.file.name} <span className="text-slate-400">→ {w ? `${w.icon} ${w.name}` : "—"}</span></span>
-                    <span className="shrink-0 text-xs text-slate-400">{q.status === "pending" ? "pending" : `${q.imported} imported`}</span>
+                    <span className="truncate text-slate-600 dark:text-slate-300">{q.path} <span className="text-slate-400">→ {w ? `${w.icon} ${w.name}` : "—"}</span></span>
+                    <span className="shrink-0 text-xs text-slate-400">{q.status === "pending" ? t("pending") : t("{n} imported", { n: q.imported })}</span>
                   </li>
                 );
               })}
@@ -1574,19 +1639,19 @@ export default function ImportPage() {
           )}
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button onClick={() => setDone(false)} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-              Back to Review
+              {t("Back to Review")}
             </button>
             {nextItem ? (
               <button onClick={() => startItem(nextItem)} className="px-5 py-2.5 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
-                Next statement: {nextItem.file.name} →
+                {t("Next statement:")}{" "}{nextItem.path} →
               </button>
             ) : (
               <button onClick={reset} className="px-5 py-2.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                Import More Files
+                {t("Import More Files")}
               </button>
             )}
             <Link href={backHref} className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
-              View Transactions
+              {t("View Transactions")}
             </Link>
           </div>
         </div>

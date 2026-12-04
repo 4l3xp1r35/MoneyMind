@@ -5,6 +5,8 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import TradesTab from "@/components/investments/TradesTab";
 import { useLivePrices } from "@/hooks/useLivePrices";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 type AssetClass = "CRYPTO" | "STOCK" | "ETF" | "BOND" | "COMMODITY" | "CASH" | "OTHER";
 
 interface Holding {
@@ -81,7 +83,7 @@ const FIAT_TO_FOREX: Record<string, string> = {
 
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat(intlLocale(), {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 2,
@@ -104,6 +106,7 @@ interface ModalProps {
 }
 
 function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
+  const { t } = useI18n();
   const [symbol,      setSymbol]      = useState(initial?.symbol       ?? "");
   const [name,        setName]        = useState(initial?.name         ?? "");
   const [assetClass,  setAssetClass]  = useState<AssetClass>(initial?.assetClass ?? "CRYPTO");
@@ -147,9 +150,9 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
     e.preventDefault();
     setError("");
     if (!symbol.trim() || !amount || !avgCost)
-      return setError("Symbol, amount and price are required.");
+      return setError(t("Symbol, amount and price are required."));
     if (!computedQty || computedQty <= 0)
-      return setError("Amount and price must be positive numbers.");
+      return setError(t("Amount and price must be positive numbers."));
 
     setSaving(true);
     try {
@@ -175,7 +178,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
       }
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(err instanceof Error ? err.message : t("Unknown error"));
     } finally {
       setSaving(false);
     }
@@ -192,7 +195,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
     >
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-5">
-          {initial ? "Edit Holding" : "Add Holding"}
+          {initial ? t("Edit Holding") : t("Add Holding")}
         </h2>
 
         <form onSubmit={submit} className="space-y-4">
@@ -200,19 +203,19 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
             {/* Symbol */}
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
-                {isCash ? "Currency / Token *" : "Symbol *"}
+                {isCash ? t("Currency / Token *") : t("Symbol *")}
               </label>
               <input
                 value={symbol}
                 onChange={(e) => handleSymbolChange(e.target.value)}
-                placeholder={isCash ? "USDT, EUR, USD…" : "BTC, AAPL, SPY…"}
+                placeholder={isCash ? t("USDT, EUR, USD…") : t("BTC, AAPL, SPY…")}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
             {/* Asset type */}
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Type *</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type *")}</label>
               <select
                 value={assetClass}
                 onChange={(e) => handleAssetClassChange(e.target.value as AssetClass)}
@@ -227,7 +230,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
           {/* Platform */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Platform / Broker *</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Platform / Broker *")}</label>
             <select
               value={platform}
               onChange={(e) => setPlatform(e.target.value)}
@@ -243,27 +246,27 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           {!isStablecoin && (
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
-                Price Ticker{" "}
-                <span className="font-normal text-slate-400">(if different from symbol)</span>
+                {t("Price Ticker")}{" "}
+                <span className="font-normal text-slate-400">{t("(if different from symbol)")}</span>
               </label>
               <input
                 value={priceSymbol}
                 onChange={(e) => setPriceSymbol(e.target.value.toUpperCase())}
-                placeholder="e.g. USOIL_USDT, BTC_USDT"
+                placeholder={t("e.g. USOIL_USDT, BTC_USDT")}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {priceSymbol && (
                 <p className="text-[10px] text-slate-400 mt-1">
                   {/_USDT$|_USDC$/i.test(priceSymbol)
-                    ? "MEXC Futures contract"
+                    ? t("MEXC Futures contract")
                     : /USDT$|USDC$/i.test(priceSymbol)
-                    ? "MEXC Spot pair"
-                    : "Standard ticker (CoinGecko / Yahoo Finance)"}
+                    ? t("MEXC Spot pair")
+                    : t("Standard ticker (CoinGecko / Yahoo Finance)")}
                 </p>
               )}
               {isCash && FIAT_TO_FOREX[symUpper] && !priceSymbol && (
                 <p className="text-[10px] text-emerald-500 mt-1">
-                  Live rate via Yahoo Finance forex ({FIAT_TO_FOREX[symUpper]})
+                  {t("Live rate via Yahoo Finance forex (")}{FIAT_TO_FOREX[symUpper]})
                 </p>
               )}
             </div>
@@ -273,22 +276,22 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           {["ETF", "COMMODITY", "STOCK", "OTHER"].includes(assetClass) && (
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
-                Leverage{" "}
-                <span className="font-normal text-slate-400">(optional — e.g. 2, 3, -1 for inverse)</span>
+                {t("Leverage")}{" "}
+                <span className="font-normal text-slate-400">{t("(optional — e.g. 2, 3, -1 for inverse)")}</span>
               </label>
               <input
                 type="number"
                 step="1"
                 value={leverage}
                 onChange={(e) => setLeverage(e.target.value)}
-                placeholder="2 or 3 or -1…"
+                placeholder={t("2 or 3 or -1…")}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {leverage && (
                 <p className="text-[10px] text-slate-400 mt-1">
                   {parseInt(leverage) < 0
-                    ? `${Math.abs(parseInt(leverage))}× inverse (short)`
-                    : `${leverage}× leveraged long`}
+                    ? t("{0}× inverse (short)", { 0: Math.abs(parseInt(leverage)) })
+                    : t("{0}× leveraged long", { 0: leverage })}
                 </p>
               )}
             </div>
@@ -296,11 +299,11 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
           {/* Name */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Name (optional)</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Name (optional)")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Bitcoin, Apple Inc., …"
+              placeholder={t("Bitcoin, Apple Inc., …")}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
@@ -309,7 +312,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
             {/* Amount / Balance */}
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
-                {isCash ? "Balance Amount *" : "Amount Invested (USD) *"}
+                {isCash ? t("Balance Amount *") : t("Amount Invested (USD) *")}
               </label>
               <input
                 type="number"
@@ -325,7 +328,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
             {/* Avg buy price */}
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">
-                Price per Unit (USD) *
+                {t("Price per Unit (USD) *")}
               </label>
               <input
                 type="number"
@@ -337,7 +340,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {isStablecoin && (
-                <p className="text-[10px] text-slate-400 mt-1">Live price fetched from CoinGecko</p>
+                <p className="text-[10px] text-slate-400 mt-1">{t("Live price fetched from CoinGecko")}</p>
               )}
             </div>
           </div>
@@ -345,9 +348,9 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           {/* Calculated quantity preview */}
           {computedQty != null && (
             <p className="text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 rounded-lg">
-              {isCash ? "Units:" : "Quantity:"}{" "}
+              {isCash ? t("Units:") : t("Quantity:")}{" "}
               <span className="font-semibold text-slate-600 dark:text-slate-300">
-                {computedQty.toLocaleString("en-US", { maximumFractionDigits: 8 })} {isStablecoin ? symUpper : "units"}
+                {computedQty.toLocaleString(intlLocale(), { maximumFractionDigits: 8 })} {isStablecoin ? symUpper : t("units")}
               </span>
               {!isStablecoin && <span className="ml-1 opacity-60">(= {amount} ÷ {avgCost})</span>}
             </p>
@@ -363,14 +366,14 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
               onClick={onClose}
               className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
-              Cancel
+              {t("Cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50"
             >
-              {saving ? "Saving…" : initial ? "Save Changes" : "Add Holding"}
+              {saving ? t("Saving…") : initial ? t("Save Changes") : t("Add Holding")}
             </button>
           </div>
         </form>
@@ -381,6 +384,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function InvestmentsPage() {
+  const { t } = useI18n();
   const [tab,        setTab]        = useState<"portfolio" | "trades">("portfolio");
   const [holdings,   setHoldings]   = useState<Holding[]>([]);
   const [loading,    setLoading]    = useState(true);
@@ -456,7 +460,7 @@ export default function InvestmentsPage() {
   });
 
   async function deleteHolding(id: string) {
-    if (!confirm("Remove this holding?")) return;
+    if (!confirm(t("Remove this holding?"))) return;
     await fetch(`/api/holdings/${id}`, { method: "DELETE" });
     load(true);
   }
@@ -485,8 +489,8 @@ export default function InvestmentsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Investments</h1>
-            <p className="text-sm text-slate-500 mt-0.5">Live via MEXC & Bybit WebSocket · CoinGecko & Yahoo Finance</p>
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Investments")}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">{t("Live via MEXC & Bybit WebSocket · CoinGecko & Yahoo Finance")}</p>
           </div>
           <div className="flex gap-2">
             {tab === "portfolio" && (
@@ -499,7 +503,7 @@ export default function InvestmentsPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={refreshing ? "animate-spin" : ""}>
                     <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
                   </svg>
-                  {refreshing ? "Refreshing…" : "Reload Holdings"}
+                  {refreshing ? t("Refreshing…") : t("Reload Holdings")}
                 </button>
                 <button
                   onClick={() => setModal("add")}
@@ -508,7 +512,7 @@ export default function InvestmentsPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
-                  Add Holding
+                  {t("Add Holding")}
                 </button>
               </>
             )}
@@ -517,17 +521,17 @@ export default function InvestmentsPage() {
 
         {/* Tabs */}
         <div className="flex gap-1 mb-6 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-xl w-fit">
-          {(["portfolio", "trades"] as const).map((t) => (
+          {(["portfolio", "trades"] as const).map((tb) => (
             <button
-              key={t}
-              onClick={() => setTab(t)}
+              key={tb}
+              onClick={() => setTab(tb)}
               className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors capitalize ${
-                tab === t
+                tab === tb
                   ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm"
                   : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
               }`}
             >
-              {t === "portfolio" ? "Portfolio" : "Trade History"}
+              {tb === "portfolio" ? t("Portfolio") : t("Trade History")}
             </button>
           ))}
         </div>
@@ -537,8 +541,8 @@ export default function InvestmentsPage() {
         {tab === "portfolio" && rows.length === 0 ? (
           <div className="py-24 text-center">
             <div className="text-5xl mb-4">📈</div>
-            <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">No holdings yet</p>
-            <p className="text-sm text-slate-400 mt-1 mb-6">Add your first asset to start tracking your portfolio</p>
+            <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("No holdings yet")}</p>
+            <p className="text-sm text-slate-400 mt-1 mb-6">{t("Add your first asset to start tracking your portfolio")}</p>
             <button
               onClick={() => setModal("add")}
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors"
@@ -546,7 +550,7 @@ export default function InvestmentsPage() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
-              Add your first holding
+              {t("Add your first holding")}
             </button>
           </div>
         ) : tab === "portfolio" ? (
@@ -554,9 +558,9 @@ export default function InvestmentsPage() {
             {/* Total value banner */}
             <div className="mb-6 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 text-white px-6 py-5 flex items-center justify-between shadow-sm">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Total Portfolio Value</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">{t("Total Portfolio Value")}</p>
                 <p className="text-3xl font-bold">{fmt(totalValue)}</p>
-                <p className="text-xs text-slate-400 mt-1">{rows.length} holding{rows.length !== 1 ? "s" : ""}</p>
+                <p className="text-xs text-slate-400 mt-1">{t(rows.length === 1 ? "{n} holding" : "{n} holdings", { n: rows.length })}</p>
               </div>
               {allocation.length > 0 && (
                 <div className="hidden md:block">
@@ -583,11 +587,11 @@ export default function InvestmentsPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800">
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Asset</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Qty</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg Buy</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Current</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Value</th>
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Asset")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Qty")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Avg Buy")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Current")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Value")}</th>
                       <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">P&L</th>
                       <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">24h</th>
                       <th className="px-5 py-3" />
@@ -621,12 +625,12 @@ export default function InvestmentsPage() {
                                     className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-full text-white"
                                     style={{ backgroundColor: meta.color + "cc" }}
                                   >
-                                    {meta.label}
+                                    {t(meta.label)}
                                   </span>
                                   {/* Leverage badge */}
                                   {r.leverage != null && (
                                     <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">
-                                      {r.leverage < 0 ? `${Math.abs(r.leverage)}× INV` : `${r.leverage}×`}
+                                      {r.leverage < 0 ? t("{0}× INV", { 0: Math.abs(r.leverage) }) : `${r.leverage}×`}
                                     </span>
                                   )}
                                   {/* Platform badge */}
@@ -634,7 +638,7 @@ export default function InvestmentsPage() {
                                     className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-full border"
                                     style={{ color: pmeta.color, borderColor: pmeta.color + "66", backgroundColor: pmeta.color + "18" }}
                                   >
-                                    {pmeta.label}
+                                    {t(pmeta.label)}
                                   </span>
                                 </div>
                               </div>
@@ -643,7 +647,7 @@ export default function InvestmentsPage() {
 
                           {/* Qty */}
                           <td className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                            {r.quantity.toLocaleString("en-US", { maximumFractionDigits: 8 })}
+                            {r.quantity.toLocaleString(intlLocale(), { maximumFractionDigits: 8 })}
                           </td>
 
                           {/* Avg buy */}
@@ -656,7 +660,7 @@ export default function InvestmentsPage() {
                             {r.currentPrice != null ? (
                               <div className="flex items-center justify-end gap-1">
                                 {r.live && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" title="Live price" />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" title={t("Live price")} />
                                 )}
                                 {fmt(r.currentPrice)}
                               </div>
@@ -672,7 +676,7 @@ export default function InvestmentsPage() {
                                 <div>{fmt(r.currentValue)}</div>
                                 {r.leverage != null && (
                                   <div className="text-[10px] font-normal text-slate-400">
-                                    margin {fmt(r.margin)}
+                                    {t("margin {amount}", { amount: fmt(r.margin) })}
                                   </div>
                                 )}
                               </div>
@@ -708,7 +712,7 @@ export default function InvestmentsPage() {
                               <button
                                 onClick={() => { setEditing(r); setModal("edit"); }}
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                title="Edit"
+                                title={t("Edit")}
                               >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -718,7 +722,7 @@ export default function InvestmentsPage() {
                               <button
                                 onClick={() => deleteHolding(r.id)}
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
-                                title="Delete"
+                                title={t("Delete")}
                               >
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                   <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
@@ -739,7 +743,7 @@ export default function InvestmentsPage() {
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* By Asset Class */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">By Asset Class</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">{t("By Asset Class")}</p>
                   <div className="flex items-center gap-6">
                     <div className="shrink-0">
                       <ResponsiveContainer width={140} height={140}>
@@ -782,7 +786,7 @@ export default function InvestmentsPage() {
                 {/* By Platform */}
                 {platformAllocation.length > 0 && (
                   <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">By Platform</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">{t("By Platform")}</p>
                     <div className="flex items-center gap-6">
                       <div className="shrink-0">
                         <ResponsiveContainer width={140} height={140}>

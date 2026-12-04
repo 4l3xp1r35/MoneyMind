@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { TransactionFormData } from "./TransactionModal";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 export interface Transaction {
   id: string;
   description: string | null;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString(intlLocale(), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -32,6 +34,7 @@ function formatDate(iso: string) {
 }
 
 export default function TransactionList({ transactions, loading, onEdit, onDeleted }: Props) {
+  const { t } = useI18n();
   const [selected,   setSelected]   = useState<Set<string>>(new Set());
   const [confirmId,  setConfirmId]  = useState<string | null>(null);
   const [deleting,   setDeleting]   = useState<string | null>(null);
@@ -98,8 +101,8 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
     return (
       <div className="py-16 text-center">
         <div className="text-4xl mb-3">💸</div>
-        <p className="text-sm text-slate-500">No transactions found</p>
-        <p className="text-xs text-slate-400 mt-1">Try changing the filters or add a new one</p>
+        <p className="text-sm text-slate-500">{t("No transactions found")}</p>
+        <p className="text-xs text-slate-400 mt-1">{t("Try changing the filters or add a new one")}</p>
       </div>
     );
   }
@@ -110,30 +113,30 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
       {selected.size > 0 && (
         <div className="flex items-center justify-between mb-3 px-3 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-sm">
           <span className="text-slate-300 text-xs font-medium">
-            {selected.size} transaction{selected.size !== 1 ? "s" : ""} selected
+            {t(selected.size === 1 ? "{n} transaction selected" : "{n} transactions selected", { n: selected.size })}
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelected(new Set())}
               className="text-xs text-slate-400 hover:text-white transition-colors"
             >
-              Deselect all
+              {t("Deselect all")}
             </button>
             {bulkDel ? (
               <>
-                <span className="text-xs text-slate-300">Delete {selected.size}?</span>
+                <span className="text-xs text-slate-300">{t("Delete")}{" "}{selected.size}?</span>
                 <button
                   onClick={handleBulkDelete}
                   disabled={bulkBusy}
                   className="px-3 py-1 text-xs font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 transition-colors"
                 >
-                  {bulkBusy ? "Deleting…" : "Confirm"}
+                  {bulkBusy ? t("Deleting…") : t("Confirm")}
                 </button>
                 <button
                   onClick={() => setBulkDel(false)}
                   className="px-3 py-1 text-xs rounded-lg bg-slate-600 hover:bg-slate-500 text-white transition-colors"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </>
             ) : (
@@ -144,7 +147,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
                 </svg>
-                Delete selected
+                {t("Delete selected")}
               </button>
             )}
           </div>
@@ -209,7 +212,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                     <div className="flex items-center gap-1.5">
                       {isTransfer && (
                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium shrink-0">
-                          ⇄ Transfer
+                          {t("⇄ Transfer")}
                         </span>
                       )}
                       <span className="truncate">{tx.description ?? tx.category.name}</span>
@@ -260,7 +263,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                             ? "text-slate-200 dark:text-slate-700 cursor-not-allowed"
                             : "text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
                         }`}
-                        title={isTransfer ? "Transfers can't be edited — delete and recreate" : "Edit"}
+                        title={isTransfer ? t("Transfers can't be edited — delete and recreate") : t("Edit")}
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -271,26 +274,26 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                       {/* Single delete */}
                       {confirmId === tx.id ? (
                         <div className="flex items-center gap-1">
-                          <span className="text-xs text-slate-500">Sure?</span>
+                          <span className="text-xs text-slate-500">{t("Sure?")}</span>
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting === tx.id}
                             className="px-2 py-1 text-xs rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
                           >
-                            {deleting === tx.id ? "…" : "Yes"}
+                            {deleting === tx.id ? "…" : t("Yes")}
                           </button>
                           <button
                             onClick={() => setConfirmId(null)}
                             className="px-2 py-1 text-xs rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors"
                           >
-                            No
+                            {t("No")}
                           </button>
                         </div>
                       ) : (
                         <button
                           onClick={() => setConfirmId(tx.id)}
                           className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                          title="Delete"
+                          title={t("Delete")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useI18n } from "@/components/I18nProvider";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export default function BudgetModal({ open, item, month, onClose, onSaved }: Props) {
+  const { t } = useI18n();
   const [mode,        setMode]        = useState<"fixed" | "percent">("fixed");
   const [amount,      setAmount]      = useState("");
   const [percent,     setPercent]     = useState("");
@@ -77,7 +79,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
     e.preventDefault();
     const finalAmount = parseFloat(amount);
     if (!amount || finalAmount <= 0) {
-      setError("Enter a valid amount.");
+      setError(t("Enter a valid amount."));
       return;
     }
     setSaving(true);
@@ -92,7 +94,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
       onSaved();
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : t("Something went wrong"));
     } finally {
       setSaving(false);
     }
@@ -113,7 +115,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
-              {item.budgetId ? "Edit Budget" : "Set Budget"}
+              {item.budgetId ? t("Edit Budget") : t("Set Budget")}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">{item.categoryName}</p>
           </div>
@@ -132,34 +134,34 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               onClick={() => switchMode("fixed")}
               className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
             >
-              € Fixed
+              {t("€ Fixed")}
             </button>
             <button
               type="button"
               onClick={() => switchMode("percent")}
               disabled={!hasIncome}
               className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
-              title={!hasIncome ? "No income recorded this month" : undefined}
+              title={!hasIncome ? t("No income recorded this month") : undefined}
             >
-              % of Income
+              {t("% of Income")}
             </button>
           </div>
 
           {/* Income context */}
           {hasIncome && (
             <p className="text-xs text-slate-400">
-              Last month&apos;s income: <span className="font-medium text-slate-600 dark:text-slate-300">€{monthIncome!.toFixed(2)}</span>
+              {t("Last month's income:")}{" "}<span className="font-medium text-slate-600 dark:text-slate-300">€{monthIncome!.toFixed(2)}</span>
             </p>
           )}
           {!hasIncome && mode === "percent" && (
-            <p className="text-xs text-amber-500">No income recorded for last month — switch to fixed amount.</p>
+            <p className="text-xs text-amber-500">{t("No income recorded for last month — switch to fixed amount.")}</p>
           )}
 
           {/* Percent input (shown in percent mode) */}
           {mode === "percent" && (
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                % of monthly income
+                {t("% of monthly income")}
               </label>
               <div className="relative">
                 <input
@@ -181,7 +183,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
           {/* Amount (always shown) */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              {mode === "percent" ? "Calculated limit (€)" : "Monthly limit (€)"}
+              {mode === "percent" ? t("Calculated limit (€)") : t("Monthly limit (€)")}
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">€</span>
@@ -198,11 +200,11 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               />
             </div>
             {item.spent > 0 && (
-              <p className="text-xs text-slate-400 mt-1">Already spent €{item.spent.toFixed(2)} this month</p>
+              <p className="text-xs text-slate-400 mt-1">{t("Already spent €")}{item.spent.toFixed(2)}{" "}{t("this month")}</p>
             )}
             {mode === "percent" && hasIncome && percent && !isNaN(computedAmount) && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-                {percent}% of €{monthIncome!.toFixed(2)} = €{computedAmount.toFixed(2)}
+                {percent}{t("% of €")}{monthIncome!.toFixed(2)} = €{computedAmount.toFixed(2)}
               </p>
             )}
           </div>
@@ -213,10 +215,10 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-              Cancel
+              {t("Cancel")}
             </button>
             <button type="submit" disabled={saving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
-              {saving ? "Saving…" : "Save Limit"}
+              {saving ? t("Saving…") : t("Save Limit")}
             </button>
           </div>
         </form>

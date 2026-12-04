@@ -10,6 +10,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
+import { useI18n } from "@/components/I18nProvider";
+import { tr } from "@/lib/i18n/dictionaries";
 interface DataPoint {
   month: string;
   invested: number;
@@ -25,17 +27,18 @@ function formatCurrency(value: number) {
 }
 
 export default function PortfolioChart({ data }: Props) {
+  const { t } = useI18n();
   const isEmpty = data.every((d) => d.invested === 0);
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
       <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-        Portfolio — Capital Invested Over Time
+        {t("Portfolio — Capital Invested Over Time")}
       </h2>
-      <p className="text-xs text-slate-400 mb-4">Cumulative net invested from trade history</p>
+      <p className="text-xs text-slate-400 mb-4">{t("Cumulative net invested from trade history")}</p>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-400">
-          No trade history yet
+          {t("No trade history yet")}
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={220}>
@@ -61,7 +64,7 @@ export default function PortfolioChart({ data }: Props) {
               width={46}
             />
             <Tooltip
-              formatter={(value) => [`€${Number(value).toFixed(2)}`, "Invested"]}
+              formatter={(value) => [`€${Number(value).toFixed(2)}`, tr("Invested")]}
               contentStyle={{
                 borderRadius: "8px",
                 border: "1px solid #e2e8f0",

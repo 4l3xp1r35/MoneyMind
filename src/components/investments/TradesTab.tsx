@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface AssetOption { id: string; symbol: string; name: string; assetClass: string; }
 
@@ -77,15 +79,15 @@ function pmeta(key: string) {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 }
 
 function fmtDate(d: string | Date) {
-  return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function fmtQty(n: number) {
-  return n.toLocaleString("en-US", { maximumFractionDigits: 8 });
+  return n.toLocaleString(intlLocale(), { maximumFractionDigits: 8 });
 }
 
 // ── Trade Modal ───────────────────────────────────────────────────────────────
@@ -97,6 +99,7 @@ interface ModalProps {
 }
 
 function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
+  const { t } = useI18n();
   const [assetId,   setAssetId]   = useState(initial?.assetId   ?? assets[0]?.id ?? "");
   const [direction, setDirection] = useState<"BUY" | "SELL">(initial?.direction ?? "BUY");
   const [quantity,  setQuantity]  = useState(initial?.quantity?.toString() ?? "");
@@ -121,7 +124,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
     e.preventDefault();
     setError("");
     if (!assetId || !quantity || !price || !tradedAt)
-      return setError("Asset, quantity, price and date are required.");
+      return setError(t("Asset, quantity, price and date are required."));
 
     setSaving(true);
     try {
@@ -138,7 +141,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
       }
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(err instanceof Error ? err.message : t("Unknown error"));
     } finally {
       setSaving(false);
     }
@@ -154,13 +157,13 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
     >
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 max-h-[90vh] overflow-y-auto">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-5">
-          {initial ? "Edit Trade" : "Log Trade"}
+          {initial ? t("Edit Trade") : t("Log Trade")}
         </h2>
 
         <form onSubmit={submit} className="space-y-4">
           {/* Asset */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Asset *</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Asset *")}</label>
             <select
               value={assetId}
               onChange={(e) => setAssetId(e.target.value)}
@@ -174,7 +177,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
 
           {/* Direction */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Direction *</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Direction *")}</label>
             <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
               {(["BUY", "SELL"] as const).map((d) => (
                 <button
@@ -198,7 +201,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
           {/* Date + Platform */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Trade Date *</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Trade Date *")}</label>
               <input
                 type="date"
                 value={tradedAt}
@@ -207,14 +210,14 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Platform</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Platform")}</label>
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
                 {PLATFORM_OPTIONS.map((p) => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
+                  <option key={p.value} value={p.value}>{t(p.label)}</option>
                 ))}
               </select>
             </div>
@@ -223,7 +226,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
           {/* Qty + Price */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Quantity *</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Quantity *")}</label>
               <input
                 type="number" step="any" min="0"
                 value={quantity}
@@ -233,7 +236,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Price per Unit (USD) *</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Price per Unit (USD) *")}</label>
               <input
                 type="number" step="any" min="0"
                 value={price}
@@ -247,7 +250,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
           {/* Fees + Notes */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Fees (USD)</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Fees (USD)")}</label>
               <input
                 type="number" step="any" min="0"
                 value={fees}
@@ -257,11 +260,11 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Notes</label>
+              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Notes")}</label>
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional"
+                placeholder={t("Optional")}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
@@ -270,18 +273,18 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
           {/* Total preview */}
           {total != null && (
             <p className="text-xs bg-slate-50 dark:bg-slate-800/50 px-3 py-2 rounded-lg text-slate-500">
-              {direction === "BUY" ? "Total Cost" : "Net Proceeds"}:{" "}
+              {direction === "BUY" ? t("Total Cost") : t("Net Proceeds")}:{" "}
               <span className="font-semibold text-slate-700 dark:text-slate-300">{fmt(total)}</span>
-              <span className="ml-1 opacity-60">({fmtQty(qty)} × {fmt(prc)}{fe > 0 ? ` ${direction === "BUY" ? "+" : "−"} ${fmt(fe)} fees` : ""})</span>
+              <span className="ml-1 opacity-60">({fmtQty(qty)} × {fmt(prc)}{fe > 0 ? ` ${direction === "BUY" ? "+" : "−"} ${t("{amount} fees", { amount: fmt(fe) })}` : ""})</span>
             </p>
           )}
 
           {error && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
             <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
-              {saving ? "Saving…" : initial ? "Save Changes" : "Log Trade"}
+              {saving ? t("Saving…") : initial ? t("Save Changes") : t("Log Trade")}
             </button>
           </div>
         </form>
@@ -292,10 +295,11 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
 
 // ── Cost Basis Panel ──────────────────────────────────────────────────────────
 function CostBasisPanel({ items }: { items: CostBasis[] }) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
   return (
     <div className="mb-4">
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Cost Basis Summary</p>
+      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">{t("Cost Basis Summary")}</p>
       <div className="flex gap-3 overflow-x-auto pb-1">
         {items.map((cb) => {
           const meta = CLASS_META[cb.assetClass] ?? CLASS_META.OTHER;
@@ -312,21 +316,21 @@ function CostBasisPanel({ items }: { items: CostBasis[] }) {
               </div>
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Avg Cost</span>
+                  <span className="text-slate-400">{t("Avg Cost")}</span>
                   <span className="font-medium text-slate-700 dark:text-slate-300">{fmt(cb.avgCost)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Realized P&L</span>
+                  <span className="text-slate-400">{t("Realized P&L")}</span>
                   <span className={`font-semibold ${cb.realizedPnL >= 0 ? "text-emerald-500" : "text-red-500"}`}>
                     {cb.realizedPnL >= 0 ? "+" : ""}{fmt(cb.realizedPnL)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Total Fees</span>
+                  <span className="text-slate-400">{t("Total Fees")}</span>
                   <span className="text-slate-500">{fmt(cb.totalFees)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Position</span>
+                  <span className="text-slate-400">{t("Position")}</span>
                   <span className="text-slate-600 dark:text-slate-400">{fmtQty(cb.currentQty)}</span>
                 </div>
               </div>
@@ -340,6 +344,7 @@ function CostBasisPanel({ items }: { items: CostBasis[] }) {
 
 // ── Main TradesTab ────────────────────────────────────────────────────────────
 export default function TradesTab() {
+  const { t } = useI18n();
   const [trades,     setTrades]     = useState<Trade[]>([]);
   const [costBasis,  setCostBasis]  = useState<CostBasis[]>([]);
   const [assets,     setAssets]     = useState<AssetOption[]>([]);
@@ -402,7 +407,7 @@ export default function TradesTab() {
   useEffect(() => { fetchAll(1); }, [fetchAll]);
 
   async function deleteTrade(id: string) {
-    if (!confirm("Delete this trade?")) return;
+    if (!confirm(t("Delete this trade?"))) return;
     await fetch(`/api/trades/${id}`, { method: "DELETE" });
     fetchAll(page);
   }
@@ -429,7 +434,7 @@ export default function TradesTab() {
   }, []);
 
   if (loading && trades.length === 0) {
-    return <div className="py-12 text-center text-sm text-slate-400">Loading trade history…</div>;
+    return <div className="py-12 text-center text-sm text-slate-400">{t("Loading trade history…")}</div>;
   }
 
   return (
@@ -453,7 +458,7 @@ export default function TradesTab() {
           onChange={(e) => setFilterAsset(e.target.value)}
           className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500"
         >
-          <option value="">All Assets</option>
+          <option value="">{t("All Assets")}</option>
           {assetOptions.map((a) => <option key={a.id} value={a.id}>{a.symbol}</option>)}
         </select>
 
@@ -468,7 +473,7 @@ export default function TradesTab() {
                   : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
               }`}
             >
-              {d || "All"}
+              {d || t("All")}
             </button>
           ))}
         </div>
@@ -478,8 +483,8 @@ export default function TradesTab() {
           onChange={(e) => setFilterPlatform(e.target.value)}
           className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500"
         >
-          <option value="">All Platforms</option>
-          {PLATFORM_OPTIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          <option value="">{t("All Platforms")}</option>
+          {PLATFORM_OPTIONS.map((p) => <option key={p.value} value={p.value}>{t(p.label)}</option>)}
         </select>
 
         <input type="date" value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)}
@@ -488,7 +493,7 @@ export default function TradesTab() {
           className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
 
         {(filterAsset || filterDirection || filterPlatform || filterFrom || filterTo) && (
-          <button onClick={resetFilters} className="px-3 py-1.5 text-xs text-slate-400 hover:text-slate-600 underline">Reset</button>
+          <button onClick={resetFilters} className="px-3 py-1.5 text-xs text-slate-400 hover:text-slate-600 underline">{t("Reset")}</button>
         )}
 
         <button
@@ -496,15 +501,15 @@ export default function TradesTab() {
           className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors"
         >
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Log Trade
+          {t("Log Trade")}
         </button>
       </div>
 
       {trades.length === 0 ? (
         <div className="py-16 text-center">
           <p className="text-3xl mb-3">📋</p>
-          <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">No trades logged yet</p>
-          <p className="text-xs text-slate-400 mt-1">Log your buy and sell trades to track cost basis and P&L</p>
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">{t("No trades logged yet")}</p>
+          <p className="text-xs text-slate-400 mt-1">{t("Log your buy and sell trades to track cost basis and P&L")}</p>
         </div>
       ) : (
         <>
@@ -513,14 +518,14 @@ export default function TradesTab() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Date</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Asset</th>
-                    <th className="text-center px-3 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Dir</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Qty</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Price</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Total</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Fees</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Platform</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Date")}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Asset")}</th>
+                    <th className="text-center px-3 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Dir")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Qty")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Price")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Total")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Fees")}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Platform")}</th>
                     <th className="px-4 py-3" />
                   </tr>
                 </thead>
@@ -581,9 +586,9 @@ export default function TradesTab() {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between mt-4 text-xs text-slate-500">
-              <button onClick={() => fetchAll(page - 1)} disabled={page <= 1} className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">← Previous</button>
-              <span>Page {page} of {totalPages}</span>
-              <button onClick={() => fetchAll(page + 1)} disabled={page >= totalPages} className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Next →</button>
+              <button onClick={() => fetchAll(page - 1)} disabled={page <= 1} className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("← Previous")}</button>
+              <span>{t("Page {page} of {total}", { page, total: totalPages })}</span>
+              <button onClick={() => fetchAll(page + 1)} disabled={page >= totalPages} className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Next →")}</button>
             </div>
           )}
         </>

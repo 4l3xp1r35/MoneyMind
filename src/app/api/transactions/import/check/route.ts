@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 interface CheckRow { date: string; amount: number; description?: string; walletId?: string }
@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
 
   const { rows, walletId } = (await request.json()) as { rows?: CheckRow[]; walletId?: string };
   if (!Array.isArray(rows)) return NextResponse.json({ error: "rows array is required" }, { status: 400 });
+  if (rows.length > 5000) return NextResponse.json({ error: "Too many rows (max 5000 per request)" }, { status: 413 });
 
   const days = rows.map((r) => r.date?.slice(0, 10)).filter((d): d is string => !!d && !isNaN(Date.parse(d))).sort();
   if (days.length === 0) return NextResponse.json({ matches: rows.map(() => null) });

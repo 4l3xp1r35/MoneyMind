@@ -11,6 +11,8 @@ import TransactionFilters, {
 } from "@/components/transactions/TransactionFilters";
 import TransactionList, { Transaction } from "@/components/transactions/TransactionList";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Category {
   id: string;
   name: string;
@@ -33,7 +35,7 @@ interface ApiResponse {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-IE", {
+  return new Intl.NumberFormat(intlLocale(), {
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: 2,
@@ -41,6 +43,7 @@ function fmt(n: number) {
 }
 
 export default function TransactionsPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<ApiResponse | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
@@ -111,9 +114,9 @@ export default function TransactionsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Transactions</h1>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Transactions")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {data ? `${data.total} record${data.total !== 1 ? "s" : ""} · ${periodLabel(filters)}` : "Loading…"}
+            {data ? t(data.total === 1 ? "{n} record · {period}" : "{n} records · {period}", { n: data.total, period: periodLabel(filters) }) : t("Loading…")}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -123,7 +126,7 @@ export default function TransactionsPage() {
               onChange={(e) => { setWalletFilter(e.target.value); setPage(1); }}
               className="px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
             >
-              <option value="">All accounts</option>
+              <option value="">{t("All accounts")}</option>
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>{w.icon} {w.name}</option>
               ))}
@@ -136,7 +139,7 @@ export default function TransactionsPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
-            Import
+            {t("Import")}
           </Link>
           <button
             onClick={openAdd}
@@ -145,7 +148,7 @@ export default function TransactionsPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            Add Transaction
+            {t("Add Transaction")}
           </button>
         </div>
       </div>
@@ -154,16 +157,16 @@ export default function TransactionsPage() {
       {data && (
         <div className="grid grid-cols-3 gap-3 mb-5">
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 px-4 py-3">
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium uppercase tracking-wide mb-0.5">Income</p>
+            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium uppercase tracking-wide mb-0.5">{t("Income")}</p>
             <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{fmt(data.summary.income)}</p>
           </div>
           <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 px-4 py-3">
-            <p className="text-xs text-red-600 dark:text-red-400 font-medium uppercase tracking-wide mb-0.5">Expenses</p>
+            <p className="text-xs text-red-600 dark:text-red-400 font-medium uppercase tracking-wide mb-0.5">{t("Expenses")}</p>
             <p className="text-lg font-bold text-red-600 dark:text-red-300">{fmt(data.summary.expenses)}</p>
           </div>
           <div className={`rounded-xl px-4 py-3 border ${savings >= 0 ? "bg-blue-50 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/40" : "bg-orange-50 dark:bg-orange-950/30 border-orange-100 dark:border-orange-900/40"}`}>
             <p className={`text-xs font-medium uppercase tracking-wide mb-0.5 ${savings >= 0 ? "text-blue-700 dark:text-blue-400" : "text-orange-600 dark:text-orange-400"}`}>
-              Net
+              {t("Net")}
             </p>
             <p className={`text-lg font-bold ${savings >= 0 ? "text-blue-700 dark:text-blue-300" : "text-orange-600 dark:text-orange-300"}`}>
               {fmt(savings)}
@@ -195,7 +198,7 @@ export default function TransactionsPage() {
         {data && data.totalPages > 1 && (
           <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm">
             <span className="text-slate-400 text-xs">
-              Page {data.page} of {data.totalPages}
+              {t("Page {page} of {total}", { page: data.page, total: data.totalPages })}
             </span>
             <div className="flex gap-2">
               <button
@@ -203,14 +206,14 @@ export default function TransactionsPage() {
                 disabled={page <= 1}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                Previous
+                {t("Previous")}
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
                 disabled={page >= data.totalPages}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                Next
+                {t("Next")}
               </button>
             </div>
           </div>

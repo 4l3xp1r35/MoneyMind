@@ -1,6 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
+import { rateLimit } from "@/lib/rateLimit";
+
+// ── Upload limits (a folder import sends one request per statement) ──
+const MAX_FILE_SIZE = 3 * 1024 * 1024;                      // 3 MB decoded (base64 stays under Vercel's 4.5 MB body limit)
+const MAX_BASE64_LENGTH = Math.ceil(MAX_FILE_SIZE / 3) * 4; // exact base64 length of a 3 MB file
+const MAX_BODY_BYTES = MAX_BASE64_LENGTH + 4096;            // + room for the JSON wrapper and file name
+const MAX_PAGES = 100;                                      // bank statements are short; huge page counts are abuse
+const MAX_TEXT_LENGTH = 2_000_000;                          // characters of extracted text we're willing to scan
+const MAX_LINE_LENGTH = 1_000;                              // longer lines aren't statement rows (and could slow the regexes)
+const PARSE_TIMEOUT_MS = 20_000;
+const RATE_LIMIT = { count: 60, windowMs: 10 * 60_000 };    // PDFs per user per 10 minutes
+const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
+}
 
 // DD-MM-YYYY (10 chars exactly)
 const DATE10_RE = /^(\d{2})-(\d{2})-(\d{4})/;
@@ -265,19 +284,44 @@ export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Throttle per user: a folder import is many requests, but it shouldn't become a way to hammer the parser
+  const limited = rateLimit(`parse-pdf:${session.user.id}`, RATE_LIMIT.count, RATE_LIMIT.windowMs);
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: `Demasiados PDFs num curto espaço de tempo. Tenta novamente daqui a ${limited.retryAfterSec} s.` },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } },
+    );
+  }
+
+  // Refuse oversized bodies before reading them into memory
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES)
+    return NextResponse.json({ error: "File too large. Maximum size is 3 MB" }, { status: 413 });
+
   try {
     // The client sends the PDF as base64 inside JSON. Multipart uploads were
     // arriving with corrupted binary on Vercel ("bad XRef entry"), while
     // base64 text survives any re-encoding along the way.
-    const body = (await request.json().catch(() => null)) as { name?: string; data?: string } | null;
-    if (!body?.data) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) // content-length can be missing or wrong (chunked uploads)
+      return NextResponse.json({ error: "File too large. Maximum size is 3 MB" }, { status: 413 });
 
-    if (body.name && !body.name.toLowerCase().endsWith(".pdf"))
+    let body: { name?: unknown; data?: unknown } | null = null;
+    try { body = JSON.parse(raw); } catch { /* handled below */ }
+    if (!body || typeof body !== "object" || typeof body.data !== "string" || !body.data)
+      return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+
+    // The name is only used for this check — it is never logged, stored or used as a path
+    if (body.name !== undefined && (typeof body.name !== "string" || body.name.length > 255 || !body.name.toLowerCase().endsWith(".pdf")))
       return NextResponse.json({ error: "Only PDF files are allowed" }, { status: 400 });
 
-    const buffer = Buffer.from(body.data, "base64");
+    if (body.data.length > MAX_BASE64_LENGTH)
+      return NextResponse.json({ error: "File too large. Maximum size is 3 MB" }, { status: 413 });
+    // Buffer.from silently skips invalid characters, so validate the encoding explicitly
+    if (body.data.length % 4 !== 0 || !BASE64_RE.test(body.data))
+      return NextResponse.json({ error: "O ficheiro não é um PDF válido." }, { status: 400 });
 
-    const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3 MB (base64 must stay under Vercel's 4.5 MB body limit)
+    const buffer = Buffer.from(body.data, "base64");
     if (buffer.length > MAX_FILE_SIZE)
       return NextResponse.json({ error: "File too large. Maximum size is 3 MB" }, { status: 413 });
 
@@ -290,11 +334,26 @@ export async function POST(request: NextRequest) {
       // unpdf ships a serverless build of modern pdf.js. pdf-parse bundled
       // pdf.js from 2017 and failed with random parse errors on Vercel.
       const { extractText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(new Uint8Array(buffer));
-      const { totalPages, text } = await extractText(pdf, { mergePages: true });
-      data = { text, numpages: totalPages };
+      // isEvalSupported is still honoured by pdf.js 5 at runtime but no longer in its typings
+      const pdfOptions = {
+        isEvalSupported: false,     // never compile code from PDF content (defence against CVE-2024-4367-style bugs)
+        disableFontFace: true,      // text extraction doesn't need fonts loaded
+        useSystemFonts: false,
+        stopAtErrors: false,
+      } as Parameters<typeof getDocumentProxy>[1];
+      const pdf = await withTimeout(getDocumentProxy(new Uint8Array(buffer), pdfOptions), PARSE_TIMEOUT_MS);
+      try {
+        if (pdf.numPages > MAX_PAGES) {
+          return NextResponse.json({ error: `O PDF tem demasiadas páginas (máx. ${MAX_PAGES}).` }, { status: 413 });
+        }
+        const { totalPages, text } = await withTimeout(extractText(pdf, { mergePages: true }), PARSE_TIMEOUT_MS);
+        data = { text, numpages: totalPages };
+      } finally {
+        // Free the parsed document (and its worker resources) even on errors/timeouts
+        void (pdf as unknown as { destroy?: () => Promise<void> }).destroy?.().catch(() => {});
+      }
     } catch (err) {
-      console.error("PDF text extraction failed:", err);
+      console.error("PDF text extraction failed:", err instanceof Error ? err.message : err);
       return NextResponse.json(
         { error: "Não foi possível ler o PDF. O ficheiro pode estar protegido por palavra-passe ou corrompido." },
         { status: 422 }
@@ -308,7 +367,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rows = extractRows(data.text);
+    // Cap the work the statement regexes can be made to do by a crafted PDF
+    const safeText = data.text
+      .slice(0, MAX_TEXT_LENGTH)
+      .split("\n")
+      .filter((l) => l.length <= MAX_LINE_LENGTH)
+      .join("\n");
+    const rows = extractRows(safeText);
 
     if (rows.length === 0) {
       return NextResponse.json(

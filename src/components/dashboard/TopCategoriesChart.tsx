@@ -2,6 +2,7 @@
 
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
+import { useI18n } from "@/components/I18nProvider";
 interface CategoryData {
   name: string;
   amount: number;
@@ -15,16 +16,17 @@ interface Props {
 const COLORS = ["#f43f5e", "#f97316", "#facc15", "#a78bfa", "#38bdf8", "#34d399"];
 
 export default function TopCategoriesChart({ data }: Props) {
+  const { t } = useI18n();
   const isEmpty = data.length === 0;
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
       <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">
-        Top Spending Categories
+        {t("Top Spending Categories")}
       </h2>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-400">
-          No expense data yet
+          {t("No expense data yet")}
         </div>
       ) : (
         <>

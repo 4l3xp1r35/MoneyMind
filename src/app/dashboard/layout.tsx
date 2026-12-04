@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import Sidebar from "@/components/layout/Sidebar";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { getOnboardingStep } from "@/lib/onboarding";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Transaction {
   id: string;
   description: string;
@@ -14,32 +16,33 @@ interface Props {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString(intlLocale(), {
     day: "2-digit",
     month: "short",
   });
 }
 
 export default function RecentTransactions({ transactions }: Props) {
+  const { t } = useI18n();
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-          Recent Transactions
+          {t("Recent Transactions")}
         </h2>
-        <span className="text-xs text-slate-400">Last 8</span>
+        <span className="text-xs text-slate-400">{t("Last 8")}</span>
       </div>
 
       {transactions.length === 0 ? (
-        <div className="py-10 text-center text-sm text-slate-400">No transactions yet</div>
+        <div className="py-10 text-center text-sm text-slate-400">{t("No transactions yet")}</div>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left border-b border-slate-100 dark:border-slate-800">
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">Date</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">Description</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">Category</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider text-right">Amount</th>
+              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Date")}</th>
+              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Description")}</th>
+              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Category")}</th>
+              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider text-right">{t("Amount")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">

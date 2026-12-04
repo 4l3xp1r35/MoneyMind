@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import DeleteTransactionsDialog from "@/components/wallets/DeleteTransactionsDialog";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Wallet {
   id: string;
   name: string;
@@ -25,13 +27,14 @@ interface Tx {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(n);
+  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
 }
 
 const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "🚗", "✈️", "🎯", "🛒"];
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
 
 export default function WalletsPage() {
+  const { t } = useI18n();
   const [wallets, setWallets]         = useState<Wallet[]>([]);
   const [loading, setLoading]         = useState(true);
   const [showCreate, setShowCreate]   = useState(false);
@@ -112,7 +115,7 @@ export default function WalletsPage() {
       setShowCreate(false); setNewName(""); setNewIcon("💳"); setNewColor("#6366f1");
       fetchWallets();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
+      setError(err instanceof Error ? err.message : t("Failed"));
     } finally { setSaving(false); }
   }
 
@@ -127,7 +130,7 @@ export default function WalletsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this account? Transactions will move to the Main Account.")) return;
+    if (!confirm(t("Delete this account? Transactions will move to the Main Account."))) return;
     await fetch(`/api/wallets/${id}`, { method: "DELETE" });
     fetchWallets();
   }
@@ -161,8 +164,8 @@ export default function WalletsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Accounts</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Manage your accounts and transfers</p>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Accounts")}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t("Manage your accounts and transfers")}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -172,7 +175,7 @@ export default function WalletsPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
             </svg>
-            Transfer
+            {t("Transfer")}
           </button>
           <button
             onClick={() => setShowCreate(true)}
@@ -181,7 +184,7 @@ export default function WalletsPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            New Account
+            {t("New Account")}
           </button>
         </div>
       </div>
@@ -189,9 +192,9 @@ export default function WalletsPage() {
       {/* Total */}
       {!loading && wallets.length > 0 && (
         <div className="mb-6 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-6 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100 mb-0.5">Total Balance</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100 mb-0.5">{t("Total Balance")}</p>
           <p className="text-3xl font-bold">{fmt(totalBalance)}</p>
-          <p className="text-xs text-emerald-100 mt-1">{wallets.length} account{wallets.length !== 1 ? "s" : ""}</p>
+          <p className="text-xs text-emerald-100 mt-1">{t(wallets.length === 1 ? "{n} account" : "{n} accounts", { n: wallets.length })}</p>
         </div>
       )}
 
@@ -213,7 +216,7 @@ export default function WalletsPage() {
                   <div>
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{w.name}</p>
                     {w.isDefault && (
-                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Default</span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{t("Default")}</span>
                     )}
                   </div>
                 </div>
@@ -221,7 +224,7 @@ export default function WalletsPage() {
                   <button
                     onClick={(e) => { e.stopPropagation(); setMenuId(menuId === w.id ? null : w.id); }}
                     className="p-1 -m-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    aria-label="Account options"
+                    aria-label={t("Account options")}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                   </button>
@@ -233,7 +236,7 @@ export default function WalletsPage() {
                         className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                        Delete transactions…
+                        {t("Delete transactions…")}
                       </button>
                       {!w.isDefault && (
                         <button
@@ -241,7 +244,7 @@ export default function WalletsPage() {
                           className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                          Delete account
+                          {t("Delete account")}
                         </button>
                       )}
                     </div>
@@ -264,46 +267,46 @@ export default function WalletsPage() {
         <div className="mt-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {selectedWallet.icon} {selectedWallet.name} — Transactions
+              {selectedWallet.icon} {selectedWallet.name}{" "}{t("— Transactions")}
             </h2>
             <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
               <input type="checkbox" checked={hideTransfers} onChange={(e) => setHideTransfers(e.target.checked)}
                 className="rounded border-slate-300 text-emerald-500 focus:ring-emerald-500" />
-              Hide transfers
+              {t("Hide transfers")}
             </label>
           </div>
           {txLoading ? (
-            <div className="p-5 text-sm text-slate-400">Loading…</div>
+            <div className="p-5 text-sm text-slate-400">{t("Loading…")}</div>
           ) : txs.length === 0 ? (
-            <div className="p-5 text-sm text-slate-400">No transactions in this account.</div>
+            <div className="p-5 text-sm text-slate-400">{t("No transactions in this account.")}</div>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {txs.map(t => {
-                const isOut = t.direction === "EXPENSE";
-                const amountColor = t.isTransfer
+              {txs.map(tx => {
+                const isOut = tx.direction === "EXPENSE";
+                const amountColor = tx.isTransfer
                   ? "text-indigo-500"
-                  : t.direction === "INCOME" ? "text-emerald-500" : "text-red-500";
-                const title = t.isTransfer && t.transferPeer
-                  ? `${isOut ? "→" : "←"} ${t.transferPeer.icon} ${t.transferPeer.name}`
-                  : t.description || t.category.name;
+                  : tx.direction === "INCOME" ? "text-emerald-500" : "text-red-500";
+                const title = tx.isTransfer && tx.transferPeer
+                  ? `${isOut ? "→" : "←"} ${tx.transferPeer.icon} ${tx.transferPeer.name}`
+                  : tx.description || tx.category.name;
                 return (
-                  <li key={t.id} className="group flex items-center justify-between gap-3 px-5 py-3">
+                  <li key={tx.id} className="group flex items-center justify-between gap-3 px-5 py-3">
                     <div className="min-w-0">
                       <p className="text-sm text-slate-800 dark:text-slate-100 truncate">
-                        {t.isTransfer && (
-                          <span className="mr-2 inline-block px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium">⇄ Transfer</span>
+                        {tx.isTransfer && (
+                          <span className="mr-2 inline-block px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium">{t("⇄ Transfer")}</span>
                         )}
                         {title}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {t.isTransfer ? (t.description ?? "") : t.category.name} · {new Date(t.occurredAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                        {tx.isTransfer ? (tx.description ?? "") : tx.category.name} · {new Date(tx.occurredAt).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" })}
                       </p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className={`text-sm font-semibold ${amountColor}`}>
-                        {isOut ? "-" : "+"}{fmt(Math.abs(t.amount))}
+                        {isOut ? "-" : "+"}{fmt(Math.abs(tx.amount))}
                       </span>
-                      <button onClick={() => handleDeleteTx(t)} title="Delete"
+                      <button onClick={() => handleDeleteTx(tx)} title={t("Delete")}
                         className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
@@ -324,26 +327,26 @@ export default function WalletsPage() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">New Account</h2>
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("New Account")}</h2>
               <button onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
             <form onSubmit={handleCreate} className="px-6 py-5 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Account name</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Account name")}</label>
                 <input
                   autoFocus
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Investment Account"
+                  placeholder={t("e.g. Investment Account")}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">Icon</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">{t("Icon")}</label>
                 <div className="flex flex-wrap gap-2">
                   {ICONS.map(ic => (
                     <button key={ic} type="button" onClick={() => setNewIcon(ic)}
@@ -354,7 +357,7 @@ export default function WalletsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">Color</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">{t("Color")}</label>
                 <div className="flex gap-2">
                   {COLORS.map(c => (
                     <button key={c} type="button" onClick={() => setNewColor(c)}
@@ -365,8 +368,8 @@ export default function WalletsPage() {
               </div>
               {error && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>}
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setShowCreate(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">{saving ? "Creating…" : "Create"}</button>
+                <button type="button" onClick={() => setShowCreate(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
+                <button type="submit" disabled={saving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">{saving ? t("Creating…") : t("Create")}</button>
               </div>
             </form>
           </div>
@@ -379,7 +382,7 @@ export default function WalletsPage() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Transfer Between Accounts</h2>
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Transfer Between Accounts")}</h2>
               <button onClick={() => setShowTransfer(false)} className="text-slate-400 hover:text-slate-600">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
@@ -387,39 +390,39 @@ export default function WalletsPage() {
             <form onSubmit={handleTransfer} className="px-6 py-5 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">From</label>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("From")}</label>
                   <select value={fromId} onChange={(e) => setFromId(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required>
-                    <option value="">Select…</option>
+                    <option value="">{t("Select…")}</option>
                     {wallets.filter(w => w.id !== toId).map(w => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">To</label>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("To")}</label>
                   <select value={toId} onChange={(e) => setToId(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required>
-                    <option value="">Select…</option>
+                    <option value="">{t("Select…")}</option>
                     {wallets.filter(w => w.id !== fromId).map(w => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Amount (€)</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Amount (€)")}</label>
                 <input type="number" min="0.01" step="0.01" placeholder="0.00" value={tAmount} onChange={(e) => setTAmount(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Date</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Date")}</label>
                 <input type="date" value={tDate} onChange={(e) => setTDate(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Description (optional)</label>
-                <input type="text" placeholder="e.g. Moving to investment account" value={tDesc} onChange={(e) => setTDesc(e.target.value)}
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Description (optional)")}</label>
+                <input type="text" placeholder={t("e.g. Moving to investment account")} value={tDesc} onChange={(e) => setTDesc(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
               {tError && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{tError}</p>}
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setShowTransfer(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
-                <button type="submit" disabled={transferring} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">{transferring ? "Transferring…" : "Transfer"}</button>
+                <button type="button" onClick={() => setShowTransfer(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
+                <button type="submit" disabled={transferring} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">{transferring ? t("Transferring…") : t("Transfer")}</button>
               </div>
             </form>
           </div>

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LOCALE_COOKIE, translate, type Locale, type MessageKey } from "@/lib/i18n/dictionaries";
+import { LOCALE_COOKIE, setActiveLocale, translate, type Locale, type MessageKey } from "@/lib/i18n/dictionaries";
 
 interface I18nContextValue {
   locale: Locale;
@@ -15,6 +15,7 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
   const router = useRouter();
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  setActiveLocale(locale); // dates/numbers formatted during this render use the current language
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);

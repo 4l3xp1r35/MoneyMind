@@ -57,6 +57,7 @@ function EditableRow({
   onDelete: () => Promise<void>;
   deleteError?: string;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(label);
   const [saving, setSaving] = useState(false);
@@ -101,31 +102,31 @@ function EditableRow({
         {editing ? (
           <>
             <button onClick={save} disabled={saving} className="px-2.5 py-1 text-xs rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-50 transition-colors">
-              {saving ? "…" : "Save"}
+              {saving ? "…" : t("Save")}
             </button>
             <button onClick={() => { setEditing(false); setValue(label); setError(""); }} className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-              Cancel
+              {t("Cancel")}
             </button>
           </>
         ) : (
           <>
-            <button onClick={() => setEditing(true)} className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors" title="Rename">
+            <button onClick={() => setEditing(true)} className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors" title={t("Rename")}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
               </svg>
             </button>
             {confirmDelete ? (
               <div className="flex items-center gap-1">
-                <span className="text-xs text-slate-500">Delete?</span>
+                <span className="text-xs text-slate-500">{t("Delete?")}</span>
                 <button onClick={del} disabled={deleting} className="px-2 py-1 text-xs rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors">
-                  {deleting ? "…" : "Yes"}
+                  {deleting ? "…" : t("Yes")}
                 </button>
                 <button onClick={() => setConfirmDelete(false)} className="px-2 py-1 text-xs rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 transition-colors">
-                  No
+                  {t("No")}
                 </button>
               </div>
             ) : (
-              <button onClick={() => setConfirmDelete(true)} className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors" title="Delete">
+              <button onClick={() => setConfirmDelete(true)} className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors" title={t("Delete")}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
                 </svg>
@@ -141,6 +142,7 @@ function EditableRow({
 
 // ─── Add row form ─────────────────────────────────────────────────────────────
 function AddRow({ onAdd, placeholder }: { onAdd: (name: string) => Promise<string | null>; placeholder: string }) {
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -163,7 +165,7 @@ function AddRow({ onAdd, placeholder }: { onAdd: (name: string) => Promise<strin
         className="flex-1 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
       />
       <button type="submit" disabled={saving || !value.trim()} className="px-3 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors">
-        {saving ? "…" : "Add"}
+        {saving ? "…" : t("Add")}
       </button>
       {error && <span className="text-xs text-red-500 self-center">{error}</span>}
     </form>
@@ -348,11 +350,11 @@ function SettingsContent() {
           {/* Expense categories */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" /> Expense Categories
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />{" "}{t("Expense Categories")}
               <span className="text-xs font-normal text-slate-400 ml-auto">{countLabel(expenseCategories.length, allExpenseCategories.length)}</span>
             </h2>
             <div className="divide-y divide-slate-50 dark:divide-slate-800">
-              {expenseCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? "No matching expense categories." : "No expense categories yet."}</p>}
+              {expenseCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? t("No matching expense categories.") : t("No expense categories yet.")}</p>}
               {expenseCategories.map((c) => {
                 const { badge, color } = directionBadge(c.direction);
                 return (
@@ -364,17 +366,17 @@ function SettingsContent() {
                 );
               })}
             </div>
-            <AddRow onAdd={(name) => addCategory(name, "EXPENSE")} placeholder="New expense category…" />
+            <AddRow onAdd={(name) => addCategory(name, "EXPENSE")} placeholder={t("New expense category…")} />
           </div>
 
           {/* Income categories */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Income Categories
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />{" "}{t("Income Categories")}
               <span className="text-xs font-normal text-slate-400 ml-auto">{countLabel(incomeCategories.length, allIncomeCategories.length)}</span>
             </h2>
             <div className="divide-y divide-slate-50 dark:divide-slate-800">
-              {incomeCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? "No matching income categories." : "No income categories yet."}</p>}
+              {incomeCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? t("No matching income categories.") : t("No income categories yet.")}</p>}
               {incomeCategories.map((c) => {
                 const { badge, color } = directionBadge(c.direction);
                 return (
@@ -386,17 +388,17 @@ function SettingsContent() {
                 );
               })}
             </div>
-            <AddRow onAdd={(name) => addCategory(name, "INCOME")} placeholder="New income category…" />
+            <AddRow onAdd={(name) => addCategory(name, "INCOME")} placeholder={t("New income category…")} />
           </div>
         </div>
       )}
 
       {tab === "types" && (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Transaction Types</h2>
-          <p className="text-xs text-slate-400 mb-4">Optional labels like "Fixed", "Variable", "One-off"</p>
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t("Transaction Types")}</h2>
+          <p className="text-xs text-slate-400 mb-4">{t("Optional labels like \"Fixed\", \"Variable\", \"One-off\"")}</p>
           <div className="divide-y divide-slate-50 dark:divide-slate-800">
-            {types.length === 0 && <p className="text-sm text-slate-400 py-3">No types yet.</p>}
+            {types.length === 0 && <p className="text-sm text-slate-400 py-3">{t("No types yet.")}</p>}
             {types.map((t) => {
               const { badge, color } = appliesToBadge(t.appliesTo);
               return (
@@ -413,11 +415,11 @@ function SettingsContent() {
               {(["BOTH", "INCOME", "EXPENSE"] as const).map((a) => (
                 <button key={a} type="button" onClick={() => setNewTypeAppliesTo(a)}
                   className={`px-3 py-1 text-xs font-medium rounded-lg border transition-colors ${newTypeAppliesTo === a ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
-                  {a === "BOTH" ? "Both" : a === "INCOME" ? "Income" : "Expense"}
+                  {a === "BOTH" ? t("Both") : a === "INCOME" ? t("Income") : t("Expense")}
                 </button>
               ))}
             </div>
-            <AddRow onAdd={addType} placeholder="New type name…" />
+            <AddRow onAdd={addType} placeholder={t("New type name…")} />
           </div>
         </div>
       )}
@@ -425,21 +427,21 @@ function SettingsContent() {
       {tab === "platforms" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">API keys are encrypted before being stored.</p>
+            <p className="text-xs text-slate-500">{t("API keys are encrypted before being stored.")}</p>
             <button
               onClick={() => { setShowConnect(true); setConnectError(""); setTimeout(() => apiKeyRef.current?.focus(), 80); }}
               className="flex items-center gap-2 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Connect Platform
+              {t("Connect Platform")}
             </button>
           </div>
 
           {platforms.length === 0 ? (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
               <p className="text-2xl mb-2">🔌</p>
-              <p className="text-sm text-slate-500">No platforms connected yet</p>
-              <p className="text-xs text-slate-400 mt-1">Connect Bybit, MEXC or Trading 212 to track your portfolio</p>
+              <p className="text-sm text-slate-500">{t("No platforms connected yet")}</p>
+              <p className="text-xs text-slate-400 mt-1">{t("Connect Bybit, MEXC or Trading 212 to track your portfolio")}</p>
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
@@ -451,14 +453,14 @@ function SettingsContent() {
                       {meta.icon}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{p.label}</p>
+                      <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{t(p.label)}</p>
                       <p className="text-xs text-slate-400 capitalize">{p.name}{p.extra?.mode ? ` · ${p.extra.mode}` : ""}</p>
                     </div>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">Connected</span>
+                    <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">{t("Connected")}</span>
                     <button
                       onClick={() => disconnectPlatform(p.id)}
                       className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors ml-1"
-                      title="Disconnect"
+                      title={t("Disconnect")}
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
@@ -478,7 +480,7 @@ function SettingsContent() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Connect Platform</h2>
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Connect Platform")}</h2>
               <button onClick={() => setShowConnect(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
@@ -486,7 +488,7 @@ function SettingsContent() {
             <form onSubmit={handleConnect} className="px-6 py-5 space-y-4">
               {/* Platform picker */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">Platform</label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">{t("Platform")}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {PLATFORM_OPTIONS.map((opt) => {
                     const m = PLATFORM_META[opt.value];
@@ -496,7 +498,7 @@ function SettingsContent() {
                         className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-colors ${connectForm.name === opt.value ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20" : "border-slate-200 dark:border-slate-700 hover:border-slate-300"}`}
                       >
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm" style={{ backgroundColor: m.color }}>{m.icon}</div>
-                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{opt.label}</span>
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t(opt.label)}</span>
                       </button>
                     );
                   })}
@@ -505,8 +507,8 @@ function SettingsContent() {
 
               {/* Label */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Label <span className="text-slate-400 font-normal">(optional)</span></label>
-                <input type="text" placeholder={`e.g. ${PLATFORM_OPTIONS.find(p => p.value === connectForm.name)?.label} Main`}
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Label")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span></label>
+                <input type="text" placeholder={t("e.g. {0} Main", { 0: PLATFORM_OPTIONS.find(p => p.value === connectForm.name)?.label ?? "" })}
                   value={connectForm.label} onChange={(e) => setConnectForm(f => ({ ...f, label: e.target.value }))}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
                 />
@@ -515,9 +517,9 @@ function SettingsContent() {
               {/* API Key */}
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  {connectForm.name === "trading212" ? "API Key" : "API Key"}
+                  {connectForm.name === "trading212" ? t("API Key") : t("API Key")}
                 </label>
-                <input ref={apiKeyRef} type="password" placeholder="Paste your API key…"
+                <input ref={apiKeyRef} type="password" placeholder={t("Paste your API key…")}
                   value={connectForm.apiKey} onChange={(e) => setConnectForm(f => ({ ...f, apiKey: e.target.value }))}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
                   required
@@ -527,8 +529,8 @@ function SettingsContent() {
               {/* API Secret (not for T212) */}
               {PLATFORM_OPTIONS.find(p => p.value === connectForm.name)?.needsSecret && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">API Secret</label>
-                  <input type="password" placeholder="Paste your API secret…"
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("API Secret")}</label>
+                  <input type="password" placeholder={t("Paste your API secret…")}
                     value={connectForm.apiSecret} onChange={(e) => setConnectForm(f => ({ ...f, apiSecret: e.target.value }))}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
                     required
@@ -539,7 +541,7 @@ function SettingsContent() {
               {/* T212 mode */}
               {PLATFORM_OPTIONS.find(p => p.value === connectForm.name)?.extraMode && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">Account type</label>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">{t("Account type")}</label>
                   <div className="flex gap-2">
                     {(["live", "demo"] as const).map((m) => (
                       <button key={m} type="button" onClick={() => setConnectForm(f => ({ ...f, mode: m }))}
@@ -554,9 +556,9 @@ function SettingsContent() {
               {connectError && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{connectError}</p>}
 
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setShowConnect(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+                <button type="button" onClick={() => setShowConnect(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
                 <button type="submit" disabled={connectSaving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
-                  {connectSaving ? "Connecting…" : "Connect"}
+                  {connectSaving ? t("Connecting…") : t("Connect")}
                 </button>
               </div>
             </form>

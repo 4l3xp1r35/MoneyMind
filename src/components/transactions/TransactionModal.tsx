@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useI18n } from "@/components/I18nProvider";
 interface Category {
   id: string;
   name: string;
@@ -52,6 +53,7 @@ const emptyForm = (): TransactionFormData => ({
 });
 
 export default function TransactionModal({ open, initial, onClose, onSaved }: Props) {
+  const { t } = useI18n();
   const [form, setForm] = useState<TransactionFormData>(emptyForm());
   const [categories, setCategories] = useState<Category[]>([]);
   const [types, setTypes] = useState<TxType[]>([]);
@@ -125,7 +127,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.amount || !form.categoryId) {
-      setError("Amount and category are required.");
+      setError(t("Amount and category are required."));
       return;
     }
     setSaving(true);
@@ -154,7 +156,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
       onSaved();
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : t("Something went wrong"));
     } finally {
       setSaving(false);
     }
@@ -175,7 +177,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
-            {form.id ? "Edit Transaction" : "New Transaction"}
+            {form.id ? t("Edit Transaction") : t("New Transaction")}
           </h2>
           <button
             onClick={onClose}
@@ -203,7 +205,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                     : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
-                {d === "INCOME" ? "Income" : "Expense"}
+                {d === "INCOME" ? t("Income") : t("Expense")}
               </button>
             ))}
           </div>
@@ -211,7 +213,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Amount */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Amount (€)
+              {t("Amount (€)")}
             </label>
             <input
               ref={firstInput}
@@ -229,7 +231,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Category */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Category
+              {t("Category")}
             </label>
             <select
               value={form.categoryId}
@@ -237,7 +239,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
               required
             >
-              <option value="">Select category…</option>
+              <option value="">{t("Select category…")}</option>
               {filteredCategories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -248,7 +250,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
             >
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New {form.direction === "INCOME" ? "income" : "expense"} category
+              {form.direction === "INCOME" ? t("New income category") : t("New expense category")}
             </button>
 
             {showNewCat && (
@@ -268,7 +270,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                   disabled={addingCat || !newCatName.trim()}
                   className="px-3 py-1.5 text-sm rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors"
                 >
-                  {addingCat ? "…" : "Add"}
+                  {addingCat ? "…" : t("Add")}
                 </button>
               </div>
             )}
@@ -279,14 +281,14 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {filteredTypes.length > 0 && (
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Type <span className="text-slate-400 font-normal">(optional)</span>
+                {t("Type")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
               </label>
               <select
                 value={form.typeId}
                 onChange={(e) => set("typeId", e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
               >
-                <option value="">No type</option>
+                <option value="">{t("No type")}</option>
                 {filteredTypes.map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
@@ -297,11 +299,11 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Description */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Description <span className="text-slate-400 font-normal">(optional)</span>
+              {t("Description")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
             </label>
             <input
               type="text"
-              placeholder="e.g. Supermarket, Netflix…"
+              placeholder={t("e.g. Supermarket, Netflix…")}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
@@ -311,7 +313,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Date */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Date
+              {t("Date")}
             </label>
             <input
               type="date"
@@ -326,7 +328,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {wallets.length > 1 && (
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Account
+                {t("Account")}
               </label>
               <select
                 value={form.walletId ?? ""}
@@ -335,7 +337,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
-                    {w.icon} {w.name}{w.isDefault ? " (default)" : ""}
+                    {w.icon} {w.name}{w.isDefault ? " " + t("(default)") : ""}
                   </option>
                 ))}
               </select>
@@ -345,7 +347,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Recurrence */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Repeat <span className="text-slate-400 font-normal">(optional)</span>
+              {t("Repeat")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
             </label>
             <div className="flex gap-2 flex-wrap">
               {([["", "Once"], ["WEEKLY", "Weekly"], ["MONTHLY", "Monthly"], ["YEARLY", "Yearly"]] as const).map(([val, label]) => (
@@ -359,13 +361,13 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                       : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             {form.recurrence && (
               <p className="text-xs text-slate-400 mt-1.5">
-                A new transaction will be created automatically every {form.recurrence.toLowerCase()} from the selected date.
+                {t("A new transaction will be created automatically every")}{" "}{form.recurrence.toLowerCase()}{" "}{t("from the selected date.")}
               </p>
             )}
           </div>
@@ -383,14 +385,14 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               onClick={onClose}
               className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
-              Cancel
+              {t("Cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? "Saving…" : form.id ? "Save Changes" : "Add Transaction"}
+              {saving ? t("Saving…") : form.id ? t("Save Changes") : t("Add Transaction")}
             </button>
           </div>
         </form>

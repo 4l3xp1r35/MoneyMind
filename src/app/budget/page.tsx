@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import BudgetCard from "@/components/budget/BudgetCard";
 import BudgetModal from "@/components/budget/BudgetModal";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -22,7 +24,7 @@ function currentMonth() {
 
 function monthLabel(m: string) {
   const [y, mo] = m.split("-").map(Number);
-  return new Date(y, mo - 1, 1).toLocaleString("default", { month: "long", year: "numeric" });
+  return new Date(y, mo - 1, 1).toLocaleString(intlLocale(), { month: "long", year: "numeric" });
 }
 
 function prevMonth(m: string) {
@@ -38,10 +40,11 @@ function nextMonth(m: string) {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
 }
 
 export default function BudgetPage() {
+  const { t } = useI18n();
   const [month, setMonth] = useState(currentMonth());
   const [items, setItems] = useState<BudgetItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,8 +87,8 @@ export default function BudgetPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Budget Planner</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Set monthly limits per category</p>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Budget Planner")}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t("Set monthly limits per category")}</p>
         </div>
         {/* Month navigator */}
         <div className="flex items-center gap-2">
@@ -112,26 +115,26 @@ export default function BudgetPage() {
       {!loading && budgeted.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">Total Budget</p>
+            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Total Budget")}</p>
             <p className="text-lg font-bold text-slate-700 dark:text-slate-200">{fmt(totalLimit)}</p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">Total Spent</p>
+            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Total Spent")}</p>
             <p className="text-lg font-bold text-slate-700 dark:text-slate-200">{fmt(totalSpent)}</p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">Remaining</p>
+            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Remaining")}</p>
             <p className={`text-lg font-bold ${totalLimit - totalSpent >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"}`}>
               {fmt(totalLimit - totalSpent)}
             </p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">Alerts</p>
+            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Alerts")}</p>
             <p className="text-lg font-bold">
-              {overCount > 0 && <span className="text-red-500">{overCount} over</span>}
+              {overCount > 0 && <span className="text-red-500">{t("{n} over", { n: overCount })}</span>}
               {overCount > 0 && warningCount > 0 && <span className="text-slate-400"> · </span>}
-              {warningCount > 0 && <span className="text-amber-500">{warningCount} near</span>}
-              {overCount === 0 && warningCount === 0 && <span className="text-emerald-500">All good</span>}
+              {warningCount > 0 && <span className="text-amber-500">{t("{n} near the limit", { n: warningCount })}</span>}
+              {overCount === 0 && warningCount === 0 && <span className="text-emerald-500">{t("All good")}</span>}
             </p>
           </div>
         </div>
@@ -147,8 +150,8 @@ export default function BudgetPage() {
       ) : sorted.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-4xl mb-3">📊</p>
-          <p className="text-sm text-slate-500">No expense categories yet.</p>
-          <p className="text-xs text-slate-400 mt-1">Add categories from the Transactions page first.</p>
+          <p className="text-sm text-slate-500">{t("No expense categories yet.")}</p>
+          <p className="text-xs text-slate-400 mt-1">{t("Add categories from the Transactions page first.")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

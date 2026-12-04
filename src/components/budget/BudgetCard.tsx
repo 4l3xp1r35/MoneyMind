@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
+import { tr } from "@/lib/i18n/dictionaries";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -27,10 +30,11 @@ const statusStyles = {
 const statusLabel = { ok: "On track", warning: "Approaching", over: "Over budget", unset: "No limit" };
 
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
 }
 
 export default function BudgetCard({ item, onEdit, onDelete }: Props) {
+  const { t } = useI18n();
   const s = statusStyles[item.status];
   const pct = Math.min(item.percentage ?? 0, 100);
 
@@ -41,14 +45,14 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
         <div>
           <p className="font-medium text-slate-800 dark:text-slate-100 text-sm">{item.categoryName}</p>
           <span className={`inline-block mt-0.5 text-xs px-2 py-0.5 rounded-full font-medium ${s.badge}`}>
-            {statusLabel[item.status]}
+            {tr(statusLabel[item.status])}
           </span>
         </div>
         <div className="flex gap-1">
           <button
             onClick={() => onEdit(item)}
             className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-            title={item.budgetId ? "Edit budget" : "Set budget"}
+            title={item.budgetId ? t("Edit budget") : t("Set budget")}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -59,7 +63,7 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
             <button
               onClick={() => onDelete(item.budgetId!)}
               className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-              title="Remove budget"
+              title={t("Remove budget")}
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" />
@@ -80,16 +84,16 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
       {/* Numbers */}
       <div className="flex items-center justify-between text-xs">
         <span className="text-slate-500">
-          Spent <span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
+          {t("Spent")}{" "}<span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
         </span>
         {item.limit !== null ? (
           <span className="text-slate-500">
-            of <span className="font-semibold text-slate-700 dark:text-slate-300">{fmt(item.limit)}</span>
+            {t("of")}{" "}<span className="font-semibold text-slate-700 dark:text-slate-300">{fmt(item.limit)}</span>
             {item.remaining !== null && item.remaining >= 0 && (
-              <span className="text-slate-400"> · {fmt(item.remaining)} left</span>
+              <span className="text-slate-400"> · {t("{amount} left", { amount: fmt(item.remaining) })}</span>
             )}
             {item.remaining !== null && item.remaining < 0 && (
-              <span className="text-red-500 font-medium"> · {fmt(Math.abs(item.remaining))} over</span>
+              <span className="text-red-500 font-medium"> · {t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
             )}
           </span>
         ) : (
@@ -97,7 +101,7 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
             onClick={() => onEdit(item)}
             className="text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
           >
-            Set limit →
+            {t("Set limit →")}
           </button>
         )}
       </div>

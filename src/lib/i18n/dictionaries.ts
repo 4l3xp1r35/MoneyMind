@@ -270,6 +270,16 @@ const pt: Record<MessageKey, string> = {
 
 export const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, pt };
 
+/** Locale used for dates, months and numbers; kept in sync by I18nProvider. */
+let activeLocale: Locale = DEFAULT_LOCALE;
+export function setActiveLocale(l: Locale) { activeLocale = l; }
+export function intlLocale(): string { return activeLocale === "pt" ? "pt-PT" : "en-IE"; }
+
+/** Translate outside React components (helpers, chart formatters); uses the active language. */
+export function tr(key: MessageKey | (string & {}), vars?: Record<string, string | number>): string {
+  return translate(activeLocale, key, vars);
+}
+
 export function isLocale(v: unknown): v is Locale {
   return typeof v === "string" && (LOCALES as readonly string[]).includes(v);
 }

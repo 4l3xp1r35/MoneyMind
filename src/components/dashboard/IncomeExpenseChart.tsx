@@ -12,6 +12,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
+import { useI18n } from "@/components/I18nProvider";
+import { tr } from "@/lib/i18n/dictionaries";
 interface MonthData {
   month: string;
   income: number;
@@ -29,16 +31,17 @@ function formatCurrency(value: number) {
 }
 
 export default function IncomeExpenseChart({ data }: Props) {
+  const { t } = useI18n();
   const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
       <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">
-        Income vs Expenses — Last 12 Months
+        {t("Income vs Expenses — Last 12 Months")}
       </h2>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-400">
-          No transaction data yet
+          {t("No transaction data yet")}
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={240}>
@@ -70,7 +73,7 @@ export default function IncomeExpenseChart({ data }: Props) {
             <Tooltip
               formatter={(value, name) => [
                 `€${Number(value).toFixed(2)}`,
-                name === "income" ? "Income" : name === "expenses" ? "Expenses" : "Savings",
+                tr(name === "income" ? "Income" : name === "expenses" ? "Expenses" : "Savings"),
               ]}
               contentStyle={{
                 borderRadius: "8px",
@@ -83,7 +86,7 @@ export default function IncomeExpenseChart({ data }: Props) {
               iconType="circle"
               iconSize={7}
               formatter={(value) =>
-                value === "income" ? "Income" : value === "expenses" ? "Expenses" : "Savings"
+                tr(value === "income" ? "Income" : value === "expenses" ? "Expenses" : "Savings")
               }
             />
             <Area

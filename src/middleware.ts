@@ -10,5 +10,19 @@ export default withAuth({
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/transactions/:path*", "/budget/:path*", "/investments", "/investments/:path*", "/settings/:path*", "/settings", "/wallets/:path*", "/wallets", "/onboarding", "/vehicles"],
+  // Every logged-in page. (API routes check the session themselves.)
+  // `/x/:path*` also matches `/x` itself.
+  matcher: [
+    "/dashboard/:path*",
+    "/transactions/:path*",
+    "/budget/:path*",
+    "/goals/:path*",
+    "/investments/:path*",
+    "/vehicles/:path*",
+    "/wallets/:path*",
+    "/reports/:path*",
+    "/settings/:path*",
+    "/onboarding/:path*",
+    "/mobile/:path*",
+  ],
 };

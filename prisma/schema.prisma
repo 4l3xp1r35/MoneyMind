@@ -42,6 +42,14 @@ enum Recurrence {
   YEARLY
 }
 
+enum VehicleEnergy {
+  ELECTRIC
+  GASOLINE
+  DIESEL
+  LPG
+  HYBRID
+}
+
 enum TradeDirection {
   BUY
   SELL
@@ -73,6 +81,8 @@ model User {
   vehicles         Vehicle[]
   chargingSessions ChargingSession[]
   chargingExpenses ChargingExpense[]
+  fuelEntries      FuelEntry[]
+  odometerReadings OdometerReading[]
 
   @@map("users")
 }
@@ -291,6 +301,8 @@ model Transaction {
 
   /// Set when this expense was created from a vehicle's monthly charging cost
   chargingExpense ChargingExpense?
+  /// Set when this expense was created from a vehicle refuel
+  fuelEntry       FuelEntry?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -433,14 +445,17 @@ model Vehicle {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name     String
+  energy   VehicleEnergy @default(ELECTRIC)
   /// Price paid per kWh (EUR), used to cost the charging sessions
-  kwhPrice Decimal @default(0) @db.Decimal(10, 4)
+  kwhPrice Decimal       @default(0) @db.Decimal(10, 4)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   chargingSessions ChargingSession[]
   expenses         ChargingExpense[]
+  fuelEntries      FuelEntry[]
+  odometerReadings OdometerReading[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -493,4 +508,51 @@ model ChargingExpense {
   @@unique([vehicleId, month])
   @@index([userId])
   @@map("charging_expenses")
+}
+
+/// One refuel (petrol / diesel / LPG), typed in or read from a receipt photo
+model FuelEntry {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  date       DateTime
+  liters     Decimal  @db.Decimal(10, 3)
+  totalCost  Decimal  @db.Decimal(19, 4)
+  /// Odometer at the pump, if the user entered it
+  odometerKm Int?
+  station    String?
+  /// "manual" or "receipt"
+  source     String   @default("manual")
+
+  /// Expense transaction created for this refuel (link cleared if the transaction is deleted)
+  transactionId String?      @unique
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([vehicleId, date])
+  @@index([userId])
+  @@map("fuel_entries")
+}
+
+/// Odometer reading (km) — for electric and combustion vehicles alike
+model OdometerReading {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  date DateTime
+  km   Int
+
+  createdAt DateTime @default(now())
+
+  @@index([vehicleId, date])
+  @@index([userId])
+  @@map("odometer_readings")
 }

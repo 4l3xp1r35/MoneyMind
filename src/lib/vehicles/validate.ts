@@ -58,3 +58,51 @@ export function validateSessions(raw: unknown): { sessions: ValidSession[]; reje
 }
 
 export { cleanId };
+
+// ── vehicle type, refuels, odometer ───────────────────────────────────────────
+
+export const ENERGIES = ["ELECTRIC", "GASOLINE", "DIESEL", "LPG", "HYBRID"] as const;
+export type Energy = (typeof ENERGIES)[number];
+export const parseEnergy = (v: unknown): Energy | null =>
+  typeof v === "string" && (ENERGIES as readonly string[]).includes(v) ? (v as Energy) : null;
+
+/** ISO date/time between 2000 and (almost) now. Accepts "YYYY-MM-DD" too. */
+export function parseDate(v: unknown): Date | null {
+  if (typeof v !== "string" || v.length > 40) return null;
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(v)) return null;
+  const d = new Date(v.length === 10 ? `${v}T12:00:00Z` : v);
+  const t = d.getTime();
+  return Number.isFinite(t) && t >= Date.UTC(2000, 0, 1) && t <= Date.now() + 2 * 86400_000 ? d : null;
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN);
+
+export interface ValidFuel { date: Date; liters: number; totalCost: number; odometerKm: number | null; station: string | null }
+
+/** Returns the refuel or an error message key. */
+export function validateFuel(o: Record<string, unknown> | null): ValidFuel | string {
+  if (!o) return "Invalid request";
+  const date = parseDate(o.date);
+  const liters = num(o.liters);
+  const total = num(o.totalCost);
+  if (!date) return "Invalid date";
+  if (!(liters > 0 && liters <= 500)) return "Liters must be between 0 and 500";
+  if (!(total > 0 && total <= 5000)) return "Total cost must be between 0 and 5000 €";
+  const perLiter = total / liters;
+  if (perLiter < 0.1 || perLiter > 20) return "Price per liter looks wrong — check liters and total";
+  let odometerKm: number | null = null;
+  if (o.odometerKm !== undefined && o.odometerKm !== null && o.odometerKm !== "") {
+    const km = num(o.odometerKm);
+    if (!Number.isInteger(km) || km < 0 || km > 3_000_000) return "Invalid odometer";
+    odometerKm = km;
+  }
+  const station = typeof o.station === "string"
+    ? o.station.replace(/[^\p{L}\p{N} .,'&()/-]/gu, "").trim().slice(0, 80) || null
+    : null;
+  return { date, liters: Math.round(liters * 1000) / 1000, totalCost: Math.round(total * 100) / 100, odometerKm, station };
+}
+
+export function parseKm(v: unknown): number | null {
+  const n = num(v);
+  return Number.isInteger(n) && n >= 0 && n <= 3_000_000 ? n : null;
+}

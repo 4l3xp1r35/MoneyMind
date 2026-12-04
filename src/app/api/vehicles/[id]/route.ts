@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { parseName, parsePrice } from "@/lib/vehicles/validate";
+import { parseEnergy, parseName, parsePrice, type Energy } from "@/lib/vehicles/validate";
 
 async function owned(id: string, userId: string) {
   const v = await prisma.vehicle.findUnique({ where: { id } });
@@ -15,8 +15,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const { id } = await params;
   if (!(await owned(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const body = await request.json().catch(() => null) as { name?: unknown; kwhPrice?: unknown } | null;
-  const data: { name?: string; kwhPrice?: number } = {};
+  const body = await request.json().catch(() => null) as { name?: unknown; kwhPrice?: unknown; energy?: unknown } | null;
+  const data: { name?: string; kwhPrice?: number; energy?: Energy } = {};
+  if (body?.energy !== undefined) {
+    const energy = parseEnergy(body.energy);
+    if (!energy) return NextResponse.json({ error: "Invalid vehicle type" }, { status: 400 });
+    data.energy = energy;
+  }
   if (body?.name !== undefined) {
     const name = parseName(body.name);
     if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -31,7 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   try {
     const v = await prisma.vehicle.update({ where: { id }, data });
-    return NextResponse.json({ id: v.id, name: v.name, kwhPrice: Number(v.kwhPrice) });
+    return NextResponse.json({ id: v.id, name: v.name, energy: v.energy, kwhPrice: Number(v.kwhPrice) });
   } catch {
     return NextResponse.json({ error: "A vehicle with that name already exists" }, { status: 409 });
   }

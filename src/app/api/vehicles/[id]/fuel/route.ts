@@ -1,0 +1,105 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rateLimit";
+import { getOrCreateDefaultWallet } from "@/lib/wallet";
+import { validateFuel } from "@/lib/vehicles/validate";
+
+async function ownedVehicle(id: string, userId: string) {
+  const v = await prisma.vehicle.findUnique({ where: { id } });
+  return v && v.userId === userId ? v : null;
+}
+
+const toJson = (e: { id: string; date: Date; liters: unknown; totalCost: unknown; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }) => ({
+  id: e.id,
+  date: e.date.toISOString(),
+  liters: Number(e.liters),
+  totalCost: Number(e.totalCost),
+  odometerKm: e.odometerKm,
+  station: e.station,
+  source: e.source,
+  transactionId: e.transactionId,
+});
+
+/** Refuels of a vehicle, newest first. */
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const rows = await prisma.fuelEntry.findMany({ where: { vehicleId: id, userId: session.user.id }, orderBy: { date: "desc" }, take: 5000 });
+  return NextResponse.json(rows.map(toJson));
+}
+
+/**
+ * Adds a refuel. Body: { date, liters, totalCost, odometerKm?, station?, source?: "manual"|"receipt",
+ *   expense?: { categoryId, walletId? } }  — with `expense`, an expense transaction is created too.
+ */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session.user.id;
+  if (!rateLimit(`fuel:${userId}`, 120, 10 * 60_000).ok)
+    return NextResponse.json({ error: "Too many requests, try again later" }, { status: 429 });
+
+  const { id } = await params;
+  const vehicle = await ownedVehicle(id, userId);
+  if (!vehicle) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const fuel = validateFuel(body);
+  if (typeof fuel === "string") return NextResponse.json({ error: fuel }, { status: 400 });
+  const source = body?.source === "receipt" ? "receipt" : "manual";
+
+  // Optional expense: category must be the user's and an expense; wallet must be the user's
+  let expense: { categoryId: string; walletId: string } | null = null;
+  const exp = body?.expense as { categoryId?: unknown; walletId?: unknown } | undefined;
+  if (exp && typeof exp === "object") {
+    const category = typeof exp.categoryId === "string" ? await prisma.category.findUnique({ where: { id: exp.categoryId } }) : null;
+    if (!category || category.userId !== userId || category.direction !== "EXPENSE")
+      return NextResponse.json({ error: "Select an expense category." }, { status: 400 });
+    let walletId: string;
+    if (typeof exp.walletId === "string" && exp.walletId) {
+      const w = await prisma.wallet.findUnique({ where: { id: exp.walletId }, select: { userId: true } });
+      if (!w || w.userId !== userId) return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
+      walletId = exp.walletId;
+    } else walletId = await getOrCreateDefaultWallet(userId);
+    expense = { categoryId: category.id, walletId };
+  }
+
+  const entry = await prisma.$transaction(async (tx) => {
+    let transactionId: string | null = null;
+    if (expense) {
+      const t = await tx.transaction.create({
+        data: {
+          userId, direction: "EXPENSE", amount: fuel.totalCost, occurredAt: fuel.date,
+          categoryId: expense.categoryId, walletId: expense.walletId,
+          description: `⛽ ${vehicle.name} · ${fuel.liters.toLocaleString("pt-PT")} L${fuel.station ? ` · ${fuel.station}` : ""}`.slice(0, 200),
+        },
+      });
+      transactionId = t.id;
+    }
+    return tx.fuelEntry.create({ data: { ...fuel, userId, vehicleId: id, source, transactionId } });
+  });
+
+  return NextResponse.json(toJson(entry), { status: 201 });
+}
+
+/** ?entryId=… deletes a refuel and the expense transaction created with it. */
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const entryId = new URL(request.url).searchParams.get("entryId") ?? "";
+  const entry = entryId ? await prisma.fuelEntry.findUnique({ where: { id: entryId } }) : null;
+  if (!entry || entry.userId !== session.user.id || entry.vehicleId !== id) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.fuelEntry.delete({ where: { id: entry.id } });
+    if (entry.transactionId) await tx.transaction.deleteMany({ where: { id: entry.transactionId, userId: session.user.id } });
+  });
+  return NextResponse.json({ ok: true });
+}

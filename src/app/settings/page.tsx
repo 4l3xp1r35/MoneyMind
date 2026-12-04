@@ -4,6 +4,8 @@ export const dynamic = "force-dynamic";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import SetupChecklist from "@/components/onboarding/SetupChecklist";
+import DeleteAccount from "@/components/settings/DeleteAccount";
 
 interface ConnectedPlatform {
   id: string;
@@ -173,8 +175,12 @@ function SettingsContent() {
   const [types, setTypes] = useState<TxType[]>([]);
   const [platforms, setPlatforms] = useState<ConnectedPlatform[]>([]);
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
-  const initialTab = searchParams.get("tab") === "platforms" ? "platforms" : "categories";
-  const [tab, setTab] = useState<"categories" | "types" | "platforms">(initialTab);
+  const TABS = ["setup", "categories", "types", "platforms", "account"] as const;
+  type Tab = (typeof TABS)[number];
+  const TAB_LABELS: Record<Tab, string> = { setup: "Getting started", categories: "Categories", types: "Types", platforms: "Platforms", account: "Account" };
+  const tabParam = searchParams.get("tab");
+  const initialTab: Tab = (TABS as readonly string[]).includes(tabParam ?? "") ? (tabParam as Tab) : "categories";
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [categorySearch, setCategorySearch] = useState("");
   const [newTypeAppliesTo, setNewTypeAppliesTo] = useState<"INCOME" | "EXPENSE" | "BOTH">("BOTH");
 
@@ -302,14 +308,18 @@ function SettingsContent() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-6 w-fit">
-        {(["categories", "types", "platforms"] as const).map((t) => (
+      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-6 w-fit max-w-full overflow-x-auto">
+        {TABS.map((t) => (
           <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg capitalize transition-colors ${tab === t ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
-            {t}
+            className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${tab === t ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
+            {TAB_LABELS[t]}
           </button>
         ))}
       </div>
+
+      {tab === "setup" && <SetupChecklist />}
+
+      {tab === "account" && <DeleteAccount />}
 
       {tab === "categories" && (
         <div className="space-y-5">

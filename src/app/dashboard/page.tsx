@@ -10,6 +10,7 @@ import TopCategoriesChart from "@/components/dashboard/TopCategoriesChart";
 import AssetAllocationChart from "@/components/dashboard/AssetAllocationChart";
 import RecentTransactions from "@/components/dashboard/RecentTransactions";
 import { useLivePrices } from "@/hooks/useLivePrices";
+import SetupChecklist from "@/components/onboarding/SetupChecklist";
 
 const CLASS_META: Record<string, { label: string; color: string }> = {
   CRYPTO:    { label: "Crypto",    color: "#f7a600" },
@@ -114,6 +115,7 @@ export default function DashboardPage() {
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto">
+      <SetupChecklist variant="banner" />
       {/* Header */}
       <div className="flex items-center justify-between mb-7">
         <div>

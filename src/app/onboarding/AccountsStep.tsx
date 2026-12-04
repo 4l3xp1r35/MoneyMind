@@ -7,7 +7,13 @@ const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6"
 
 interface NewAccount { name: string; icon: string; color: string }
 
-export default function AccountsStep({ onDone }: { onDone: () => void }) {
+export default function AccountsStep({
+  onDone, existing = [],
+}: {
+  onDone: () => void;
+  existing?: { name: string; icon: string }[];
+}) {
+  const hasExisting = existing.length > 0;
   const [accounts, setAccounts] = useState<NewAccount[]>([]);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState(ICONS[0]);
@@ -18,7 +24,7 @@ export default function AccountsStep({ onDone }: { onDone: () => void }) {
   function add() {
     const n = name.trim();
     if (!n) return;
-    if (accounts.some((a) => a.name.toLowerCase() === n.toLowerCase())) {
+    if ([...accounts, ...existing].some((a) => a.name.toLowerCase() === n.toLowerCase())) {
       setError("An account with that name was already added");
       return;
     }
@@ -52,17 +58,29 @@ export default function AccountsStep({ onDone }: { onDone: () => void }) {
   return (
     <>
       <p className="text-sm text-slate-500 text-center">
-        Now add the accounts where your money lives (bank, card, cash…). The first one will be your main account.
+        {hasExisting
+          ? "Add any other accounts where your money lives (bank, card, cash…)."
+          : "Now add the accounts where your money lives (bank, card, cash…). The first one will be your main account."}
       </p>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+        {hasExisting && (
+          <div className="flex flex-wrap gap-2">
+            {existing.map((a) => (
+              <span key={a.name} title="Already added"
+                className="px-3 py-1.5 rounded-full text-sm border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400">
+                ✓ {a.icon} {a.name}
+              </span>
+            ))}
+          </div>
+        )}
         {accounts.length > 0 && (
           <ul className="space-y-2">
             {accounts.map((a, i) => (
               <li key={a.name} className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
                 <span className="w-9 h-9 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: a.color + "22" }}>{a.icon}</span>
                 <span className="text-sm text-slate-800 dark:text-slate-100">{a.name}</span>
-                {i === 0 && <span className="text-[10px] uppercase font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">Main</span>}
+                {i === 0 && !hasExisting && <span className="text-[10px] uppercase font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">Main</span>}
                 <button
                   type="button"
                   onClick={() => setAccounts(accounts.filter((_, j) => j !== i))}
@@ -119,11 +137,11 @@ export default function AccountsStep({ onDone }: { onDone: () => void }) {
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
           className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
-          Skip — use a single “Main Account”
+          {hasExisting ? "Skip — keep my current accounts" : "Skip — use a single “Main Account”"}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || accounts.length === 0}
           className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium disabled:opacity-50">
-          {saving ? "Saving…" : `Finish with ${accounts.length} account${accounts.length === 1 ? "" : "s"}`}
+          {saving ? "Saving…" : `${hasExisting ? "Add" : "Finish with"} ${accounts.length} account${accounts.length === 1 ? "" : "s"}`}
         </button>
       </div>
     </>

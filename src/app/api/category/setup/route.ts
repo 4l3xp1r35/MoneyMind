@@ -37,6 +37,9 @@ export async function POST(request: NextRequest) {
   }
 
   if (categories.length === 0) {
+    // Re-running the setup: skipping keeps the current categories
+    const existing = await prisma.category.count({ where: { userId } });
+    if (existing > 0) return NextResponse.json({ created: 0 });
     categories.push(
       { userId, name: UNKNOWN_CATEGORY, direction: "EXPENSE" },
       { userId, name: UNKNOWN_CATEGORY, direction: "INCOME" },

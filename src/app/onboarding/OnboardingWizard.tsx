@@ -13,7 +13,14 @@ const STEPS: { id: Step; label: string }[] = [
   { id: "import", label: "Import" },
 ];
 
-export default function OnboardingWizard({ initialStep }: { initialStep: Exclude<Step, "import"> }) {
+export default function OnboardingWizard({
+  initialStep, restart = false, existingCategories = [], existingAccounts = [],
+}: {
+  initialStep: Exclude<Step, "import">;
+  restart?: boolean;
+  existingCategories?: { name: string; direction: "INCOME" | "EXPENSE" }[];
+  existingAccounts?: { name: string; icon: string }[];
+}) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(initialStep);
   const current = STEPS.findIndex((s) => s.id === step);
@@ -27,7 +34,7 @@ export default function OnboardingWizard({ initialStep }: { initialStep: Exclude
     <div className="space-y-5">
       <div className="text-center">
         <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold shadow-md">M</div>
-        <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">Welcome to MoneyMind</h1>
+        <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">{restart ? "Setup" : "Welcome to MoneyMind"}</h1>
         <ol className="flex items-center justify-center gap-3 mt-3 text-xs">
           {STEPS.map((s, i) => (
             <li key={s.id} className={`flex items-center gap-1.5 ${i <= current ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"}`}>
@@ -39,10 +46,18 @@ export default function OnboardingWizard({ initialStep }: { initialStep: Exclude
         </ol>
       </div>
 
-      {step === "categories" && <CategoriesStep onDone={() => setStep("accounts")} />}
-      {step === "accounts" && <AccountsStep onDone={() => setStep("import")} />}
+      {step === "categories" && <CategoriesStep existing={existingCategories} onDone={() => setStep("accounts")} />}
+      {step === "accounts" && <AccountsStep existing={existingAccounts} onDone={() => setStep("import")} />}
       {step === "import" && (
         <ImportStep onImport={() => goTo("/transactions/import")} onSkip={() => goTo("/dashboard")} />
+      )}
+
+      {restart && (
+        <div className="text-center">
+          <button type="button" onClick={() => goTo("/settings?tab=setup")} className="text-xs text-slate-400 hover:underline">
+            Exit setup
+          </button>
+        </div>
       )}
     </div>
   );

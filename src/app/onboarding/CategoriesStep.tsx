@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 type Direction = "EXPENSE" | "INCOME";
 
@@ -73,8 +72,7 @@ function CategoryPicker({
   );
 }
 
-export default function OnboardingPage() {
-  const router = useRouter();
+export default function CategoriesStep({ onDone }: { onDone: () => void }) {
   const [expense, setExpense] = useState<string[]>([]);
   const [income, setIncome] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -97,8 +95,7 @@ export default function OnboardingPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? `Request failed (${res.status})`);
       }
-      router.replace("/dashboard");
-      router.refresh();
+      onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error");
       setSaving(false);
@@ -108,14 +105,10 @@ export default function OnboardingPage() {
   const total = expense.length + income.length;
 
   return (
-    <div className="space-y-5">
-      <div className="text-center">
-        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold shadow-md">M</div>
-        <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">Welcome to MoneyMind</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Start by choosing the categories you want to use for your transactions. You can change them later in Settings.
-        </p>
-      </div>
+    <>
+      <p className="text-sm text-slate-500 text-center">
+        Start by choosing the categories you want to use for your transactions. You can change them later in Settings.
+      </p>
 
       <CategoryPicker title="Expense Categories" dot="bg-red-500" direction="EXPENSE" selected={expense} onChange={setExpense} />
       <CategoryPicker title="Income Categories" dot="bg-emerald-500" direction="INCOME" selected={income} onChange={setIncome} />
@@ -140,6 +133,6 @@ export default function OnboardingPage() {
           {saving ? "Saving…" : `Continue with ${total} categor${total === 1 ? "y" : "ies"}`}
         </button>
       </div>
-    </div>
+    </>
   );
 }

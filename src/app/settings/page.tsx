@@ -175,6 +175,7 @@ function SettingsContent() {
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
   const initialTab = searchParams.get("tab") === "platforms" ? "platforms" : "categories";
   const [tab, setTab] = useState<"categories" | "types" | "platforms">(initialTab);
+  const [categorySearch, setCategorySearch] = useState("");
   const [newTypeAppliesTo, setNewTypeAppliesTo] = useState<"INCOME" | "EXPENSE" | "BOTH">("BOTH");
 
   // Connect platform modal state
@@ -271,8 +272,16 @@ function SettingsContent() {
     await load();
   }
 
-  const incomeCategories = categories.filter((c) => c.direction === "INCOME");
-  const expenseCategories = categories.filter((c) => c.direction === "EXPENSE");
+  const categoryQuery = categorySearch.trim().toLocaleLowerCase();
+  const sortedCategories = [...categories].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+  const allIncomeCategories = sortedCategories.filter((c) => c.direction === "INCOME");
+  const allExpenseCategories = sortedCategories.filter((c) => c.direction === "EXPENSE");
+  const matchesSearch = (c: Category) => !categoryQuery || c.name.toLocaleLowerCase().includes(categoryQuery);
+  const incomeCategories = allIncomeCategories.filter(matchesSearch);
+  const expenseCategories = allExpenseCategories.filter(matchesSearch);
+  const countLabel = (shown: number, total: number) =>
+    categoryQuery ? `${shown} of ${total} categories` : `${total} categories`;
 
   const directionBadge = (d: "INCOME" | "EXPENSE") =>
     d === "INCOME"
@@ -304,14 +313,29 @@ function SettingsContent() {
 
       {tab === "categories" && (
         <div className="space-y-5">
+          {/* Search */}
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" strokeLinecap="round" />
+            </svg>
+            <input
+              type="search"
+              value={categorySearch}
+              onChange={(e) => setCategorySearch(e.target.value)}
+              placeholder="Search categories…"
+              aria-label="Search categories"
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
           {/* Expense categories */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" /> Expense Categories
-              <span className="text-xs font-normal text-slate-400 ml-auto">{expenseCategories.length} categories</span>
+              <span className="text-xs font-normal text-slate-400 ml-auto">{countLabel(expenseCategories.length, allExpenseCategories.length)}</span>
             </h2>
             <div className="divide-y divide-slate-50 dark:divide-slate-800">
-              {expenseCategories.length === 0 && <p className="text-sm text-slate-400 py-3">No expense categories yet.</p>}
+              {expenseCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? "No matching expense categories." : "No expense categories yet."}</p>}
               {expenseCategories.map((c) => {
                 const { badge, color } = directionBadge(c.direction);
                 return (
@@ -330,10 +354,10 @@ function SettingsContent() {
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Income Categories
-              <span className="text-xs font-normal text-slate-400 ml-auto">{incomeCategories.length} categories</span>
+              <span className="text-xs font-normal text-slate-400 ml-auto">{countLabel(incomeCategories.length, allIncomeCategories.length)}</span>
             </h2>
             <div className="divide-y divide-slate-50 dark:divide-slate-800">
-              {incomeCategories.length === 0 && <p className="text-sm text-slate-400 py-3">No income categories yet.</p>}
+              {incomeCategories.length === 0 && <p className="text-sm text-slate-400 py-3">{categoryQuery ? "No matching income categories." : "No income categories yet."}</p>}
               {incomeCategories.map((c) => {
                 const { badge, color } = directionBadge(c.direction);
                 return (

@@ -14,7 +14,7 @@ interface ReviewRow {
   description: string;
   categoryId: string;        // per-row category
   direction: "INCOME" | "EXPENSE"; // per-row direction
-  detectedDirection?: "INCOME" | "EXPENSE"; // debit/credit read from the statement itself (PDF)
+  detectedDirection?: "INCOME" | "EXPENSE"; // debit/credit read from the statement itself (PDF sign/balance, CSV sign)
   selected: boolean;
   imported?: boolean;        // already imported in a previous batch
   rule?: string;             // pattern of the auto-category rule that matched
@@ -37,9 +37,37 @@ function isoToInputDate(iso: string): string {
   try { return new Date(iso).toISOString().slice(0, 10); } catch { return ""; }
 }
 
+/**
+ * Parses amounts in either notation: "1.065,84" (PT/EU) or "1,065.84" (EN).
+ * With both separators the last one is the decimal mark; with only one kind, it is a
+ * thousands separator when it repeats or is followed by exactly 3 digits ("1.065" → 1065).
+ */
 function csvParseAmount(raw: string): string {
-  const n = Math.abs(parseFloat(raw.replace(/[€$£\s]/g, "").replace(/,(\d{2})$/, ".$1").replace(/,/g, "")) || 0);
+  let t = raw.replace(/[^\d.,]/g, "");
+  const lastDot = t.lastIndexOf("."), lastComma = t.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastDot > lastComma ? "." : ",";
+    const thousands = dec === "." ? "," : ".";
+    t = t.split(thousands).join("").replace(dec, ".");
+  } else if (lastDot >= 0 || lastComma >= 0) {
+    const sep = lastDot >= 0 ? "." : ",";
+    const parts = t.split(sep);
+    const isThousands = parts.length > 2 || parts[parts.length - 1].length === 3;
+    t = isThousands ? parts.join("") : parts.join(".");
+  }
+  const n = Math.abs(parseFloat(t) || 0);
   return n.toFixed(2);
+}
+
+function signFor(d?: "INCOME" | "EXPENSE") { return d === "EXPENSE" ? "−" : d === "INCOME" ? "+" : ""; }
+function amountTone(d?: "INCOME" | "EXPENSE") {
+  return d === "EXPENSE" ? "text-red-500" : d === "INCOME" ? "text-emerald-600" : "text-slate-700 dark:text-slate-300";
+}
+
+/** A leading/trailing minus (or accounting parentheses) marks a debit. */
+function csvIsNegative(raw: string): boolean {
+  const t = raw.trim().replace(/[€$£\s]/g, "");
+  return /^[-−–]/.test(t) || /[-−–]$/.test(t) || /^\(.*\)$/.test(t);
 }
 
 function csvParseDate(raw: string): string {
@@ -143,6 +171,8 @@ export default function ImportPage() {
       if (r.imported) return r;
       const rule = findRule(r.description, ruleList);
       const cat  = rule && categories.find((c) => c.id === rule.categoryId);
+      // The statement's own debit/credit wins over a rule pointing to the other direction
+      if (cat && r.detectedDirection && cat.direction !== r.detectedDirection) return r;
       return cat ? { ...r, categoryId: cat.id, direction: cat.direction, rule: rule.pattern } : r;
     });
   }
@@ -241,14 +271,14 @@ export default function ImportPage() {
         });
         const data = await res.json();
         if (!res.ok) { setFileError(`Failed to parse PDF (${res.status}): ${data.error ?? "Unknown error"}`); return; }
-        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE" }[]).map((r) => ({
+        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean }[]).map((r) => ({
           date:              isoToInputDate(r.date),
           amount:            r.amount.toFixed(2),
           description:       r.description,
           categoryId:        categoryId,
           direction:         r.direction ?? direction,
           detectedDirection: r.direction,
-          selected:          true,
+          selected:          !r.internal, // own-account moves (e.g. currency exchange) start unticked
         }));
         setPdfMeta({ pages: data.pageCount, detected: rows.length });
         setReviewRows(rows);
@@ -275,25 +305,30 @@ export default function ImportPage() {
     setStep(2);
   }
 
+  // Signed amount column (some values start with "-"): "-" = expense, no sign = income.
+  // If no value carries a sign, the file can't tell debits from credits, so the chosen direction applies.
+  const csvSigned = !!amountCol && csvRaw.some((r) => csvIsNegative(r[amountCol] ?? ""));
+
+  function csvRow(r: Record<string, string>): ReviewRow {
+    const raw = r[amountCol] ?? "";
+    const detected: ReviewRow["direction"] | undefined = csvSigned ? (csvIsNegative(raw) ? "EXPENSE" : "INCOME") : undefined;
+    const rowDir = detected ?? direction;
+    return {
+      date:              csvParseDate(r[dateCol] ?? ""),
+      amount:            csvParseAmount(raw),
+      description:       (r[descCol] ?? "").slice(0, 300),
+      categoryId:        rowDir === direction ? categoryId : "",
+      direction:         rowDir,
+      detectedDirection: detected,
+      selected:          true,
+    };
+  }
+
   // Build preview rows for CSV mapping step
-  const csvPreview: ReviewRow[] = csvRaw.slice(0, 5).map((r) => ({
-    date:        csvParseDate(r[dateCol] ?? ""),
-    amount:      csvParseAmount(r[amountCol] ?? ""),
-    description: (r[descCol] ?? "").slice(0, 300),
-    categoryId:  categoryId,
-    direction:   direction,
-    selected:    true,
-  }));
+  const csvPreview: ReviewRow[] = csvRaw.slice(0, 5).map(csvRow);
 
   function buildCsvReviewRows(): ReviewRow[] {
-    return csvRaw.map((r) => ({
-      date:        csvParseDate(r[dateCol] ?? ""),
-      amount:      csvParseAmount(r[amountCol] ?? ""),
-      description: (r[descCol] ?? "").slice(0, 300),
-      categoryId:  categoryId,
-      direction:   direction,
-      selected:    true,
-    }));
+    return csvRaw.map(csvRow);
   }
 
   // ── row update helpers ────────────────────────────────────────────────────
@@ -562,7 +597,7 @@ export default function ImportPage() {
                 {reviewRows.slice(0, 3).map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleDateString("en-IE") : <span className="text-red-400">—</span>}</td>
-                    <td className="px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">€{parseFloat(r.amount || "0").toFixed(2)}</td>
+                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{parseFloat(r.amount || "0").toFixed(2)}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
                 ))}
@@ -613,6 +648,11 @@ export default function ImportPage() {
                   <option value="EXPENSE">Expense (outgoing)</option>
                   <option value="INCOME">Income (incoming)</option>
                 </select>
+                <p className="text-xs text-slate-400 mt-1">
+                  {csvSigned
+                    ? "Detected from the amount sign: \"-\" = expense, no sign = income. Category applies to rows of this direction."
+                    : "No signed amounts found — applied to all rows. You can fine-tune in the review step."}
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">Category</label>
@@ -635,7 +675,7 @@ export default function ImportPage() {
                 {csvPreview.map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">{r.date ? new Date(r.date).toLocaleDateString("en-IE") : <span className="text-red-400">invalid</span>}</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">€{r.amount}</td>
+                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{r.amount}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
                 ))}

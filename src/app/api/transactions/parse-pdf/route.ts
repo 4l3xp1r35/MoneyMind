@@ -26,11 +26,13 @@ interface ParsedRow {
   description: string;
   /** Set when the statement lets us tell debits from credits (e.g. via the running balance). */
   direction?: "INCOME" | "EXPENSE";
+  /** Movement between the user's own accounts (e.g. currency exchange) — imported unselected by default. */
+  internal?: boolean;
 }
 
 /** Runs every known statement layout and keeps the one that finds the most transactions. */
 function extractRows(text: string): ParsedRow[] {
-  const candidates = [extractRowsDashDates(text), extractRowsActivoBank(text)];
+  const candidates = [extractRowsDashDates(text), extractRowsActivoBank(text), extractRowsRevolut(text)];
   return candidates.reduce((best, rows) => (rows.length > best.length ? rows : best), [] as ParsedRow[]);
 }
 
@@ -87,6 +89,8 @@ function extractRowsActivoBank(text: string): ParsedRow[] {
       if (Math.abs(delta - amount) < 0.005) direction = "INCOME";
       else if (Math.abs(delta + amount) < 0.005) direction = "EXPENSE";
     }
+    // No usable balance: an explicit minus sign still marks a debit
+    if (!direction && parseDotAmount(m[4]) < 0) direction = "EXPENSE";
     balance = newBalance;
 
     rows.push({
@@ -97,6 +101,70 @@ function extractRowsActivoBank(text: string): ParsedRow[] {
     });
   }
 
+  return rows;
+}
+
+// ── Layout: Revolut "Extrato personalizado" (PT) ──────────────────────────────
+// Movement lines: 7 de jan. de 2026 Amazon Comerciante -235,06€ 7,69€ 0,00€ 0,00€ 0,00€
+//   (date, description, Revolut category, signed amount, balance, taxes, fees)
+// Long descriptions wrap onto the following lines, before the category and amounts.
+// Non-EUR accounts show the EUR value followed by the original currency: -17,05€ -20,00$ …
+// We take the EUR value, and the sign gives the direction ("-" = expense).
+
+const RV_MONTHS: Record<string, number> = {
+  jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12,
+};
+const RV_DATE_RE = /^(\d{1,2}) de ([a-zç]{3})\. de (\d{4})\b/i;
+const RV_ROW_RE  = /^(\d{1,2}) de ([a-zç]{3})\. de (\d{4})\s+(.+?)\s+(-?\d{1,3}(?:\.\d{3})*,\d{2})€\s+(?:-?[\d.]+,\d{2}\S\s+)?-?\d{1,3}(?:\.\d{3})*,\d{2}€/i;
+const RV_CATEGORIES = /\s+(Comerciante|Carregar|Câmbio|Outros|Transferências?|Reembolso|Levantamento|Juros|Taxas?|Investimentos?|Cashback|Poupança|Recompensas?)$/i;
+
+function extractRowsRevolut(text: string): ParsedRow[] {
+  if (!/Revolut/i.test(text)) return [];
+
+  // Rebuild one record per movement: a record starts at a date line; wrapped lines join it
+  const records: string[] = [];
+  let current: string | null = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (RV_DATE_RE.test(line)) {
+      if (current) records.push(current);
+      current = line;
+    } else if (/^Total\b/.test(line)) {
+      if (current) records.push(current);
+      current = null;
+    } else if (current !== null) {
+      current += " " + line;
+    }
+  }
+  if (current) records.push(current);
+
+  const rows: ParsedRow[] = [];
+  for (const rec of records) {
+    // Page header "1 de jan. de 2026 - 4 de dez. de 2026" is a period, not a movement
+    if (/^\d{1,2} de [a-zç]{3}\. de \d{4}\s+-\s+\d/i.test(rec)) continue;
+    const m = rec.match(RV_ROW_RE);
+    if (!m) continue;
+
+    const month = RV_MONTHS[m[2].toLowerCase()];
+    if (!month) continue;
+    const day = Number(m[1]), year = Number(m[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (isNaN(date.getTime()) || date.getUTCDate() !== day) continue;
+
+    const signed = parsePortugueseAmount(m[5]);
+    if (!signed) continue;
+
+    const description = m[4].replace(RV_CATEGORIES, "").replace(/\s{2,}/g, " ").trim();
+
+    rows.push({
+      date: date.toISOString(),
+      amount: Math.abs(signed),
+      description: description.slice(0, 300),
+      direction: signed < 0 ? "EXPENSE" : "INCOME",
+      internal: /^Conversão cambial/i.test(description),
+    });
+  }
   return rows;
 }
 
@@ -152,6 +220,8 @@ function extractRowsDashDates(text: string): ParsedRow[] {
       date: isoDate,
       amount: Math.abs(amount),
       description: rawDesc.slice(0, 300),
+      // Signed statement: "-35,63" is a debit, an unsigned amount is a credit
+      direction: amount < 0 ? "EXPENSE" : "INCOME",
     });
   }
 

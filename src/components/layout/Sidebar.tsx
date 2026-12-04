@@ -80,10 +80,10 @@ export default function Sidebar() {
     <aside className="w-60 min-h-screen bg-slate-900 text-slate-100 flex flex-col">
       {/* Logo */}
       <div className="px-6 py-6 border-b border-slate-800">
-        <div className="flex items-center gap-2">
+        <Link href="/dashboard" className="flex items-center gap-2 w-fit hover:opacity-80 transition-opacity">
           <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">M</div>
           <span className="text-lg font-semibold tracking-tight">MoneyMind</span>
-        </div>
+        </Link>
       </div>
 
       {/* Nav */}

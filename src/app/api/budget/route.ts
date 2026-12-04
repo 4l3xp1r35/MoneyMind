@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
+import { checkCategoryAndType } from "@/lib/ownership";
 
 // GET /api/budget?month=2025-03
 export async function GET(request: NextRequest) {
@@ -12,6 +13,8 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month") ?? currentMonth();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
 
   // All expense categories for the user
   const categories = await prisma.category.findMany({
@@ -80,6 +83,12 @@ export async function POST(request: NextRequest) {
   if (!categoryId || !amount || !month) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
+
+  if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+    return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
+
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId);
+  if (ownershipError) return ownershipError;
 
   const budget = await prisma.budget.upsert({
     where: { userId_categoryId_month: { userId: session.user.id, categoryId, month } },

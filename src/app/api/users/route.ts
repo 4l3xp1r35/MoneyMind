@@ -8,8 +8,10 @@ export async function GET() {
   if (!session?.user?.id)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const users = await prisma.user.findMany({
+  // Only the current user — never expose other users' emails.
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
     select: { id: true, name: true, email: true },
   });
-  return NextResponse.json(users);
+  return NextResponse.json(user);
 }

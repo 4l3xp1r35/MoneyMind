@@ -32,7 +32,10 @@ export async function POST(request: NextRequest) {
         }),
       ]);
 
-      const baseUrl = process.env.NEXTAUTH_URL ?? request.nextUrl.origin;
+      // Never derive the link from the request (Host header injection would let an
+      // attacker receive the victim's reset token). NEXTAUTH_URL must be configured.
+      const baseUrl = process.env.NEXTAUTH_URL;
+      if (!baseUrl) throw new Error("NEXTAUTH_URL is not set — cannot build reset link");
       const resetUrl = `${baseUrl.replace(/\/$/, "")}/reset-password?token=${token}`;
 
       await sendMail({

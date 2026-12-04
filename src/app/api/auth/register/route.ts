@@ -7,12 +7,21 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, email, password } = body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
       return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
     }
 
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    }
+
+    if (name !== undefined && name !== null && typeof name !== "string") {
+      return NextResponse.json({ error: "Invalid name" }, { status: 400 });
+    }
+
+    // bcrypt only uses the first 72 bytes
+    if (password.length < 8 || Buffer.byteLength(password) > 72) {
+      return NextResponse.json({ error: "Password must be between 8 and 72 characters" }, { status: 400 });
     }
 
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -23,7 +32,7 @@ export async function POST(request: NextRequest) {
     const passwordHash = await hash(password, 12);
 
     const user = await prisma.user.create({
-      data: { email, name: name?.trim() || null, passwordHash },
+      data: { email, name: name?.trim().slice(0, 100) || null, passwordHash },
       select: { id: true, email: true, name: true },
     });
 

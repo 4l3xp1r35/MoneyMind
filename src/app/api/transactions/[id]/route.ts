@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
+import { checkCategoryAndType, isValidDirection } from "@/lib/ownership";
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -18,6 +19,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!existing || existing.userId !== session.user.id) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+
+  if (direction !== undefined && !isValidDirection(direction))
+    return NextResponse.json({ error: "Invalid direction" }, { status: 400 });
+
+  // Category / type must belong to this user
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId);
+  if (ownershipError) return ownershipError;
 
   const updated = await prisma.transaction.update({
     where: { id },

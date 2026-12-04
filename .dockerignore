@@ -1,7 +1,8 @@
 .next
 node_modules
 .git
-.env.local
+.env
+.env.*
 *.md
 .claude
 services/*/node_modules

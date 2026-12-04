@@ -22,9 +22,12 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          throw new Error("Email and password are required");
-        };
+        if (
+          !credentials?.email || !credentials?.password ||
+          typeof credentials.email !== "string" || typeof credentials.password !== "string"
+        ) {
+          return null;
+        }
 
         // Fetch user from database
         const user = await prisma.user.findUnique({
@@ -32,10 +35,13 @@ export const authOptions: NextAuthOptions = {
         });
 
 
+        // Same response for "no user" / "no password" / "wrong password"
+        // so the login form can't be used to discover registered emails.
         if (!user || !user.passwordHash) {
-          throw new Error("No password set for this user");
+          return null;
         }
-        
+
+
         const isPasswordValid = await compare(
           credentials.password,
           user.passwordHash

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
+import { checkCategoryAndType, isValidDirection, isValidRecurrence } from "@/lib/ownership";
 
 function calcNextOccurrence(from: Date, recurrence: string): Date {
   const d = new Date(from);
@@ -137,6 +138,15 @@ export async function POST(request: NextRequest) {
   if (!amount || !direction || !categoryId) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
+
+  if (!isValidDirection(direction))
+    return NextResponse.json({ error: "Invalid direction" }, { status: 400 });
+  if (recurrence && !isValidRecurrence(recurrence))
+    return NextResponse.json({ error: "Invalid recurrence" }, { status: 400 });
+
+  // Category / type must belong to this user
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId);
+  if (ownershipError) return ownershipError;
 
   // Validate walletId belongs to the user
   if (walletId) {

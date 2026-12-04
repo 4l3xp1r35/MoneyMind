@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
+import { buildTransactionWhere } from "@/lib/transactionFilters";
 import { checkCategoryAndType, isValidDirection, isValidRecurrence } from "@/lib/ownership";
 
 function calcNextOccurrence(from: Date, recurrence: string): Date {
@@ -20,68 +21,12 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const direction = searchParams.get("direction"); // INCOME | EXPENSE | null
-  const categoryId = searchParams.get("categoryId");
-  const search = searchParams.get("search");
-  const month = searchParams.get("month"); // "2025-03" format
-  const from = searchParams.get("from");   // "2025-03-01" (inclusive)
-  const to = searchParams.get("to");       // "2025-03-31" (inclusive)
-  const walletId = searchParams.get("walletId");
-  const excludeTransfers = searchParams.get("excludeTransfers") === "true";
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1"));
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "20")));
 
-  // Build date filter from month param
-  let dateFilter: { gte?: Date; lte?: Date } | undefined;
-  if (month) {
-    const monthMatch = month.match(/^(\d{4})-(\d{2})$/);
-    if (!monthMatch)
-      return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
-    const y = parseInt(monthMatch[1]);
-    const m = parseInt(monthMatch[2]);
-    if (m < 1 || m > 12)
-      return NextResponse.json({ error: "Invalid month value" }, { status: 400 });
-    dateFilter = {
-      gte: new Date(y, m - 1, 1),
-      lte: new Date(y, m, 0, 23, 59, 59, 999),
-    };
-  } else if (from || to) {
-    // Custom range; either end may be open
-    const parseDay = (s: string) => {
-      const d = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if (!d) return null;
-      const date = new Date(+d[1], +d[2] - 1, +d[3]);
-      return date.getDate() === +d[3] ? date : null;
-    };
-    const fromDate = from ? parseDay(from) : undefined;
-    const toDate = to ? parseDay(to) : undefined;
-    if (fromDate === null || toDate === null)
-      return NextResponse.json({ error: "Invalid date format. Use YYYY-MM-DD" }, { status: 400 });
-    if (toDate) toDate.setHours(23, 59, 59, 999);
-    if (fromDate && toDate && fromDate > toDate)
-      return NextResponse.json({ error: "'from' must be before 'to'" }, { status: 400 });
-    dateFilter = { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) };
-  }
-
-  let walletWhere = {};
-  if (walletId) {
-    const w = await prisma.wallet.findUnique({ where: { id: walletId }, select: { userId: true, isDefault: true } });
-    walletWhere = w?.isDefault && w.userId === session.user.id
-      ? { OR: [{ walletId }, { walletId: null }] }
-      : { walletId };
-  }
-
-  const where = {
-    userId: session.user.id,
-    ...(direction ? { direction: direction as "INCOME" | "EXPENSE" } : {}),
-    ...(categoryId ? { categoryId } : {}),
-    ...(search
-      ? { description: { contains: search, mode: "insensitive" as const } }
-      : {}),
-    ...(dateFilter ? { occurredAt: dateFilter } : {}),
-    ...walletWhere,
-    ...(excludeTransfers ? { isTransfer: false } : {}),
-  };
+  const built = await buildTransactionWhere(searchParams, session.user.id);
+  if ("error" in built) return NextResponse.json({ error: built.error }, { status: 400 });
+  const { where } = built;
 
   const statsWhere = { ...where, isTransfer: false };
 

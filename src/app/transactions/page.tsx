@@ -58,14 +58,22 @@ export default function TransactionsPage() {
     fetch("/api/transactions/process-recurring", { method: "POST" }).catch(() => {});
   }, []);
 
-  const fetchTransactions = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams({ page: String(page), limit: "20" });
+  /** Query params for the current filters (no paging) — also used by "delete matching". */
+  const filterParams = useCallback(() => {
+    const params = new URLSearchParams();
     if (filters.search) params.set("search", filters.search);
     if (filters.direction) params.set("direction", filters.direction);
     if (filters.categoryId) params.set("categoryId", filters.categoryId);
     for (const [k, v] of Object.entries(periodParams(filters))) params.set(k, v);
     if (walletFilter) params.set("walletId", walletFilter);
+    return params;
+  }, [filters, walletFilter]);
+
+  const fetchTransactions = useCallback(async () => {
+    setLoading(true);
+    const params = filterParams();
+    params.set("page", String(page));
+    params.set("limit", "20");
 
     try {
       const res = await fetch(`/api/transactions?${params}`);
@@ -73,7 +81,7 @@ export default function TransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [filters, page, walletFilter]);
+  }, [filterParams, page]);
 
   // Re-fetch when filters or page change (debounce search)
   useEffect(() => {

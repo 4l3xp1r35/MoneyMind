@@ -100,7 +100,8 @@ model Wallet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  transactions Transaction[]
+  transactions  Transaction[]
+  transferRules CategoryRule[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -430,6 +431,11 @@ model CategoryRule {
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  /// Set for transfer rules: matching rows become a transfer with this account
+  /// (categoryId then points to the "Transfer" category; the row's own direction is kept)
+  transferWalletId String?
+  transferWallet   Wallet? @relation(fields: [transferWalletId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

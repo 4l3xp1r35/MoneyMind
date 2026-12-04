@@ -40,6 +40,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
   const [deleting,   setDeleting]   = useState<string | null>(null);
   const [bulkDel,    setBulkDel]    = useState(false);   // confirm bulk
   const [bulkBusy,   setBulkBusy]   = useState(false);
+  const [linking,    setLinking]    = useState(false);
 
   const allIds    = transactions.map((t) => t.id);
   const allChecked = allIds.length > 0 && allIds.every((id) => selected.has(id));
@@ -68,6 +69,35 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
     } finally {
       setDeleting(null);
       setConfirmId(null);
+    }
+  }
+
+  // Two selected transactions (one out, one in, different accounts) can become one transfer
+  const pick = transactions.filter((tx) => selected.has(tx.id));
+  const linkProblem =
+    selected.size !== 2 || pick.length !== 2 ? null
+    : pick.some((tx) => tx.isTransfer) ? t("One of them is already a transfer")
+    : pick[0].direction === pick[1].direction ? t("Pick one outgoing and one incoming transaction")
+    : (pick[0].wallet?.id ?? "") === (pick[1].wallet?.id ?? "") ? t("Both are in the same account")
+    : "";
+
+  async function handleLink() {
+    setLinking(true);
+    try {
+      const res = await fetch("/api/transfers/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: pick.map((tx) => tx.id) }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(t(d.error ?? "Couldn't link these transactions"));
+        return;
+      }
+      setSelected(new Set());
+      onDeleted();
+    } finally {
+      setLinking(false);
     }
   }
 
@@ -122,6 +152,16 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
             >
               {t("Deselect all")}
             </button>
+            {linkProblem !== null && !bulkDel && (
+              <button
+                onClick={handleLink}
+                disabled={linking || linkProblem !== ""}
+                title={linkProblem || t("Turn these two into one transfer between your accounts — they stop counting as income/expense")}
+                className="px-3 py-1 text-xs font-medium rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                {linking ? t("Linking…") : t("⇄ Link as transfer")}
+              </button>
+            )}
             {bulkDel ? (
               <>
                 <span className="text-xs text-slate-300">{t("Delete")}{" "}{selected.size}?</span>

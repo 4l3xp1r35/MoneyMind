@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-interface CheckRow { date: string; amount: number; description?: string; walletId?: string }
+interface CheckRow { date: string; amount: number; description?: string; walletId?: string; direction?: "INCOME" | "EXPENSE" }
 
 export interface DuplicateMatch {
   id: string;
@@ -14,6 +14,20 @@ export interface DuplicateMatch {
   replaceable: boolean;
 }
 
+/** An existing transaction in another of the user's accounts that looks like the other leg of a transfer. */
+export interface TransferLink {
+  id: string;
+  description: string | null;
+  categoryName: string;
+  walletId: string;
+  walletName: string;
+  date: string; // YYYY-MM-DD
+}
+
+/** Banks can take a few days to book the receiving side of a transfer. */
+const LINK_WINDOW_DAYS = 3;
+const DAY_MS = 86_400_000;
+
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 const amountKey = (n: number) => n.toFixed(2);
 
@@ -22,6 +36,11 @@ const amountKey = (n: number) => n.toFixed(2);
  * Each existing transaction matches at most one row, so a file with two identical
  * purchases on the same day only flags as many as the account already has.
  * Returns `matches[i]` = the existing transaction for row i, or null.
+ *
+ * Also returns `links[i]`: for rows that are not duplicates, an existing transaction in a *different*
+ * account with the same amount, the opposite direction and a date within ±3 days, that is not yet a
+ * transfer: most likely the other leg of a transfer between the user's own accounts
+ * (e.g. the bank debit for a Revolut top-up imported from the bank's statement earlier).
  */
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -83,5 +102,79 @@ export async function POST(request: NextRequest) {
     return { id: t.id, description: t.description, categoryName: t.category.name, direction: t.direction, replaceable: !t.isTransfer && !t.recurrence };
   });
 
-  return NextResponse.json({ matches });
+  // ── transfer legs already in the row's account, booked up to ±3 days apart ──
+  // A transfer created from another statement (or by hand) dates both legs the same day, but this
+  // account's statement may book it a few days later: still the same movement, not a new one.
+  const linkFrom = new Date(from.getTime() - LINK_WINDOW_DAYS * DAY_MS);
+  const linkTo   = new Date(to.getTime() + LINK_WINDOW_DAYS * DAY_MS);
+  if (!anyAccount && matches.some((m) => !m)) {
+    const legs = await prisma.transaction.findMany({
+      where: {
+        userId: session.user.id,
+        isTransfer: true,
+        occurredAt: { gte: linkFrom, lt: linkTo },
+        OR: [{ walletId: { in: walletIds } }, ...(defaultWallet && walletIds.includes(defaultWallet.id) ? [{ walletId: null }] : [])],
+      },
+      select: { id: true, amount: true, occurredAt: true, description: true, direction: true, walletId: true, category: { select: { name: true } } },
+    });
+    const taken = new Set(matches.filter((m): m is DuplicateMatch => !!m).map((m) => m.id));
+    rows.forEach((r, i) => {
+      if (matches[i] || !r.date || !(r.amount > 0)) return;
+      const day = Date.parse(`${r.date.slice(0, 10)}T00:00:00.000Z`);
+      let best: (typeof legs)[number] | null = null;
+      let bestDist = Infinity;
+      for (const t of legs) {
+        if (taken.has(t.id) || (t.walletId ?? defaultWallet?.id) !== rowWallet(r)) continue;
+        if (r.direction && t.direction !== r.direction) continue;
+        if (amountKey(Number(t.amount)) !== amountKey(r.amount)) continue;
+        const dist = Math.abs(Date.parse(`${t.occurredAt.toISOString().slice(0, 10)}T00:00:00.000Z`) - day);
+        if (dist <= LINK_WINDOW_DAYS * DAY_MS && dist < bestDist) { best = t; bestDist = dist; }
+      }
+      if (!best) return;
+      taken.add(best.id);
+      matches[i] = { id: best.id, description: best.description, categoryName: best.category.name, direction: best.direction, replaceable: false };
+    });
+  }
+
+  // ── transfer legs in other accounts ──
+  const userWallets = await prisma.wallet.findMany({ where: { userId: session.user.id }, select: { id: true, name: true } });
+  const walletName = new Map(userWallets.map((w) => [w.id, w.name]));
+  const candidates = userWallets.length > 1
+    ? await prisma.transaction.findMany({
+        where: { userId: session.user.id, occurredAt: { gte: linkFrom, lt: linkTo }, isTransfer: false, recurrence: null },
+        select: { id: true, amount: true, occurredAt: true, description: true, direction: true, walletId: true, category: { select: { name: true } } },
+        orderBy: { occurredAt: "asc" },
+      })
+    : [];
+  const used = new Set<string>(matches.filter((m): m is DuplicateMatch => !!m).map((m) => m.id));
+
+  const links: (TransferLink | null)[] = rows.map((r, i) => {
+    const own = rowWallet(r);
+    if (matches[i] || !own || !r.date || !(r.amount > 0) || !r.direction) return null;
+    const day = Date.parse(`${r.date.slice(0, 10)}T00:00:00.000Z`);
+    let best: (typeof candidates)[number] | null = null;
+    let bestDist = Infinity;
+    for (const t of candidates) {
+      const tWallet = t.walletId ?? defaultWallet?.id ?? null;
+      if (used.has(t.id) || !tWallet || tWallet === own || t.direction === r.direction) continue;
+      if (amountKey(Number(t.amount)) !== amountKey(r.amount)) continue;
+      const tDay = Date.parse(`${t.occurredAt.toISOString().slice(0, 10)}T00:00:00.000Z`);
+      const dist = Math.abs(tDay - day);
+      if (dist > LINK_WINDOW_DAYS * DAY_MS || dist >= bestDist) continue;
+      best = t; bestDist = dist;
+    }
+    if (!best) return null;
+    used.add(best.id);
+    const w = best.walletId ?? defaultWallet!.id;
+    return {
+      id: best.id,
+      description: best.description,
+      categoryName: best.category.name,
+      walletId: w,
+      walletName: walletName.get(w) ?? "",
+      date: best.occurredAt.toISOString().slice(0, 10),
+    };
+  });
+
+  return NextResponse.json({ matches, links });
 }

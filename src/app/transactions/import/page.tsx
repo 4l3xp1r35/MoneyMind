@@ -9,7 +9,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { collectFromEntries, collectFromFileList, entriesFromDrop, STATEMENT_LIMITS, type CollectResult } from "@/lib/statementFiles";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
-interface CategoryRule { id: string; pattern: string; categoryId: string }
+interface CategoryRule { id: string; pattern: string; categoryId: string; transferWalletId?: string | null }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 
 interface ReviewRow {
@@ -26,10 +26,22 @@ interface ReviewRow {
   replace?: boolean;         // import by overwriting `duplicate` instead of adding a new one
   sourceAccount?: string;    // statement section, for statements covering several accounts (e.g. "Conta Pessoal (USD)")
   pairId?: string;           // both legs of an internal movement (currency exchange) → imported as one transfer
+  link?: TransferLink;       // existing transaction in another account that looks like the other leg of a transfer
+  linkOn?: boolean;          // import as a transfer linked to `link` (the user can decline)
+  transferTo?: string;       // transfer with this account (no statement of its own): its leg is created on import
 }
 
+/** Option value prefix in the category select for "transfer with account X". */
+const TRANSFER_OPT = "__transfer:";
+
+/** Imported as a transfer whose other leg already exists in another account. */
+const isLinked = (r: ReviewRow) => !r.pairId && !!r.link && !!r.linkOn;
+/** Transfer to/from an account picked by hand (or by a transfer rule); both legs are created. */
+const isManualTransfer = (r: ReviewRow) => !r.pairId && !isLinked(r) && !!r.transferTo;
+/** Any kind of transfer: no category, fixed direction, excluded from bulk category apply. */
+const isTransferRow = (r: ReviewRow) => !!r.pairId || isLinked(r) || !!r.transferTo;
 /** A row can be imported: transfer legs need no category, everything else does. */
-const hasCategory = (r: ReviewRow) => !!r.pairId || !!r.categoryId;
+const hasCategory = (r: ReviewRow) => isTransferRow(r) || !!r.categoryId;
 
 /**
  * Keeps transfer pairs consistent: a leg whose partner is gone becomes a normal row,
@@ -64,6 +76,15 @@ function guessWalletFor(fileName: string, wallets: Wallet[], fallback: string): 
   const name = fileName.toLowerCase();
   const hit = wallets.find((w) => w.name.toLowerCase().split(/[^a-z0-9]+/).some((t) => t.length >= 3 && name.includes(t)));
   return hit?.id ?? fallback;
+}
+
+interface TransferLink {
+  id: string;
+  description: string | null;
+  categoryName: string;
+  walletId: string;
+  walletName: string;
+  date: string;
 }
 
 interface DuplicateMatch {
@@ -131,6 +152,11 @@ function normalizePattern(p: string): string {
 }
 
 /** Longest matching rule wins (more specific). */
+/** "continente, pingo doce; lidl" → three patterns, so one category can get several descriptions at once. */
+function splitPatterns(input: string): string[] {
+  return input.split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean);
+}
+
 function findRule(description: string, rules: CategoryRule[]): CategoryRule | undefined {
   const desc = normalizePattern(description);
   let best: CategoryRule | undefined;
@@ -189,6 +215,8 @@ export default function ImportPage() {
   const [showRules,      setShowRules]      = useState(false);
   const [newRulePattern, setNewRulePattern] = useState("");
   const [newRuleCat,     setNewRuleCat]     = useState("");
+  const [addRuleTo,      setAddRuleTo]      = useState<string | null>(null); // rule group with its "+" input open
+  const [addRuleText,    setAddRuleText]    = useState("");
   const [savingRule,     setSavingRule]     = useState(false);
 
   // review (step 3)
@@ -235,32 +263,44 @@ export default function ImportPage() {
   /** Apply rules to non-imported rows. Rows without a match keep their current category. */
   function applyRules(rows: ReviewRow[], ruleList: CategoryRule[] = rules, onlyEmpty = false): ReviewRow[] {
     return rows.map((r) => {
-      if (r.imported || (onlyEmpty && r.categoryId)) return r;
+      if (r.imported || r.pairId || isLinked(r) || (onlyEmpty && (r.categoryId || r.transferTo))) return r;
       const rule = findRule(r.description, ruleList);
+      // Transfer rule: keep the row's direction, it only says which account is on the other side
+      if (rule?.transferWalletId) {
+        if (rule.transferWalletId === walletOf(r) || !wallets.some((w) => w.id === rule.transferWalletId)) return r;
+        return { ...r, transferTo: rule.transferWalletId, categoryId: "", rule: rule.pattern };
+      }
       const cat  = rule && categories.find((c) => c.id === rule.categoryId);
       // The statement's own debit/credit wins over a rule pointing to the other direction
       if (cat && r.detectedDirection && cat.direction !== r.detectedDirection) return r;
-      return cat ? { ...r, categoryId: cat.id, direction: cat.direction, rule: rule.pattern } : r;
+      return cat ? { ...r, categoryId: cat.id, direction: cat.direction, rule: rule.pattern, transferTo: undefined } : r;
     });
   }
 
-  async function saveRule(pattern: string, catId: string) {
-    const norm = normalizePattern(pattern);
-    if (!norm || !catId) return;
+  /** Saves one rule per pattern, all pointing to the same category (or transfer account). */
+  async function saveRules(patterns: string[], target: { categoryId: string } | { transferWalletId: string; direction: "INCOME" | "EXPENSE" }) {
+    const norms = [...new Set(patterns.map(normalizePattern).filter(Boolean))];
+    if (norms.length === 0) return;
     setSavingRule(true);
     try {
       const res = await fetch("/api/category-rules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pattern: norm, categoryId: catId }),
+        body: JSON.stringify({ patterns: norms, ...target }),
       });
       if (!res.ok) { alert(t("Failed to save rule.")); return; }
-      const rule: CategoryRule = await res.json();
-      const next = [...rules.filter((r) => r.pattern !== rule.pattern), rule];
+      const saved: CategoryRule[] = await res.json();
+      const savedPatterns = new Set(saved.map((r) => r.pattern));
+      const next = [...rules.filter((r) => !savedPatterns.has(r.pattern)), ...saved];
       setRules(next);
       setReviewRows((rows) => applyRules(rows, next));
     } finally { setSavingRule(false); }
   }
+
+  // Single pattern (from a row's description, which may itself contain commas)
+  const saveRule = (pattern: string, catId: string) => catId ? saveRules([pattern], { categoryId: catId }) : undefined;
+  const saveTransferRule = (pattern: string, transferWalletId: string, direction: "INCOME" | "EXPENSE") =>
+    saveRules([pattern], { transferWalletId, direction });
 
   async function deleteRule(id: string) {
     const res = await fetch(`/api/category-rules?id=${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -279,17 +319,25 @@ export default function ImportPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description, walletId: walletOf(r, map, targetWallet) || undefined })),
+          rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description, direction: r.direction, walletId: walletOf(r, map, targetWallet) || undefined })),
           walletId: targetWallet || undefined,
         }),
       });
       if (!res.ok) return rows;
-      const { matches } = (await res.json()) as { matches: (DuplicateMatch | null)[] };
-      return syncPairs(rows.map((r, i) => {
-        if (r.imported) return r;
+      const { matches, links } = (await res.json()) as { matches: (DuplicateMatch | null)[]; links?: (TransferLink | null)[] };
+      return syncPairs(rows.map((r0, i) => {
+        if (r0.imported) return r0;
+        // An account change can make a transfer point at the row's own account: drop it
+        const r = r0.transferTo && r0.transferTo === walletOf(r0, map, targetWallet) ? { ...r0, transferTo: undefined, rule: undefined } : r0;
         const dup = matches[i] ?? undefined;
-        if (dup && r.duplicate?.id === dup.id) return { ...r, duplicate: dup }; // same match as before: keep skip/replace choice
-        return dup ? { ...r, duplicate: dup, replace: false, selected: false } : { ...r, duplicate: undefined, replace: false };
+        if (dup && r.duplicate?.id === dup.id) return { ...r, duplicate: dup, link: undefined, linkOn: false }; // same match as before: keep skip/replace choice
+        if (dup) return { ...r, duplicate: dup, replace: false, selected: false, link: undefined, linkOn: false };
+        // The other leg of a transfer already imported in another account
+        const link = r.pairId ? undefined : links?.[i] ?? undefined;
+        const base = { ...r, duplicate: undefined, replace: false };
+        if (!link) return { ...base, link: undefined, linkOn: false };
+        if (r.link?.id === link.id) return { ...base, link };              // same suggestion: keep the user's choice
+        return { ...base, link, linkOn: true, selected: true };
       }));
     } catch { return rows; }
   }
@@ -316,6 +364,38 @@ export default function ImportPage() {
   }
 
   const catsFor = (d: "INCOME" | "EXPENSE") => categories.filter((c) => c.direction === d);
+  // The "Transfer" categories belong to real transfers (created with both legs); picking them as a plain
+  // category would count as income/expense, so the select offers "⇄ account" options instead.
+  // Rules grouped by target, so one category shows all its descriptions together
+  const ruleGroups = (() => {
+    const groups = new Map<string, { key: string; label: string; categoryId: string; transferWalletId?: string; direction: "INCOME" | "EXPENSE"; rules: CategoryRule[] }>();
+    for (const r of rules) {
+      const cat = categories.find((c) => c.id === r.categoryId);
+      const key = r.transferWalletId ? `w:${r.transferWalletId}` : `c:${r.categoryId}`;
+      let g = groups.get(key);
+      if (!g) {
+        const w = r.transferWalletId ? wallets.find((x) => x.id === r.transferWalletId) : undefined;
+        g = {
+          key,
+          label: r.transferWalletId ? `⇄ ${w?.name ?? "?"}` : cat?.name ?? "?",
+          categoryId: r.categoryId,
+          transferWalletId: r.transferWalletId ?? undefined,
+          direction: cat?.direction ?? "EXPENSE",
+          rules: [],
+        };
+        groups.set(key, g);
+      }
+      g.rules.push(r);
+    }
+    const list = [...groups.values()];
+    list.forEach((g) => g.rules.sort((a, b) => a.pattern.localeCompare(b.pattern)));
+    // Transfers last, then expense categories before income, alphabetical
+    return list.sort((a, b) =>
+      Number(!!a.transferWalletId) - Number(!!b.transferWalletId) ||
+      (a.direction === b.direction ? 0 : a.direction === "EXPENSE" ? -1 : 1) ||
+      a.label.localeCompare(b.label));
+  })();
+  const transferCatIds = new Set(categories.filter((c) => c.name === "Transfer").map((c) => c.id));
   const pdfDetected = reviewRows.filter((r) => r.detectedDirection).length;
 
   // ── upload handler ────────────────────────────────────────────────────────
@@ -537,7 +617,7 @@ export default function ImportPage() {
   /** Flip income/expense on one row; its category belongs to the old direction, so it is cleared. */
   function toggleRowDirection(i: number) {
     setReviewRows((rows) => rows.map((r, idx) => idx === i
-      ? { ...r, direction: r.direction === "EXPENSE" ? "INCOME" : "EXPENSE", categoryId: "", rule: undefined }
+      ? { ...r, direction: r.direction === "EXPENSE" ? "INCOME" : "EXPENSE", categoryId: "", rule: undefined, link: undefined, linkOn: false }
       : r));
   }
 
@@ -572,10 +652,11 @@ export default function ImportPage() {
 
   const selectedRows  = reviewRows.filter((r) => r.selected && !r.imported);
   const bulkDir       = categories.find((c) => c.id === categoryId)?.direction;
-  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir && !r.pairId).length : 0;
+  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir && !isTransferRow(r)).length : 0;
   const remainingRows = reviewRows.filter((r) => !r.imported);
   const pendingDups   = remainingRows.filter((r) => r.duplicate);
   const replacingDups = pendingDups.filter((r) => r.replace);
+  const linkedRows    = remainingRows.filter(isLinked);
 
   const searchLower = search.toLowerCase().trim();
   const visibleRows = reviewRows
@@ -622,6 +703,8 @@ export default function ImportPage() {
             direction:   r.direction,
             walletId:    walletOf(r) || undefined,
             ...(r.pairId ? { pairId: r.pairId } : {}),
+            ...(isLinked(r) ? { linkId: r.link!.id } : {}),
+            ...(isManualTransfer(r) ? { transferWalletId: r.transferTo } : {}),
             ...(r.duplicate && r.replace && !r.pairId ? { replaceId: r.duplicate.id } : {}),
           })),
           walletId: walletId || undefined,
@@ -635,7 +718,7 @@ export default function ImportPage() {
           importingIndices.has(i) ? { ...r, imported: true, selected: false } : r
         )
       );
-      const n = (data.inserted ?? 0) + (data.replaced ?? 0);
+      const n = (data.inserted ?? 0) - (data.mirrored ?? 0) + (data.replaced ?? 0);
       setLastBatch(n);
       setTotalImported((t) => t + n);
       setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
@@ -1123,6 +1206,18 @@ export default function ImportPage() {
             </div>
           )}
 
+          {/* Transfers matched with transactions already imported in another account */}
+          {linkedRows.length > 0 && (
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/40 bg-indigo-50 dark:bg-indigo-950/20 px-4 py-3 text-sm text-indigo-800 dark:text-indigo-300 flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <p>{t(linkedRows.length === 1 ? "⇄ {n} row matches a transaction already imported in another account (same amount, ±3 days)." : "⇄ {n} rows match transactions already imported in another account (same amount, ±3 days).", { n: linkedRows.length })}</p>
+                <p className="text-xs text-indigo-700/80 dark:text-indigo-400/80 mt-0.5">{t("They'll be imported as transfers and the existing ones converted too, so they no longer count as income/expense. Click ✕ on a row if it isn't a transfer.")}</p>
+              </div>
+              <button onClick={() => setReviewRows((rows) => rows.map((r) => isLinked(r) && !r.imported ? { ...r, linkOn: false } : r))}
+                className="text-xs text-indigo-700 dark:text-indigo-400 hover:underline">{t("Unlink all")}</button>
+            </div>
+          )}
+
           {/* Duplicates banner */}
           {pendingDups.length > 0 && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 space-y-2.5">
@@ -1212,7 +1307,7 @@ export default function ImportPage() {
                     if (!categoryId || !bulkDir) return;
                     // Only rows of the category's direction — an expense category never turns income into expense
                     setReviewRows((rows) => rows.map((r) =>
-                      r.selected && !r.imported && !r.pairId && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
+                      r.selected && !r.imported && !isTransferRow(r) && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
                     ));
                   }}
                   disabled={!categoryId || bulkTargets === 0}
@@ -1300,8 +1395,8 @@ export default function ImportPage() {
                     type="text"
                     value={newRulePattern}
                     onChange={(e) => setNewRulePattern(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && newRulePattern.trim() && newRuleCat) { saveRule(newRulePattern, newRuleCat); setNewRulePattern(""); } }}
-                    placeholder={t("Description contains… (e.g. continente)")}
+                    onKeyDown={(e) => { if (e.key === "Enter" && newRulePattern.trim() && newRuleCat) { saveRules(splitPatterns(newRulePattern), { categoryId: newRuleCat }); setNewRulePattern(""); } }}
+                    placeholder={t("Description contains… (several: continente, pingo doce, lidl)")}
                     className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                   <select value={newRuleCat} onChange={(e) => setNewRuleCat(e.target.value)}
@@ -1314,7 +1409,7 @@ export default function ImportPage() {
                     ))}
                   </select>
                   <button
-                    onClick={() => { saveRule(newRulePattern, newRuleCat); setNewRulePattern(""); }}
+                    onClick={() => { saveRules(splitPatterns(newRulePattern), { categoryId: newRuleCat }); setNewRulePattern(""); }}
                     disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
                     className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
                   >
@@ -1331,20 +1426,52 @@ export default function ImportPage() {
                 {rules.length === 0 ? (
                   <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row.")}</p>
                 ) : (
-                  <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
-                    {[...rules].sort((a, b) => a.pattern.localeCompare(b.pattern)).map((r) => {
-                      const cat = categories.find((c) => c.id === r.categoryId);
-                      return (
-                        <span key={r.id} className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          <span className="font-mono">{r.pattern}</span>
-                          <span className="text-slate-400">→</span>
-                          <span className="font-medium">{cat?.name ?? "?"}</span>
-                          <button onClick={() => deleteRule(r.id)} title={t("Delete rule")} className="text-slate-400 hover:text-red-500 px-0.5">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                          </button>
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                    {ruleGroups.map((g) => (
+                      <div key={g.key} className="flex items-start gap-2 text-xs">
+                        <span className={`shrink-0 w-32 truncate pt-0.5 font-medium ${
+                          g.transferWalletId ? "text-indigo-600 dark:text-indigo-400"
+                          : g.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"
+                        }`} title={g.label}>
+                          {g.label}
                         </span>
-                      );
-                    })}
+                        <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
+                          {g.rules.map((r) => (
+                            <span key={r.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              <span className="font-mono">{r.pattern}</span>
+                              <button onClick={() => deleteRule(r.id)} title={t("Delete rule")} className="text-slate-400 hover:text-red-500 px-0.5">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                              </button>
+                            </span>
+                          ))}
+                          {addRuleTo === g.key ? (
+                            <input
+                              autoFocus
+                              value={addRuleText}
+                              onChange={(e) => setAddRuleText(e.target.value)}
+                              onBlur={() => { if (!addRuleText.trim()) setAddRuleTo(null); }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") { setAddRuleTo(null); setAddRuleText(""); }
+                                if (e.key === "Enter" && addRuleText.trim()) {
+                                  saveRules(splitPatterns(addRuleText), g.transferWalletId
+                                    ? { transferWalletId: g.transferWalletId, direction: g.direction }
+                                    : { categoryId: g.categoryId });
+                                  setAddRuleText(""); setAddRuleTo(null);
+                                }
+                              }}
+                              placeholder={t("lidl, pingo doce… ↵")}
+                              className="w-44 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                          ) : (
+                            <button onClick={() => { setAddRuleTo(g.key); setAddRuleText(""); }}
+                              title={t("Add more descriptions to {0} (separate with commas)", { 0: g.label })}
+                              className="px-2 py-0.5 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-400 hover:border-emerald-400 hover:text-emerald-600">
+                              +
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -1461,8 +1588,8 @@ export default function ImportPage() {
                       <td className="px-2 py-1.5 align-middle">
                         <div className="flex items-center gap-1">
                           <button
-                            onClick={() => !r.imported && !r.pairId && toggleRowDirection(i)}
-                            disabled={r.imported || !!r.pairId}
+                            onClick={() => !r.imported && !isTransferRow(r) && toggleRowDirection(i)}
+                            disabled={r.imported || isTransferRow(r)}
                             title={t("{0}{1} — click to switch", { 0: r.direction === "EXPENSE" ? "Expense" : "Income", 1: r.detectedDirection ? " (read from the statement)" : "" })}
                             className={`shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
                               r.direction === "EXPENSE"
@@ -1519,7 +1646,46 @@ export default function ImportPage() {
 
                       {/* Category — only categories of this row's direction; transfer legs need none */}
                       <td className="px-2 py-1.5 align-middle overflow-hidden">
-                        {r.pairId ? (() => {
+                        {isLinked(r) ? (
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span title={t("Matches \"{desc}\" on {date} in {account} — both become one transfer between your accounts, not income/expense", { desc: r.link!.description ?? r.link!.categoryName, date: r.link!.date, account: r.link!.walletName })}
+                              className="inline-flex items-center gap-1 min-w-0 px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 truncate">
+                              {t(r.direction === "EXPENSE" ? "⇄ Transfer to {account} (already imported)" : "⇄ Transfer from {account} (already imported)", { account: r.link!.walletName })}
+                            </span>
+                            {!r.imported && (
+                              <button onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, linkOn: false } : x))}
+                                title={t("Not a transfer — pick a category instead")}
+                                className="shrink-0 px-1 text-xs text-slate-400 hover:text-red-500">✕</button>
+                            )}
+                          </div>
+                        ) : isManualTransfer(r) ? (() => {
+                          const other = wallets.find((w) => w.id === r.transferTo);
+                          return (
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span title={r.rule ? t("Auto: description contains \"{0}\"", { 0: r.rule }) : t("Transfer between your accounts — the other leg is created in {account}", { account: other?.name ?? "?" })}
+                                className="inline-flex items-center gap-1 min-w-0 px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 truncate">
+                                {r.rule ? "⚡ " : ""}{t(r.direction === "EXPENSE" ? "⇄ Transfer to {account}" : "⇄ Transfer from {account}", { account: other?.name ?? "?" })}
+                              </span>
+                              {!r.imported && !r.rule && (
+                                <button
+                                  onClick={() => {
+                                    const p = window.prompt(t("Always treat as a transfer with \"{0}\" when the description contains:", { 0: other?.name ?? "?" }), r.description);
+                                    if (p && p.trim()) saveTransferRule(p, r.transferTo!, r.direction);
+                                  }}
+                                  title={t("Create a rule from this description")}
+                                  className="shrink-0 text-slate-300 hover:text-indigo-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
+                                >
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                                </button>
+                              )}
+                              {!r.imported && (
+                                <button onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, transferTo: undefined, rule: undefined } : x))}
+                                  title={t("Not a transfer — pick a category instead")}
+                                  className="shrink-0 px-1 text-xs text-slate-400 hover:text-red-500">✕</button>
+                              )}
+                            </div>
+                          );
+                        })() : r.pairId ? (() => {
                           const other = reviewRows.find((x) => x.pairId === r.pairId && x !== reviewRows[i]);
                           const otherWallet = other && wallets.find((w) => w.id === walletOf(other));
                           return (
@@ -1533,7 +1699,12 @@ export default function ImportPage() {
                           <select
                             value={r.categoryId}
                             disabled={r.imported}
-                            onChange={(e) => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, categoryId: e.target.value, rule: undefined } : x))}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setReviewRows((rows) => rows.map((x, idx) => idx !== i ? x
+                                : v.startsWith(TRANSFER_OPT) ? { ...x, transferTo: v.slice(TRANSFER_OPT.length), categoryId: "", rule: undefined }
+                                : { ...x, categoryId: v, rule: undefined }));
+                            }}
                             title={r.rule ? t("Auto: description contains \"{0}\"", { 0: r.rule }) : undefined}
                             className={`min-w-0 flex-1 px-1.5 py-0.5 text-xs rounded-md border focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
                               !r.categoryId
@@ -1544,8 +1715,18 @@ export default function ImportPage() {
                             }`}
                           >
                             <option value="">{r.direction === "EXPENSE" ? t("Expense category…") : t("Income category…")}</option>
-                            {catsFor(r.direction).map((c) => <option key={c.id} value={c.id}>{r.rule && c.id === r.categoryId ? "⚡ " : ""}{c.name}</option>)}
+                            {catsFor(r.direction).filter((c) => !transferCatIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{r.rule && c.id === r.categoryId ? "⚡ " : ""}{c.name}</option>)}
+                            {wallets.length > 1 && (
+                              <optgroup label={r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}>
+                                {wallets.filter((w) => w.id !== walletOf(r)).map((w) => <option key={w.id} value={TRANSFER_OPT + w.id}>⇄ {w.icon} {w.name}</option>)}
+                              </optgroup>
+                            )}
                           </select>
+                          {r.link && !r.imported && (
+                            <button onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, linkOn: true, selected: true } : x))}
+                              title={t("Link as a transfer with \"{desc}\" on {date} in {account}", { desc: r.link.description ?? r.link.categoryName, date: r.link.date, account: r.link.walletName })}
+                              className="shrink-0 px-1 text-xs font-medium text-indigo-500 hover:text-indigo-700">⇄</button>
+                          )}
                           {(() => {
                             const cat = categories.find((c) => c.id === r.categoryId);
                             return cat && !r.imported && !r.rule ? (

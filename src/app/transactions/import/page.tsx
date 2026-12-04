@@ -16,6 +16,16 @@ interface ReviewRow {
   selected: boolean;
   imported?: boolean;        // already imported in a previous batch
   rule?: string;             // pattern of the auto-category rule that matched
+  duplicate?: DuplicateMatch; // an existing transaction with the same day + amount
+  replace?: boolean;         // import by overwriting `duplicate` instead of adding a new one
+}
+
+interface DuplicateMatch {
+  id: string;
+  description: string | null;
+  categoryName: string;
+  direction: "INCOME" | "EXPENSE";
+  replaceable: boolean;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -40,6 +50,56 @@ function csvParseDate(raw: string): string {
     if (!isNaN(d2.getTime())) return d2.toISOString().slice(0, 10);
   }
   return "";
+}
+
+const EXCEL_EXT = /\.(xlsx|xlsm|xls|ods)$/i;
+
+function isExcelFile(file: File): boolean {
+  return EXCEL_EXT.test(file.name)
+    || file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    || file.type === "application/vnd.ms-excel";
+}
+
+// Reads the first sheet of an Excel workbook into header-keyed rows (same shape as Papa's output).
+// Bank exports often have title/account lines above the table, so the header row is detected
+// as the first row with ≥2 non-empty cells that looks like it names a date column (fallback: first row with ≥2 cells).
+async function parseExcel(file: File): Promise<{ rows: Record<string, string>[]; cols: string[] }> {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) return { rows: [], cols: [] };
+
+  const toStr = (v: unknown): string => {
+    if (v instanceof Date) {
+      // cellDates yields local-midnight Dates; format with local parts to avoid TZ shifts
+      const y = v.getFullYear(), m = String(v.getMonth() + 1).padStart(2, "0"), d = String(v.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+    return v == null ? "" : String(v).trim();
+  };
+
+  const grid = (XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" }) as unknown[][])
+    .map((r) => r.map(toStr));
+
+  const filled = (r: string[]) => r.filter((c) => c !== "").length;
+  let headerIdx = grid.findIndex((r) => filled(r) >= 2 && r.some((c) => /date|data|datum/i.test(c)));
+  if (headerIdx === -1) headerIdx = grid.findIndex((r) => filled(r) >= 2);
+  if (headerIdx === -1) return { rows: [], cols: [] };
+
+  // Unique, non-empty column names
+  const seen = new Map<string, number>();
+  const cols = grid[headerIdx].map((c, i) => {
+    const base = c || `Column ${i + 1}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return n ? `${base} (${n + 1})` : base;
+  });
+
+  const rows = grid.slice(headerIdx + 1)
+    .filter((r) => filled(r) > 0)
+    .map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ""])));
+
+  return { rows, cols };
 }
 
 function normalizePattern(p: string): string {
@@ -98,6 +158,7 @@ export default function ImportPage() {
   const [filterCat,  setFilterCat]  = useState<"all" | "none" | string>("all");
   const [dateFrom,   setDateFrom]   = useState("");
   const [dateTo,     setDateTo]     = useState("");
+  const [checkingDups, setCheckingDups] = useState(false);
 
   // new-category inline form
   const [showNewCat,    setShowNewCat]    = useState(false);
@@ -153,9 +214,43 @@ export default function ImportPage() {
     if (res.ok) setRules((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function goToReview(rows: ReviewRow[]) {
-    setReviewRows(applyRules(rows));
-    setStep(3);
+  /** Flags rows that already exist in the account; those start deselected so they aren't imported twice. */
+  async function markDuplicates(rows: ReviewRow[]): Promise<ReviewRow[]> {
+    try {
+      const res = await fetch("/api/transactions/import/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rows: rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount) || 0, description: r.description })),
+        }),
+      });
+      if (!res.ok) return rows;
+      const { matches } = (await res.json()) as { matches: (DuplicateMatch | null)[] };
+      return rows.map((r, i) => {
+        if (r.imported) return r;
+        const dup = matches[i] ?? undefined;
+        return dup ? { ...r, duplicate: dup, replace: false, selected: false } : { ...r, duplicate: undefined, replace: false };
+      });
+    } catch { return rows; }
+  }
+
+  async function goToReview(rows: ReviewRow[]) {
+    setCheckingDups(true);
+    try {
+      setReviewRows(await markDuplicates(applyRules(rows)));
+      setFilterCat("all");
+      setStep(3);
+    } finally { setCheckingDups(false); }
+  }
+
+  function setDuplicateAction(action: "skip" | "replace" | "remove") {
+    setReviewRows((rows) => action === "remove"
+      ? rows.filter((r) => r.imported || !r.duplicate)
+      : rows.map((r) => {
+          if (r.imported || !r.duplicate) return r;
+          const replace = action === "replace" && r.duplicate.replaceable;
+          return { ...r, replace, selected: replace };
+        }));
   }
 
   const filteredCategories = categories.filter((c) => c.direction === direction);
@@ -202,22 +297,30 @@ export default function ImportPage() {
         setStep(2); // PDF → configure step
       } catch (e) { setFileError(`Failed to upload or parse the PDF: ${e instanceof Error ? e.message : String(e)}`); }
       finally  { setPdfLoading(false); }
+    } else if (isExcelFile(file)) {
+      try {
+        const { rows, cols } = await parseExcel(file);
+        if (rows.length === 0) { setFileError("No rows found in the spreadsheet."); return; }
+        applyTabular(rows, cols);
+      } catch (e) { setFileError(`Failed to read the Excel file: ${e instanceof Error ? e.message : String(e)}`); }
     } else {
       Papa.parse(file, {
         header: true,
         skipEmptyLines: true,
         complete(res) {
-          const rows = res.data as Record<string, string>[];
-          const cols = res.meta.fields ?? [];
-          setCsvRaw(rows);
-          setColumns(cols);
-          setDateCol(guessColumn(cols,   [/date/i, /datum/i, /data/i]));
-          setAmountCol(guessColumn(cols, [/amount/i, /valor/i, /montant/i, /debit/i, /credit/i, /value/i]));
-          setDescCol(guessColumn(cols,   [/desc/i, /memo/i, /narr/i, /payee/i, /detail/i, /reference/i]));
-          setStep(2);
+          applyTabular(res.data as Record<string, string>[], res.meta.fields ?? []);
         },
       });
     }
+  }
+
+  function applyTabular(rows: Record<string, string>[], cols: string[]) {
+    setCsvRaw(rows);
+    setColumns(cols);
+    setDateCol(guessColumn(cols,   [/date/i, /datum/i, /data/i]));
+    setAmountCol(guessColumn(cols, [/amount/i, /valor/i, /montante/i, /montant/i, /debit/i, /d[ée]bito/i, /credit/i, /cr[ée]dito/i, /value/i]));
+    setDescCol(guessColumn(cols,   [/desc/i, /memo/i, /narr/i, /payee/i, /detail/i, /reference/i, /movimento/i]));
+    setStep(2);
   }
 
   // Build preview rows for CSV mapping step
@@ -254,14 +357,23 @@ export default function ImportPage() {
   function toggleAll(val: boolean) {
     const visibleIndices = new Set(visibleRows.map((r) => r.originalIndex));
     setReviewRows((rows) =>
-      rows.map((r, i) =>
-        r.imported ? r : visibleIndices.has(i) ? { ...r, selected: val } : r
-      )
+      rows.map((r, i) => {
+        if (r.imported || !visibleIndices.has(i)) return r;
+        // "Select all" never pulls in existing duplicates unless they're set to replace
+        if (val && r.duplicate && !r.replace) return r;
+        return { ...r, selected: val };
+      })
     );
+  }
+
+  function removeSelected() {
+    setReviewRows((rows) => rows.filter((r) => r.imported || !r.selected));
   }
 
   const selectedRows  = reviewRows.filter((r) => r.selected && !r.imported);
   const remainingRows = reviewRows.filter((r) => !r.imported);
+  const pendingDups   = remainingRows.filter((r) => r.duplicate);
+  const replacingDups = pendingDups.filter((r) => r.replace);
 
   const searchLower = search.toLowerCase().trim();
   const visibleRows = reviewRows
@@ -274,6 +386,7 @@ export default function ImportPage() {
       )) return false;
       if (dateFrom && (!r.date || r.date < dateFrom)) return false;
       if (dateTo   && (!r.date || r.date > dateTo))   return false;
+      if (filterCat === "dup") return !!r.duplicate && !r.imported;
       if (filterCat === "none" && r.categoryId) return false;
       if (filterCat !== "all" && filterCat !== "none" && r.categoryId !== filterCat) return false;
       return true;
@@ -305,18 +418,21 @@ export default function ImportPage() {
             description: r.description,
             categoryId:  r.categoryId,
             direction:   r.direction,
+            ...(r.duplicate && r.replace ? { replaceId: r.duplicate.id } : {}),
           })),
         }),
       });
       const data = await res.json();
+      if (!res.ok) { alert(`Import failed: ${data.error ?? res.status}`); return; }
       // Mark imported rows; deselect them so they can't be imported again
       setReviewRows((rows) =>
         rows.map((r, i) =>
           importingIndices.has(i) ? { ...r, imported: true, selected: false } : r
         )
       );
-      setLastBatch(data.inserted ?? validSelected.length);
-      setTotalImported((t) => t + (data.inserted ?? validSelected.length));
+      const n = (data.inserted ?? 0) + (data.replaced ?? 0);
+      setLastBatch(n);
+      setTotalImported((t) => t + n);
     } finally { setImporting(false); }
   }
 
@@ -367,7 +483,7 @@ export default function ImportPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Import Transactions</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Upload a bank statement (CSV or PDF) to bulk-import transactions</p>
+          <p className="text-sm text-slate-500 mt-0.5">Upload a bank statement (CSV, Excel or PDF) to bulk-import transactions</p>
         </div>
       </div>
 
@@ -421,13 +537,17 @@ export default function ImportPage() {
                     CSV export
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="9" x2="12" y2="21"/></svg>
+                    Excel (.xlsx)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-lg">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                     PDF bank statement
                   </span>
                 </div>
               </>
             )}
-            <input ref={fileRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
+            <input ref={fileRef} type="file" accept=".csv,.pdf,.xlsx,.xlsm,.xls,.ods" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
           </div>
           {fileError && (
             <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
@@ -502,8 +622,8 @@ export default function ImportPage() {
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Upload Different File
             </button>
-            <button onClick={() => goToReview(reviewRows.map((r) => r.imported ? r : { ...r, categoryId, direction, rule: undefined }))} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
-              Review &amp; Edit All Rows →
+            <button onClick={() => goToReview(reviewRows.map((r) => r.imported ? r : { ...r, categoryId, direction, rule: undefined }))} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
+              {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
             </button>
           </div>
         </div>
@@ -569,9 +689,10 @@ export default function ImportPage() {
             <button onClick={() => setStep(1)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Back</button>
             <button
               onClick={() => goToReview(buildCsvReviewRows())}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors"
+              disabled={checkingDups}
+              className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60"
             >
-              Review &amp; Edit All Rows →
+              {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
             </button>
           </div>
         </div>
@@ -590,6 +711,39 @@ export default function ImportPage() {
               <button onClick={() => setLastBatch(null)} className="text-emerald-500 hover:text-emerald-700">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
+            </div>
+          )}
+
+          {/* Duplicates banner */}
+          {pendingDups.length > 0 && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 space-y-2.5">
+              <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div>
+                  <p>
+                    <strong>{pendingDups.length}</strong> transaction{pendingDups.length !== 1 ? "s" : ""} in this file already exist{pendingDups.length === 1 ? "s" : ""} in your account (same date and amount).
+                  </p>
+                  <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+                    {replacingDups.length > 0
+                      ? `${replacingDups.length} will replace the existing one${replacingDups.length !== 1 ? "s" : ""} (keeps wallet, updates date, amount, description and category).`
+                      : "They're unselected and won't be imported. Do you want to replace the existing ones?"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button onClick={() => setDuplicateAction("replace")} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
+                  Replace existing
+                </button>
+                <button onClick={() => setDuplicateAction("skip")} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-colors">
+                  Skip them
+                </button>
+                <button onClick={() => setDuplicateAction("remove")} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-colors">
+                  Remove from list
+                </button>
+                <button onClick={() => setFilterCat(filterCat === "dup" ? "all" : "dup")} className="text-xs text-amber-700 dark:text-amber-400 hover:underline">
+                  {filterCat === "dup" ? "Show all rows" : "Show only these"}
+                </button>
+              </div>
             </div>
           )}
 
@@ -612,6 +766,14 @@ export default function ImportPage() {
                 <button onClick={() => toggleAll(true)} className="text-xs text-emerald-600 hover:underline">Select all</button>
                 <span className="text-slate-300 text-xs">·</span>
                 <button onClick={() => toggleAll(false)} className="text-xs text-slate-500 hover:underline">None</button>
+                {selectedRows.length > 0 && (
+                  <>
+                    <span className="text-slate-300 text-xs">·</span>
+                    <button onClick={removeSelected} className="text-xs text-red-500 hover:underline">
+                      Remove {selectedRows.length} selected
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -805,6 +967,7 @@ export default function ImportPage() {
             >
               <option value="all">All categories</option>
               <option value="none">No category</option>
+              {pendingDups.length > 0 && <option value="dup">Already exist ({pendingDups.length})</option>}
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -853,6 +1016,8 @@ export default function ImportPage() {
                       className={`group border-t border-slate-100 dark:border-slate-800 transition-colors ${
                         r.imported
                           ? "opacity-30 bg-slate-50/50 dark:bg-slate-800/10"
+                          : r.duplicate && r.replace
+                            ? "bg-amber-50/60 dark:bg-amber-950/10"
                           : r.selected
                             ? "bg-white dark:bg-slate-900"
                             : "bg-slate-50/50 dark:bg-slate-800/20 opacity-50"
@@ -906,6 +1071,26 @@ export default function ImportPage() {
                           placeholder="Description…"
                           className={inputCls}
                         />
+                        {r.duplicate && !r.imported && (
+                          <div className="flex items-center gap-1.5 px-1.5 mt-0.5 min-w-0">
+                            <span
+                              title={`Existing: ${r.duplicate.description ?? "(no description)"} · ${r.duplicate.categoryName}`}
+                              className="text-[11px] text-amber-600 dark:text-amber-400 truncate"
+                            >
+                              {r.replace ? "↻ Replaces" : "Already exists"}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
+                            </span>
+                            {r.duplicate.replaceable ? (
+                              <button
+                                onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, replace: !x.replace, selected: !x.replace } : x))}
+                                className="shrink-0 text-[11px] font-medium text-amber-700 dark:text-amber-300 underline"
+                              >
+                                {r.replace ? "Don't replace" : "Replace"}
+                              </button>
+                            ) : (
+                              <span className="shrink-0 text-[11px] text-slate-400" title="Transfers and recurring transactions can't be replaced from an import">transfer/recurring</span>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       {/* Category badge */}
@@ -927,7 +1112,7 @@ export default function ImportPage() {
                                     if (p && p.trim()) saveRule(p, cat.id);
                                   }}
                                   title="Create a rule from this description"
-                                  className="shrink-0 text-slate-300 hover:text-emerald-600 opacity-0 group-hover:opacity-100 transition-all"
+                                  className="shrink-0 text-slate-300 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
                                 >
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
                                 </button>
@@ -943,7 +1128,7 @@ export default function ImportPage() {
                       <td className="px-2 py-1.5 align-middle">
                         <button
                           onClick={() => deleteRow(i)}
-                          className="text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
+                          className="p-1 -m-1 text-slate-400 md:text-slate-300 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 transition-all"
                           title="Remove row"
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

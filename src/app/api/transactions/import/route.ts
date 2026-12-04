@@ -29,7 +29,8 @@ export async function POST(request: NextRequest) {
     .filter((r: { date?: string; amount?: number; categoryId?: string }) =>
       r.amount > 0 && r.date && r.categoryId && validCatMap.has(r.categoryId)
     )
-    .map((r: { date: string; amount: number; description: string; categoryId: string; direction: string }) => ({
+    .map((r: { date: string; amount: number; description: string; categoryId: string; direction: string; replaceId?: unknown }) => ({
+      replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
       userId:      session.user.id,
       categoryId:  r.categoryId,
       direction:   (validCatMap.get(r.categoryId) ?? r.direction) as "INCOME" | "EXPENSE",
@@ -38,7 +39,28 @@ export async function POST(request: NextRequest) {
       occurredAt:  new Date(r.date),
     }));
 
-  const { count } = await prisma.transaction.createMany({ data });
+  // Rows marked with replaceId overwrite that existing transaction in place (keeps its wallet/links).
+  // Transfers and recurring templates are never overwritten.
+  const replaceIds = [...new Set(data.filter((d) => d.replaceId).map((d) => d.replaceId as string))];
+  const replaceable = new Set(
+    (await prisma.transaction.findMany({
+      where: { id: { in: replaceIds }, userId: session.user.id, isTransfer: false, recurrence: null },
+      select: { id: true },
+    })).map((t) => t.id)
+  );
 
-  return NextResponse.json({ inserted: count });
+  const toUpdate = data.filter((d) => d.replaceId && replaceable.has(d.replaceId));
+  const toCreate = data.filter((d) => !d.replaceId || !replaceable.has(d.replaceId));
+  const seen = new Set<string>();
+
+  const results = await prisma.$transaction([
+    ...toUpdate
+      .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
+      .map(({ replaceId, userId: _u, ...fields }) =>
+        prisma.transaction.update({ where: { id: replaceId! }, data: fields })),
+    prisma.transaction.createMany({ data: toCreate.map(({ replaceId: _r, ...d }) => d) }),
+  ]);
+
+  const created = results[results.length - 1] as { count: number };
+  return NextResponse.json({ inserted: created.count, replaced: results.length - 1 });
 }

@@ -111,6 +111,9 @@ export default function ImportPage() {
 
   // navigation
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [maxStep, setMaxStep] = useState<1 | 2 | 3>(1);   // furthest step reached with the current file
+  const [fileName, setFileName] = useState("");
+  const [reviewKey, setReviewKey] = useState("");          // CSV mapping the review rows were built from
 
   // file source
   const [isPdf,      setIsPdf]      = useState(false);
@@ -134,8 +137,6 @@ export default function ImportPage() {
   const [newWalletName, setNewWalletName] = useState("");
   const [savingWallet,  setSavingWallet]  = useState(false);
   const [categoryId, setCategoryId] = useState(""); // bulk "apply to selected" category in the review step
-  // Optional default category per direction, applied when entering the review step
-  const [defaultCat, setDefaultCat] = useState<Record<"INCOME" | "EXPENSE", string>>({ EXPENSE: "", INCOME: "" });
   const [categories, setCategories] = useState<Category[]>([]);
   const [rules,      setRules]      = useState<CategoryRule[]>([]);
 
@@ -179,9 +180,9 @@ export default function ImportPage() {
   // ── auto-category rules ───────────────────────────────────────────────────
 
   /** Apply rules to non-imported rows. Rows without a match keep their current category. */
-  function applyRules(rows: ReviewRow[], ruleList: CategoryRule[] = rules): ReviewRow[] {
+  function applyRules(rows: ReviewRow[], ruleList: CategoryRule[] = rules, onlyEmpty = false): ReviewRow[] {
     return rows.map((r) => {
-      if (r.imported) return r;
+      if (r.imported || (onlyEmpty && r.categoryId)) return r;
       const rule = findRule(r.description, ruleList);
       const cat  = rule && categories.find((c) => c.id === rule.categoryId);
       // The statement's own debit/credit wins over a rule pointing to the other direction
@@ -229,6 +230,7 @@ export default function ImportPage() {
       return rows.map((r, i) => {
         if (r.imported) return r;
         const dup = matches[i] ?? undefined;
+        if (dup && r.duplicate?.id === dup.id) return { ...r, duplicate: dup }; // same match as before: keep skip/replace choice
         return dup ? { ...r, duplicate: dup, replace: false, selected: false } : { ...r, duplicate: undefined, replace: false };
       });
     } catch { return rows; }
@@ -237,9 +239,11 @@ export default function ImportPage() {
   async function goToReview(rows: ReviewRow[]) {
     setCheckingDups(true);
     try {
-      setReviewRows(await markDuplicates(applyRules(rows)));
+      // Rules only fill rows without a category, so categories picked in an earlier visit survive
+      setReviewRows(await markDuplicates(applyRules(rows, rules, true)));
       setFilterCat("all");
       setStep(3);
+      setMaxStep(3);
     } finally { setCheckingDups(false); }
   }
 
@@ -260,6 +264,9 @@ export default function ImportPage() {
 
   async function handleFile(file: File) {
     setFileError(null);
+    // A new file starts over: previous review work belongs to the old file
+    setReviewRows([]); setReviewKey(""); setMaxStep(1); setLastBatch(null); setTotalImported(0);
+    setFileName(file.name);
     const isPdfFile = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
     setIsPdf(isPdfFile);
 
@@ -289,7 +296,7 @@ export default function ImportPage() {
           date:              isoToInputDate(r.date),
           amount:            r.amount.toFixed(2),
           description:       r.description,
-          categoryId:        categoryId,
+          categoryId:        "",
           direction:         r.direction ?? direction,
           detectedDirection: r.direction,
           selected:          !r.internal, // own-account moves (e.g. currency exchange) start unticked
@@ -297,6 +304,7 @@ export default function ImportPage() {
         setPdfMeta({ pages: data.pageCount, detected: rows.length });
         setReviewRows(rows);
         setStep(2); // PDF → configure step
+        setMaxStep(2);
       } catch (e) { setFileError(`Failed to upload or parse the PDF: ${e instanceof Error ? e.message : String(e)}`); }
       finally  { setPdfLoading(false); }
     } else {
@@ -317,6 +325,7 @@ export default function ImportPage() {
     setAmountCol(guessColumn(cols, [/amount/i, /valor/i, /montante/i, /montant/i, /debit/i, /d[ée]bito/i, /credit/i, /cr[ée]dito/i, /value/i]));
     setDescCol(guessColumn(cols,   [/desc/i, /memo/i, /narr/i, /payee/i, /detail/i, /reference/i, /movimento/i]));
     setStep(2);
+    setMaxStep(2);
   }
 
   // Signed amount column (some values start with "-"): "-" = expense, no sign = income.
@@ -331,7 +340,7 @@ export default function ImportPage() {
       date:              csvParseDate(r[dateCol] ?? ""),
       amount:            csvParseAmount(raw),
       description:       (r[descCol] ?? "").slice(0, 300),
-      categoryId:        defaultCat[rowDir],
+      categoryId:        "",
       direction:         rowDir,
       detectedDirection: detected,
       selected:          true,
@@ -343,6 +352,34 @@ export default function ImportPage() {
 
   function buildCsvReviewRows(): ReviewRow[] {
     return csvRaw.map(csvRow);
+  }
+
+  /**
+   * Step 2 → 3. Keeps whatever was done in the review (categories, edits, removed rows)
+   * unless the step-2 settings changed in a way that invalidates it.
+   */
+  function continueToReview() {
+    if (isPdf) {
+      goToReview(reviewRows.map((r) => {
+        if (r.imported) return r;
+        // Direction comes from the statement; the fallback only covers rows it couldn't tell
+        const rowDir = r.detectedDirection ?? direction;
+        return rowDir === r.direction ? r : { ...r, direction: rowDir, categoryId: "", rule: undefined };
+      }));
+    } else {
+      const key = [dateCol, amountCol, descCol, direction].join("|");
+      // Same column mapping as last time → reuse the edited rows; otherwise rebuild from the file
+      const rows = key === reviewKey && reviewRows.length > 0 ? reviewRows : buildCsvReviewRows();
+      setReviewKey(key);
+      goToReview(rows);
+    }
+  }
+
+  /** Stepper navigation: any step already reached with this file. */
+  function goToStep(n: 1 | 2 | 3) {
+    if (n === step || n > maxStep || checkingDups) return;
+    if (n === 3) continueToReview();
+    else setStep(n);
   }
 
   // ── row update helpers ────────────────────────────────────────────────────
@@ -526,7 +563,7 @@ export default function ImportPage() {
   );
 
   function reset() {
-    setStep(1); setIsPdf(false); setPdfMeta(null); setFileError(null);
+    setStep(1); setMaxStep(1); setFileName(""); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
     setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all"); setDateFrom(""); setDateTo("");
     setLastBatch(null); setTotalImported(0); setDone(false);
     if (fileRef.current) fileRef.current.value = "";
@@ -561,14 +598,23 @@ export default function ImportPage() {
         <div className="flex items-center gap-2 mb-8">
           {stepDefs.map(({ label }, i) => {
             const n       = i + 1;
-            const stepDone = step > n;
+            const stepDone = maxStep > n && step !== n;
             const act      = step === n;
+            const canGo    = !act && n <= maxStep && !checkingDups;
             return (
               <div key={n} className="flex items-center gap-2">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-500 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
-                  {stepDone ? "✓" : n}
-                </div>
-                <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : "text-slate-400"}`}>{label}</span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(n as 1 | 2 | 3)}
+                  disabled={!canGo}
+                  title={canGo ? `Go to ${label}` : undefined}
+                  className={`flex items-center gap-2 rounded-lg -mx-1 px-1 py-0.5 transition-colors ${canGo ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" : "cursor-default"}`}
+                >
+                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-500 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
+                    {stepDone ? "✓" : n}
+                  </span>
+                  <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : canGo ? "text-slate-600 dark:text-slate-300" : "text-slate-400"}`}>{label}</span>
+                </button>
                 {i < 2 && <div className="w-8 h-px bg-slate-200 dark:bg-slate-700" />}
               </div>
             );
@@ -614,6 +660,18 @@ export default function ImportPage() {
             )}
             <input ref={fileRef} type="file" accept=".csv,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }} />
           </div>
+          {maxStep > 1 && fileName && !pdfLoading && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
+              <p className="text-sm text-slate-600 dark:text-slate-300 truncate">
+                Current file: <span className="font-medium">{fileName}</span>
+                <span className="block text-xs text-slate-400">Choosing a new file starts over.</span>
+              </p>
+              <button onClick={() => goToStep(maxStep)}
+                className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+                Continue →
+              </button>
+            </div>
+          )}
           {fileError && (
             <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
               {fileError}
@@ -646,33 +704,20 @@ export default function ImportPage() {
             {accountPicker}
             <p className="text-xs text-slate-500">
               {pdfDetected === reviewRows.length
-                ? <>Income/expense read from the statement for all {reviewRows.length} rows (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories.</>
+                ? <>Income/expense read from the statement for all {reviewRows.length} rows (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories in the next step.</>
                 : pdfDetected > 0
                   ? <>Income/expense read from the statement for {pdfDetected} of {reviewRows.length} rows. Choose below what the other {reviewRows.length - pdfDetected} are.</>
                   : <>This statement doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {pdfDetected < reviewRows.length && (
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">Rows without a detected direction are</label>
-                  <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
-                    <option value="EXPENSE">Expense — outgoing (debit)</option>
-                    <option value="INCOME">Income — incoming (credit)</option>
-                  </select>
-                </div>
-              )}
-              {(["EXPENSE", "INCOME"] as const).map((d) => (
-                <div key={d}>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">
-                    Default {d === "EXPENSE" ? "expense" : "income"} category <span className="font-normal text-slate-400">(optional)</span>
-                  </label>
-                  <select value={defaultCat[d]} onChange={(e) => setDefaultCat((prev) => ({ ...prev, [d]: e.target.value }))} className={selectCls}>
-                    <option value="">Leave empty — choose per row</option>
-                    {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-              ))}
-            </div>
+            {pdfDetected < reviewRows.length && (
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Rows without a detected direction are</label>
+                <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
+                  <option value="EXPENSE">Expense — outgoing (debit)</option>
+                  <option value="INCOME">Income — incoming (credit)</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Preview first 3 rows */}
@@ -700,12 +745,7 @@ export default function ImportPage() {
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               Upload Different File
             </button>
-            <button onClick={() => goToReview(reviewRows.map((r) => {
-              if (r.imported) return r;
-              // Direction comes from the statement; the fallback only covers rows it couldn't tell
-              const rowDir = r.detectedDirection ?? direction;
-              return { ...r, direction: rowDir, categoryId: defaultCat[rowDir], rule: undefined };
-            }))} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
+            <button onClick={continueToReview} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
               {checkingDups ? "Checking for duplicates…" : <>Review &amp; Edit All Rows →</>}
             </button>
           </div>
@@ -734,31 +774,18 @@ export default function ImportPage() {
             </div>
             <p className="text-xs text-slate-500 pt-1">
               {csvSigned
-                ? <>Income/expense read from the amount sign (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories.</>
+                ? <>Income/expense read from the amount sign (&ldquo;-&rdquo; = expense, no sign = income). You only need to pick categories in the next step.</>
                 : <>No signed amounts in this column, so the file doesn&apos;t say which rows are income or expense — choose it below; you can flip single rows in the review.</>}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {!csvSigned && (
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-500 mb-1">All rows are</label>
-                  <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
-                    <option value="EXPENSE">Expense (outgoing)</option>
-                    <option value="INCOME">Income (incoming)</option>
-                  </select>
-                </div>
-              )}
-              {(["EXPENSE", "INCOME"] as const).map((d) => (
-                <div key={d}>
-                  <label className="block text-xs font-medium text-slate-500 mb-1">
-                    Default {d === "EXPENSE" ? "expense" : "income"} category <span className="font-normal text-slate-400">(optional)</span>
-                  </label>
-                  <select value={defaultCat[d]} onChange={(e) => setDefaultCat((prev) => ({ ...prev, [d]: e.target.value }))} className={selectCls}>
-                    <option value="">Leave empty — choose per row</option>
-                    {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-              ))}
-            </div>
+            {!csvSigned && (
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">All rows are</label>
+                <select value={direction} onChange={(e) => setDirection(e.target.value as "INCOME" | "EXPENSE")} className={selectCls}>
+                  <option value="EXPENSE">Expense (outgoing)</option>
+                  <option value="INCOME">Income (incoming)</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Preview */}
@@ -783,7 +810,7 @@ export default function ImportPage() {
           <div className="flex justify-between gap-2">
             <button onClick={() => setStep(1)} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Back</button>
             <button
-              onClick={() => goToReview(buildCsvReviewRows())}
+              onClick={continueToReview}
               disabled={checkingDups}
               className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60"
             >

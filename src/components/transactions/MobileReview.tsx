@@ -37,6 +37,8 @@ export interface MobileReviewProps {
   onDuplicateAction: (action: "skip" | "replace" | "remove") => void;
   importing: boolean;
   onImport: () => void;
+  /** Import now; rows without a category go to "To categorize" for later */
+  onImportLater: () => void;
   lastBatch: number | null;
   totalImported: number;
   onDismissBatch: () => void;
@@ -371,6 +373,15 @@ export default function MobileReview(p: MobileReviewProps) {
           <div className="space-y-2">
             {counts.todo > 0 && counts.ready > 0 && (
               <p className="text-xs text-center text-amber-600 dark:text-amber-400">{t(counts.todo === 1 ? "{n} without a category stays out until you pick one" : "{n} without a category stay out until you pick one", { n: counts.todo })}</p>
+            )}
+            {counts.todo > 0 && (
+              <div className="text-center">
+                <button onClick={p.onImportLater} disabled={p.importing}
+                  className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 disabled:opacity-50">
+                  ⏭ {t("Import all now, categorize later ({n})", { n: counts.todo + counts.ready })}
+                </button>
+                <p className="text-xs text-slate-400 mt-1 px-2">{t("Rows without a category go to “To categorize”. You can sort them out later in Transactions and create rules in Settings, when you have more time.")}</p>
+              </div>
             )}
             <div className="flex gap-2">
               {p.totalImported > 0 && (

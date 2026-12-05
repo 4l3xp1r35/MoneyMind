@@ -25,6 +25,31 @@ async function fileToBase64(file: File): Promise<string> {
 }
 
 /** Scales to ~2000px and converts to high-contrast grayscale, which helps OCR on thermal receipts. */
+/**
+ * Reads the photo with the server's OCR service (RapidOCR on this server, see services/ocr).
+ * The photo is resized to ≤2000px JPEG first. Returns null when the service isn't available,
+ * so the caller falls back to Tesseract in the browser.
+ */
+export async function serverOcr(file: File): Promise<string | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.9));
+    if (!blob) return null;
+    const res = await fetch("/api/ocr", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { text?: string };
+    return typeof data.text === "string" ? data.text : null;
+  } catch {
+    return null;
+  }
+}
+
 async function prepareForOcr(file: File): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(2, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -78,7 +103,8 @@ export async function readReceiptFile(file: File, onProgress?: (p: number) => vo
     return { ok: false, error: "Choose a PDF invoice or a photo (JPEG, PNG, HEIC…) up to 25 MB." };
 
   let text: string;
-  try { text = await ocrPhoto(file, onProgress); }
+  // Server OCR first (much better on real photos); Tesseract in the browser as a fallback
+  try { text = (await serverOcr(file)) ?? await ocrPhoto(file, onProgress); }
   catch (e) {
     console.error("[receipt OCR]", e);
     return { ok: false, error: "This photo format can't be read by your browser. Try a JPEG or a screenshot." };
@@ -121,6 +147,12 @@ export function numbersFromText(text: string): number[] {
 /** OCR of an odometer photo, in the browser (the photo never leaves the phone). */
 export async function readOdometerPhoto(file: File, lastKm: number | null, onProgress?: (p: number) => void): Promise<OdometerRead | { error: string }> {
   if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) return { error: "Choose a photo (JPEG, PNG, HEIC…) up to 25 MB." };
+  // Server OCR first; Tesseract in the browser when the service isn't there
+  const fromServer = await serverOcr(file);
+  if (fromServer !== null) {
+    const candidates = [...new Set(numbersFromText(fromServer))].filter((n) => n >= 10 && n <= 2_000_000).sort((a, b) => b - a).slice(0, 6);
+    if (candidates.length) return { km: pickOdometer(candidates, lastKm), candidates };
+  }
   try {
     const canvas = await prepareForOcr(file);
     const { createWorker, PSM } = await import("tesseract.js");

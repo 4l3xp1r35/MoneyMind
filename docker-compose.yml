@@ -11,6 +11,7 @@ services:
         required: false
     environment:
       - PRICES_SERVICE_URL=http://prices:3001
+      - OCR_SERVICE_URL=http://ocr:8000
       - NODE_ENV=production
     ports:
       - '3000:3000'
@@ -69,6 +70,21 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+
+  # ── OCR microservice ───────────────────────────────────────────────────────
+  # Reads receipt and odometer photos (RapidOCR / PaddleOCR models, CPU only).
+  # No published port: only the web app reaches it, inside the Docker network.
+  ocr:
+    build:
+      context: .
+      dockerfile: services/ocr/Dockerfile
+    container_name: moneymind-ocr
+    restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   # ── Worker microservice ────────────────────────────────────────────────────
   # Background job runner (node-cron):

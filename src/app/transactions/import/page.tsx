@@ -154,6 +154,10 @@ export default function ImportPage() {
   const [savingCat,     setSavingCat]     = useState(false);
   const [showCatManager, setShowCatManager] = useState(false);
   const [showAllPreview, setShowAllPreview] = useState(false);
+  // Go straight from upload to "Edit" for every statement (remembered on this device)
+  const [skipReview, setSkipReviewState] = useState(() => { try { return localStorage.getItem("mm.import.skipReview") === "1"; } catch { return false; } });
+  const setSkipReview = (v: boolean) => { setSkipReviewState(v); try { localStorage.setItem("mm.import.skipReview", v ? "1" : "0"); } catch { /* private mode */ } };
+  const autoReviewed = useRef<string | null>(null);
 
   // import result
   const [importing,      setImporting]      = useState(false);
@@ -234,6 +238,16 @@ export default function ImportPage() {
       ? rows.map((r) => (r.categoryId && !ids.has(r.categoryId) ? { ...r, categoryId: "", rule: undefined } : r))
       : rows);
   }, [categories]);
+
+  // With "skip review" on, a statement that reaches step 2 and is ready goes straight to "Edit"
+  useEffect(() => {
+    if (!skipReview || step !== 2 || checkingDups) return;
+    const ready = isPdf ? reviewRows.length > 0 : csvRaw.length > 0 && !!dateCol && !!amountCol;
+    const key = `${currentItem?.id ?? "file"}:${isPdf ? reviewRows.length : csvRaw.length}`;
+    if (!ready || autoReviewed.current === key) return;
+    autoReviewed.current = key;
+    continueToReview();
+  }, [skipReview, step, checkingDups, isPdf, reviewRows.length, csvRaw.length, dateCol, amountCol, currentItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Rule dialog (create a rule with a live preview) + the confirmation shown after saving. */
   const [ruleDialog, setRuleDialog] = useState<RuleSeed | null>(null);
@@ -643,13 +657,13 @@ export default function ImportPage() {
 
   // ── import ────────────────────────────────────────────────────────────────
 
-  async function handleImport() {
-    const validSelected = selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
+  async function handleImport(source: ReviewRow[] = reviewRows) {
+    const validSelected = source.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
     if (validSelected.length === 0) return alert(t("No valid rows selected. Make sure each selected row has a category."));
 
     // track which original indices are being imported
     const importingIndices = new Set(
-      reviewRows
+      source
         .map((r, i) => ({ r, i }))
         .filter(({ r }) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r))
         .map(({ i }) => i)
@@ -689,6 +703,30 @@ export default function ImportPage() {
       setTotalImported((t) => t + n);
       setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
     } finally { setImporting(false); }
+  }
+
+  /**
+   * "Import without editing": selected rows the rules didn't categorize go to a
+   * "To categorize" category (usable for income and expense), to sort out later.
+   */
+  async function importWithoutEditing() {
+    let rows = reviewRows;
+    if (rows.some((r) => r.selected && !r.imported && !hasCategory(r))) {
+      const name = t("To categorize");
+      let cat = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (!cat) {
+        const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, direction: "BOTH" }) });
+        if (res.ok) { cat = await res.json(); setCategories((prev) => [...prev, cat as Category]); }
+      } else if (cat.direction !== "BOTH") {
+        await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: cat.id, name: cat.name, direction: "BOTH" }) });
+        cat = { ...cat, direction: "BOTH" };
+      }
+      if (!cat) { alert(t("Failed to create category — name may already exist.")); return; }
+      const id = cat.id;
+      rows = rows.map((r) => (r.selected && !r.imported && !hasCategory(r) ? { ...r, categoryId: id, rule: undefined } : r));
+      setReviewRows(rows);
+    }
+    await handleImport(rows);
   }
 
   async function handleCreateCategory() {
@@ -1022,13 +1060,26 @@ export default function ImportPage() {
                     {t("Continue")}{" "}{currentItem.path} →
                   </button>
                 )}
+                {nextItem && !skipReview && (
+                  <button onClick={() => { setSkipReview(true); void startItem(nextItem); }} disabled={!nextItem.walletId}
+                    className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50">
+                    ⏭ {t("Skip review, go to edit")}
+                  </button>
+                )}
                 {nextItem && (
                   <button onClick={() => startItem(nextItem)} disabled={!nextItem.walletId}
                     className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
-                    {currentItem ? t("Start next statement →") : t("Start import{0} →", { 0: queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : "" })}
+                    {currentItem ? t("View next statement →") : t("Start import{0} →", { 0: queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : "" })}
                   </button>
                 )}
               </div>
+              {nextItem && (
+                <p className="text-xs text-slate-400 text-right">
+                  {skipReview
+                    ? <>{t("Review is skipped — each statement opens straight in Edit.")}{" "}<button onClick={() => setSkipReview(false)} className="text-emerald-600 hover:underline">{t("Show it again")}</button></>
+                    : t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}
+                </p>
+              )}
             </div>
           )}
           {addNotice && !fileError && (
@@ -1120,6 +1171,15 @@ export default function ImportPage() {
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
+          {!skipReview && (
+            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
+              <span className="text-xs text-slate-400">{t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}</span>
+              <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
+                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
+                ⏭ {t("Skip the review for the next statements")}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1195,6 +1255,15 @@ export default function ImportPage() {
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
+          {!skipReview && (
+            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
+              <span className="text-xs text-slate-400">{t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}</span>
+              <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
+                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
+                ⏭ {t("Skip the review for the next statements")}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1215,7 +1284,8 @@ export default function ImportPage() {
           saveTransferRule={saveTransferRule}
           onDuplicateAction={setDuplicateAction}
           importing={importing}
-          onImport={handleImport}
+          onImport={() => void handleImport()}
+          onImportLater={() => void importWithoutEditing()}
           lastBatch={lastBatch}
           totalImported={totalImported}
           onDismissBatch={() => setLastBatch(null)}
@@ -1844,13 +1914,22 @@ export default function ImportPage() {
               )}
             </div>
             <button
-              onClick={handleImport}
+              onClick={() => void handleImport()}
               disabled={importing || !selectedRows.some(hasCategory)}
               className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {importing ? t("Importing…") : t("Import {0} Selected", { 0: selectedRows.length })}
             </button>
           </div>
+          {selectedRows.length > 0 && (
+            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
+              <span className="text-xs text-slate-400 max-w-md">{t("Rows without a category go to “To categorize”. You can sort them out later in Transactions and create rules in Settings, when you have more time.")}</span>
+              <button onClick={() => void importWithoutEditing()} disabled={importing}
+                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
+                ⏭ {t("Import without editing ({n})", { n: selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date).length })}
+              </button>
+            </div>
+          )}
           {selectedRows.some((r) => !hasCategory(r)) && (
             <p className="text-xs text-amber-600 dark:text-amber-400 text-right">
               {t(selectedRows.filter((r) => !hasCategory(r)).length === 1 ? "{n} selected row still needs a category" : "{n} selected rows still need a category", { n: selectedRows.filter((r) => !hasCategory(r)).length })}

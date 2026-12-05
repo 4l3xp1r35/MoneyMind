@@ -70,7 +70,7 @@ export function parseFuelInvoiceText(raw: string): FuelInvoice | null {
 
   // Prefer explicit totals; take the largest plausible one (sub-totals before VAT are smaller)
   const totals: number[] = [];
-  for (const m of text.matchAll(new RegExp(String.raw`Total(?:\s*(?:a pagar|documento|geral|c\/\s*IVA|com IVA|EUR|€))*\s*[:\-]?\s*(?:€\s*)?(${NUM})`, "gi"))) {
+  for (const m of text.matchAll(new RegExp(String.raw`Total(?:\s*(?:a\s*pagar|documento|geral|c\/\s*IVA|com\s*IVA|EUR|€))*\s*[:\-]?\s*(?:€\s*)?(${NUM})`, "gi"))) {
     const n = parseLocaleNumber(m[1]);
     if (n !== null && n > 0 && n <= 5000) totals.push(n);
   }
@@ -83,7 +83,8 @@ export function parseFuelInvoiceText(raw: string): FuelInvoice | null {
 
   if (liters === null && totalCost === null) return null;
 
-  const station = STATIONS.find((s) => new RegExp(String.raw`\b${s}\b`, "i").test(text)) ?? null;
+  // Short names need word boundaries ("BP"); longer ones may come glued to other words from OCR ("GALPENERGIA")
+  const station = STATIONS.find((s) => new RegExp(s.length <= 3 ? String.raw`\b${s}\b` : s, "i").test(text)) ?? null;
   const fuelType = text.match(FUEL_TYPE_RE)?.[1] ?? null;
 
   return { date: parseDate(text), liters, totalCost, pricePerLiter, fuelType, station };

@@ -18,11 +18,13 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const raw: unknown[] = Array.isArray(body?.categories) ? body.categories : [];
 
-  // One category per name: picked for income and expense → "BOTH"
+  // One category per name: picked for income and expense → "BOTH". Optional `group` = group name.
   const byName = new Map<string, { userId: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }>();
+  const groupOf = new Map<string, string>(); // category name (lower) → group name
   for (const c of raw) {
     if (!c || typeof c !== "object") continue;
-    const { name, direction } = c as { name?: unknown; direction?: unknown };
+    const { name, direction, group } = c as { name?: unknown; direction?: unknown; group?: unknown };
+    if (typeof name === "string" && typeof group === "string" && group.trim()) groupOf.set(name.trim().slice(0, 100).toLowerCase(), group.trim().slice(0, 60));
     if (typeof name !== "string" || (direction !== "INCOME" && direction !== "EXPENSE" && direction !== "BOTH")) continue;
     const trimmed = name.trim().slice(0, 100);
     if (!trimmed) continue;
@@ -56,5 +58,30 @@ export async function POST(request: NextRequest) {
     return want && e.direction !== "BOTH" && want !== e.direction;
   });
   if (widen.length) await prisma.category.updateMany({ where: { id: { in: widen.map((e) => e.id) } }, data: { direction: "BOTH" } });
+
+  // Groups: create the ones asked for (distinct colours) and put their categories in them.
+  // Categories that are already in a group keep it.
+  const groupNames = [...new Set(groupOf.values())].slice(0, 50);
+  if (groupNames.length) {
+    const PALETTE = ["#6366f1", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#a855f7", "#ec4899", "#64748b"];
+    const already = await prisma.categoryGroup.findMany({ where: { userId }, select: { id: true, name: true, color: true } });
+    const used = new Set(already.map((g) => g.color));
+    const free = PALETTE.filter((c) => !used.has(c));
+    const ids = new Map(already.map((g) => [g.name.toLowerCase(), g.id]));
+    let k = 0;
+    for (const name of groupNames) {
+      if (ids.has(name.toLowerCase())) continue;
+      const color = free[k] ?? PALETTE[(already.length + k) % PALETTE.length];
+      k++;
+      const g = await prisma.categoryGroup.create({ data: { userId, name, color } });
+      ids.set(name.toLowerCase(), g.id);
+    }
+    const cats = await prisma.category.findMany({ where: { userId, groupId: null }, select: { id: true, name: true } });
+    for (const c of cats) {
+      const gName = groupOf.get(c.name.toLowerCase());
+      const gid = gName ? ids.get(gName.toLowerCase()) : undefined;
+      if (gid) await prisma.category.update({ where: { id: c.id }, data: { groupId: gid } });
+    }
+  }
   return NextResponse.json({ created: result.count }, { status: 201 });
 }

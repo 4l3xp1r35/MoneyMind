@@ -19,14 +19,18 @@ export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { name, direction } = await request.json();
+  const { name, direction, groupId } = await request.json();
   if (typeof name !== "string" || !name.trim() || !isCategoryScope(direction)) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
+  // Optional: create it straight inside one of the user's groups
+  if (groupId !== undefined && groupId !== null &&
+      (typeof groupId !== "string" || !(await prisma.categoryGroup.findFirst({ where: { id: groupId, userId: session.user.id }, select: { id: true } }))))
+    return NextResponse.json({ error: "Group not found" }, { status: 404 });
 
   try {
     const category = await prisma.category.create({
-      data: { userId: session.user.id, name: name.trim().slice(0, 100), direction },
+      data: { userId: session.user.id, name: name.trim().slice(0, 100), direction, ...(groupId ? { groupId } : {}) },
     });
     return NextResponse.json(category, { status: 201 });
   } catch {

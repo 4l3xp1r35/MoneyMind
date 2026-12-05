@@ -31,6 +31,8 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   const [editingGroup, setEditingGroup] = useState<CategoryGroup | null>(null);
   const [newGroupName, setNewGroupName] = useState("");
   const [groupError, setGroupError] = useState<string | null>(null);
+  const [groupCatName, setGroupCatName] = useState("");
+  const [groupCatScope, setGroupCatScope] = useState<CategoryScope>("EXPENSE");
 
   const loadGroups = useCallback(async () => {
     const res = await fetch("/api/category-groups");
@@ -60,6 +62,37 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
     setEditingGroup(null);
     await Promise.all([loadGroups(), reload()]);
   }
+  /** Give every group its own colour from the palette (in name order). */
+  async function autoColors() {
+    const sorted = [...groups].sort((a, b) => a.name.localeCompare(b.name));
+    await Promise.all(sorted.map((g, i) => fetch("/api/category-groups", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: g.id, color: GROUP_COLORS[i % GROUP_COLORS.length] }),
+    })));
+    await loadGroups();
+  }
+
+  /** New category created directly inside the group being edited. */
+  async function addCategoryToGroup(group: CategoryGroup) {
+    const name = groupCatName.trim();
+    if (!name) return;
+    setGroupError(null);
+    const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, direction: groupCatScope, groupId: group.id }) });
+    if (!res.ok) { setGroupError(t((await res.json().catch(() => ({}))).error ?? "Failed")); return; }
+    setGroupCatName("");
+    await Promise.all([reload(), loadGroups()]);
+  }
+
+  /** Tick / untick a category in the group's member list. */
+  async function toggleMember(c: ManagedCategory, group: CategoryGroup) {
+    const inGroup = c.groupId === group.id;
+    const groupId = inGroup ? null : group.id;
+    onChange(categories.map((x) => (x.id === c.id ? { ...x, groupId } : x)));
+    const res = await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, groupId }) });
+    if (!res.ok) setGroupError(t((await res.json().catch(() => ({}))).error ?? "Failed"));
+    await Promise.all([reload(), loadGroups()]);
+  }
+
   async function setGroup(c: ManagedCategory, value: string) {
     let groupId: string | null = value || null;
     if (value === NEW_GROUP) {
@@ -134,8 +167,20 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
       {/* Groups ("master" categories used to sum categories in charts) */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
         <div>
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Groups")}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Groups")}</p>
+            {groups.length > 1 && (
+              <button type="button" onClick={() => void autoColors()} className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
+                🎨 {t("Automatic colours")}
+              </button>
+            )}
+          </div>
           <p className="text-xs text-slate-400">{t("Put several categories under one group (e.g. Home = Water + Electricity + Rent). The dashboard chart then shows the group total.")}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            {groups.length === 0
+              ? t("1. Write a group name below and press Add. 2. Tick the categories that belong to it.")
+              : t("Tap a group to choose its categories, rename it or change its colour.")}
+          </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {groups.map((g) => (
@@ -146,7 +191,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
               <span className="text-xs text-slate-400">{g.categoryIds.length}</span>
             </button>
           ))}
-          <form onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) void createGroup(newGroupName.trim()).then((g) => { if (g) setNewGroupName(""); }); }} className="inline-flex items-center gap-1">
+          <form onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) void createGroup(newGroupName.trim()).then((g) => { if (g) { setNewGroupName(""); setEditingGroup(g); } }); }} className="inline-flex items-center gap-1">
             <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} maxLength={60} placeholder={t("New group…")} aria-label={t("New group…")}
               className="w-36 px-3 py-1.5 text-sm rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             {newGroupName.trim() && <button type="submit" className="px-3 py-1.5 text-sm font-semibold rounded-full bg-emerald-500 text-white">{t("Add")}</button>}
@@ -164,6 +209,44 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
             </div>
             <button type="button" onClick={() => void saveGroup(editingGroup)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-500 text-white">{t("Save")}</button>
             <button type="button" onClick={() => void deleteGroup(editingGroup)} className="px-3 py-1.5 text-sm rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30">{t("Delete")}</button>
+            <button type="button" onClick={() => setEditingGroup(null)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500">{t("Close")}</button>
+
+            {/* Which categories belong to this group */}
+            <div className="w-full pt-2">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
+                {t("Categories in “{name}”", { name: editingGroup.name || "…" })}
+                <span className="ml-2 text-xs font-normal text-slate-400">{t("tick to add, untick to remove")}</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {categories
+                  .filter((c) => !hideNames.includes(c.name))
+                  .sort((a, b) => Number(b.groupId === editingGroup.id) - Number(a.groupId === editingGroup.id) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+                  .map((c) => {
+                    const member = c.groupId === editingGroup.id;
+                    const other = !member && c.groupId ? groups.find((g) => g.id === c.groupId) : undefined;
+                    return (
+                      <button key={c.id} type="button" role="checkbox" aria-checked={member} onClick={() => void toggleMember(c, editingGroup)}
+                        title={other ? t("Now in “{name}” — ticking moves it here", { name: other.name }) : undefined}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${member
+                          ? "text-white border-transparent"
+                          : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+                        style={member ? { backgroundColor: editingGroup.color } : undefined}>
+                        <span aria-hidden>{member ? "✓" : "+"}</span>
+                        {c.name}
+                        {other && <span className="text-xs opacity-60">· {other.name}</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+              {/* Create a brand-new category directly in this group */}
+              <form onSubmit={(e) => { e.preventDefault(); void addCategoryToGroup(editingGroup); }} className="flex flex-wrap items-center gap-2 mt-3">
+                <input value={groupCatName} onChange={(e) => setGroupCatName(e.target.value)} maxLength={100}
+                  placeholder={t("New category in “{name}”…", { name: editingGroup.name || "…" })} aria-label={t("New category in “{name}”…", { name: editingGroup.name || "…" })}
+                  className="flex-1 min-w-44 px-3 py-1.5 text-sm rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                {scopeSwitch(groupCatScope, setGroupCatScope, t("New category for:"))}
+                <button type="submit" disabled={!groupCatName.trim()} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-500 text-white disabled:opacity-40">+ {t("Create")}</button>
+              </form>
+            </div>
           </div>
         )}
         {groupError && <p className="text-xs text-red-500">{groupError}</p>}
@@ -188,6 +271,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
           <EditableRow key={c.id} label={c.name}
             extra={
               <span className="flex flex-wrap items-center justify-end gap-1.5">
+                <span className="text-xs text-slate-400">{t("Group:")}</span>
                 <select value={c.groupId ?? ""} onChange={(e) => void setGroup(c, e.target.value)} aria-label={t("Group of {name}", { name: c.name })}
                   className="max-w-36 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                   <option value="">{t("No group")}</option>

@@ -1092,4 +1092,8 @@ export const ptPhrases: Record<string, string> = {
   "Click a group (inner ring) to expand it, or a category (outer ring) to set its budget.": "Clica num grupo (anel interior) para o expandir, ou numa categoria (anel exterior) para definir o orçamento.",
   "Search categories to add…": "Pesquisar categorias para juntar…",
   "See all ({n})": "Ver todas ({n})",
+  "Configure & Review": "Configurar e rever",
+  "Edit statement {i} of {n}": "Editar extrato {i} de {n}",
+  "Edit all rows of": "Editar todas as linhas de",
+  "Edit all rows →": "Editar todas as linhas →",
 };

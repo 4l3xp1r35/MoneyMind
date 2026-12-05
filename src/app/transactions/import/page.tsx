@@ -167,6 +167,9 @@ export default function ImportPage() {
   const nextItem    = queue.find((q) => q.status === "pending");
   // The statement before the current one (to go back and review it again)
   const prevItem    = currentItem ? queue[queue.indexOf(currentItem) - 1] : undefined;
+  // The statement after this one in the list; at the end, a statement skipped earlier
+  const forwardItem = (currentItem ? queue[queue.indexOf(currentItem) + 1] : undefined)
+    ?? queue.find((q) => q.status === "pending" && q !== currentItem);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -501,7 +504,9 @@ export default function ImportPage() {
   async function startItem(item: QueueItem | undefined) {
     if (!item) return;
     setQueue((q) => q.map((x) =>
-      x.id === item.id ? { ...x, status: "current" } : x.status === "current" ? { ...x, status: "done" } : x));
+      x.id === item.id ? { ...x, status: "current" }
+        : x.status === "current" ? { ...x, status: x.imported > 0 ? "done" : "pending" }
+        : x));
     setDone(false);
     setShowAllPreview(false);
     setWalletId(item.walletId);
@@ -820,11 +825,18 @@ export default function ImportPage() {
 
   const inputCls  = "w-full bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-emerald-400 dark:focus:border-emerald-500 rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:bg-white dark:focus:bg-slate-900 transition-colors";
 
+  // "Edit" button of the configure step: says which statement it opens
+  const editRowsLabel = currentItem && queue.length > 1
+    ? <>{t("Edit statement {i} of {n}", { i: queue.indexOf(currentItem) + 1, n: queue.length })}: <span className="inline-block max-w-48 truncate align-bottom">{currentItem.path}</span> →</>
+    : currentItem
+      ? <>{t("Edit all rows of")} <span className="inline-block max-w-56 truncate align-bottom">{currentItem.path}</span> →</>
+      : <>{t("Edit all rows →")}</>;
+
   // Step labels
   const stepDefs = [
     { label: "Upload" },
-    { label: isPdf ? "Configure" : "Map Columns" },
-    { label: "Review & Edit" },
+    { label: "Configure & Review" },
+    { label: "Edit" },
   ];
 
   // On phones the review step is a full-screen feed (MobileReview) instead of the table
@@ -888,8 +900,8 @@ export default function ImportPage() {
               </button>
             )}
             <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">{t("All statements")}</button>
-            {nextItem && (
-              <button onClick={() => startItem(nextItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
+            {forwardItem && (
+              <button onClick={() => startItem(forwardItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
                 {currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")}
               </button>
             )}
@@ -1105,7 +1117,7 @@ export default function ImportPage() {
               {t("Upload Different File")}
             </button>
             <button onClick={continueToReview} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
-              {checkingDups ? t("Checking for duplicates…") : <>{t("Review & Edit All Rows →")}</>}
+              {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
         </div>
@@ -1180,7 +1192,7 @@ export default function ImportPage() {
               disabled={checkingDups}
               className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60"
             >
-              {checkingDups ? t("Checking for duplicates…") : <>{t("Review & Edit All Rows →")}</>}
+              {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
         </div>
@@ -1214,8 +1226,8 @@ export default function ImportPage() {
           accountLabel={sections.length > 1 ? t("{n} accounts", { n: sections.length }) : mainWallet ? `${mainWallet.icon} ${mainWallet.name}` : t("Account")}
           statement={currentItem && queue.length > 1 ? {
             label: `${t("Statement {i} of {n}:", { i: queue.indexOf(currentItem) + 1, n: queue.length })} ${currentItem.path}`,
-            nextLabel: nextItem ? (currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")) : undefined,
-            onNext: nextItem ? () => void startItem(nextItem) : undefined,
+            nextLabel: forwardItem ? (currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")) : undefined,
+            onNext: forwardItem ? () => void startItem(forwardItem) : undefined,
           } : undefined}
         />
       )}

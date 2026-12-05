@@ -12,7 +12,7 @@ export async function getMexcFuturesPrices(
           `https://contract.mexc.com/api/v1/contract/ticker?symbol=${encodeURIComponent(symbol)}`
         );
         if (!res.ok) return [symbol, null];
-        const json = await res.json();
+        const json = (await res.json()) as { data?: { lastPrice?: number; riseFallRate?: number } };
         const ticker = json?.data;
         if (!ticker?.lastPrice) return [symbol, null];
 

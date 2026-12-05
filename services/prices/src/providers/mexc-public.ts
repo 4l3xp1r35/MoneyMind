@@ -18,7 +18,7 @@ export async function getMexcPairPrices(
           `https://api.mexc.com/api/v3/ticker/24hr?symbol=${sym}`
         );
         if (!res.ok) return [symbols[i], null];
-        const data = await res.json();
+        const data = (await res.json()) as { lastPrice?: string; prevClosePrice?: string; priceChangePercent?: string };
         const price = parseFloat(data.lastPrice ?? data.prevClosePrice ?? "0");
         const changePct = parseFloat(data.priceChangePercent ?? "0");
         if (!price) return [symbols[i], null];

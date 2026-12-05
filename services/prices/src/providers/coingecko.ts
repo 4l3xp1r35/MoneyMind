@@ -45,8 +45,7 @@ export async function getCryptoPrices(
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`CoinGecko error ${res.status}`);
 
-  const data: Record<string, { usd?: number; usd_24h_change?: number }> =
-    await res.json();
+  const data = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
 
   const result: Record<string, PriceData> = {};
   for (let i = 0; i < upper.length; i++) {

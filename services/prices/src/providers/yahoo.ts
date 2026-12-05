@@ -18,7 +18,9 @@ export async function getStockPrices(
         });
         if (!res.ok) return [symbol, null];
 
-        const json = await res.json();
+        const json = (await res.json()) as {
+          chart?: { result?: { meta?: { regularMarketPrice?: number; previousClose?: number; chartPreviousClose?: number } }[] };
+        };
         const meta = json?.chart?.result?.[0]?.meta;
         if (!meta?.regularMarketPrice) return [symbol, null];
 

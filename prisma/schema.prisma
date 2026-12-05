@@ -83,6 +83,7 @@ model User {
   chargingExpenses ChargingExpense[]
   fuelEntries      FuelEntry[]
   odometerReadings OdometerReading[]
+  shoppingItems    ShoppingItem[]
 
   @@map("users")
 }
@@ -562,4 +563,28 @@ model OdometerReading {
   @@index([vehicleId, date])
   @@index([userId])
   @@map("odometer_readings")
+}
+
+/// Something the user plans to buy, optionally with the store or cart link
+model ShoppingItem {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name     String
+  /// Store / cart link (http or https only)
+  url      String?
+  /// Estimated unit price (EUR)
+  price    Decimal? @db.Decimal(19, 4)
+  quantity Int      @default(1)
+  notes    String?
+
+  bought   Boolean   @default(false)
+  boughtAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, bought])
+  @@map("shopping_items")
 }

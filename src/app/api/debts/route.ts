@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rateLimit";
+import { isDebtKind, type DebtSummary } from "@/lib/debts";
+
+const MAX_DEBTS = 200;
+
+/** Every debt of the user with its running balance. */
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session.user.id;
+
+  const [debts, sums, last] = await Promise.all([
+    prisma.debt.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: MAX_DEBTS }),
+    prisma.transaction.groupBy({
+      by: ["debtId", "debtRole"],
+      where: { userId, debtId: { not: null } },
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ["debtId"],
+      where: { userId, debtId: { not: null } },
+      _max: { occurredAt: true },
+    }),
+  ]);
+
+  const out: DebtSummary[] = debts.map((d) => {
+    const inc = sums.find((s) => s.debtId === d.id && s.debtRole === "INCREASE");
+    const dec = sums.find((s) => s.debtId === d.id && s.debtRole === "DECREASE");
+    const increased = Number(inc?._sum.amount ?? 0);
+    const decreased = Number(dec?._sum.amount ?? 0);
+    const initialAmount = Number(d.initialAmount);
+    return {
+      id: d.id, name: d.name, kind: d.kind, initialAmount, notes: d.notes,
+      increased, decreased, remaining: Math.round((initialAmount + increased - decreased) * 100) / 100,
+      entries: (inc?._count._all ?? 0) + (dec?._count._all ?? 0),
+      lastActivity: last.find((l) => l.debtId === d.id)?._max.occurredAt?.toISOString() ?? null,
+      createdAt: d.createdAt.toISOString(),
+    };
+  });
+  return NextResponse.json(out);
+}
+
+/** Body: { name, kind: "I_OWE" | "OWED_TO_ME", initialAmount?, notes? } */
+export async function POST(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session.user.id;
+  if (!rateLimit(`debts:${userId}`, 60, 10 * 60_000).ok)
+    return NextResponse.json({ error: "Too many requests, try again later" }, { status: 429 });
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const name = typeof body?.name === "string" ? body.name.trim().slice(0, 80) : "";
+  if (!name) return NextResponse.json({ error: "Who is the debt with?" }, { status: 400 });
+  if (!isDebtKind(body?.kind)) return NextResponse.json({ error: "Invalid debt type" }, { status: 400 });
+  const initial = body?.initialAmount === undefined || body.initialAmount === null || body.initialAmount === "" ? 0 : Number(String(body.initialAmount).replace(",", "."));
+  if (!Number.isFinite(initial) || initial < 0 || initial > 100_000_000) return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+  const notes = typeof body?.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 500) : null;
+
+  if ((await prisma.debt.count({ where: { userId } })) >= MAX_DEBTS)
+    return NextResponse.json({ error: "Too many debts" }, { status: 400 });
+
+  const d = await prisma.debt.create({ data: { userId, name, kind: body!.kind as "I_OWE" | "OWED_TO_ME", initialAmount: Math.round(initial * 100) / 100, notes } });
+  return NextResponse.json({ id: d.id }, { status: 201 });
+}

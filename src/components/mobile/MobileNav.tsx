@@ -27,9 +27,15 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
     },
     {
       href: "/mobile/shopping",
-      label: t("nav.shopping"),
+      label: t("Shopping"),
       active: pathname.startsWith("/mobile/shopping"),
       icon: <><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></>,
+    },
+    {
+      href: "/mobile/debts",
+      label: t("nav.debts"),
+      active: pathname.startsWith("/mobile/debts"),
+      icon: <><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></>,
     },
   ];
 

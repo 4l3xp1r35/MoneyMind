@@ -50,6 +50,18 @@ enum VehicleEnergy {
   HYBRID
 }
 
+/// I_OWE: I owe the entity (loan, credit card, a friend). OWED_TO_ME: the entity owes me.
+enum DebtKind {
+  I_OWE
+  OWED_TO_ME
+}
+
+/// What a linked transaction does to the debt balance
+enum DebtRole {
+  INCREASE
+  DECREASE
+}
+
 enum TradeDirection {
   BUY
   SELL
@@ -84,6 +96,7 @@ model User {
   fuelEntries      FuelEntry[]
   odometerReadings OdometerReading[]
   shoppingItems    ShoppingItem[]
+  debts            Debt[]
 
   @@map("users")
 }
@@ -306,6 +319,11 @@ model Transaction {
   /// Set when this expense was created from a vehicle refuel
   fuelEntry       FuelEntry?
 
+  /// Debt this transaction belongs to, and whether it increases or pays it down
+  debtId   String?
+  debt     Debt?     @relation(fields: [debtId], references: [id], onDelete: SetNull)
+  debtRole DebtRole?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -316,6 +334,7 @@ model Transaction {
   @@index([userId, recurrence, nextOccurrence])
   @@index([userId, walletId, occurredAt])
   @@index([transferId])
+  @@index([debtId])
 }
 
 model Platform {
@@ -587,4 +606,26 @@ model ShoppingItem {
 
   @@index([userId, bought])
   @@map("shopping_items")
+}
+
+/// A debt with an entity (person, bank, store). Balance = initialAmount + INCREASE − DECREASE of linked transactions.
+model Debt {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Who the debt is with (e.g. "Banco X", "João")
+  name          String
+  kind          DebtKind
+  /// Amount already owed when tracking started (before any linked transaction)
+  initialAmount Decimal  @default(0) @db.Decimal(19, 4)
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions Transaction[]
+
+  @@index([userId])
+  @@map("debts")
 }

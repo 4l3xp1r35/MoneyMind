@@ -54,6 +54,15 @@ const navItems = [
     ),
   },
   {
+    href: "/debts",
+    label: "nav.debts" as MessageKey,
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" />
+      </svg>
+    ),
+  },
+  {
     href: "/investments",
     label: "nav.investments" as MessageKey,
     icon: (

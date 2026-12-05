@@ -16,6 +16,9 @@ export interface Transaction {
   wallet?: { id: string; name: string; icon: string } | null;
   isTransfer?: boolean;
   transferId?: string | null;
+  /** Debt this transaction is linked to, and whether it increases or pays it down */
+  debt?: { id: string; name: string } | null;
+  debtRole?: "INCREASE" | "DECREASE" | null;
 }
 
 interface Props {
@@ -262,6 +265,12 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                       {tx.category.name}
                     </span>
+                    {tx.debt && (
+                      <a href="/debts" title={t(tx.debtRole === "INCREASE" ? "Increases the debt with {name}" : "Pays down the debt with {name}", { name: tx.debt.name })}
+                        className="ml-1 inline-flex items-center gap-0.5 max-w-36 px-2 py-0.5 rounded-full text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 align-middle">
+                        <span>{tx.debtRole === "INCREASE" ? "↑" : "↓"}</span><span className="truncate">{tx.debt.name}</span>
+                      </a>
+                    )}
                   </td>
                   <td className="py-3 pr-4 text-slate-400 text-xs">
                     {tx.type?.name ?? <span className="text-slate-300 dark:text-slate-600">—</span>}

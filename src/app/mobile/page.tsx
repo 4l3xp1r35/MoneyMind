@@ -32,6 +32,8 @@ interface Transaction {
   wallet?: WalletRef | null;
   /** Other account of a transfer */
   transferPeer?: WalletRef | null;
+  debt?: { id: string; name: string } | null;
+  debtRole?: "INCREASE" | "DECREASE" | null;
 }
 
 const WALLET_FILTER_KEY = "mm.mobile.wallet";
@@ -607,7 +609,8 @@ export default function MobilePage() {
                                 return `${t("Transfer")} · ${from?.icon ?? ""} ${from?.name ?? "?"} → ${to?.icon ?? ""} ${to?.name ?? "?"}`;
                               }
                               // With one account selected the account is obvious; otherwise show it
-                              return !walletFilter && own && wallets.length > 1 ? `${tx.category.name} · ${own.icon} ${own.name}` : tx.category.name;
+                              const base = !walletFilter && own && wallets.length > 1 ? `${tx.category.name} · ${own.icon} ${own.name}` : tx.category.name;
+                              return tx.debt ? `${base} · ${tx.debtRole === "INCREASE" ? "↑" : "↓"} ${tx.debt.name}` : base;
                             })()}
                           </p>
                         </div>

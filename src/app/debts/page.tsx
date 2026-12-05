@@ -1,0 +1,485 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
+import { intlLocale } from "@/lib/i18n/dictionaries";
+import { IconButton } from "@/components/vehicles/shared";
+import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
+
+interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
+interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
+interface Candidate {
+  id: string; date: string; description: string | null; amount: number; direction: "INCOME" | "EXPENSE";
+  category: string; wallet: { name: string; icon: string } | null; otherDebt: string | null; suggestedRole: DebtRole;
+}
+
+const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" });
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
+const labelCls = "block text-xs font-medium text-slate-500 mb-1";
+const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
+const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50";
+const ghostCls = "px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";
+const NEW_CATEGORY = "__new__";
+
+/** Wording of each action depends on who owes whom. */
+function actionLabels(kind: DebtKind) {
+  return kind === "I_OWE"
+    ? { DECREASE: "I paid", INCREASE: "I borrowed more", decreasedLabel: "Paid", increasedLabel: "Borrowed" }
+    : { DECREASE: "I received", INCREASE: "I lent more", decreasedLabel: "Received", increasedLabel: "Lent" };
+}
+
+// ── new debt ────────────────────────────────────────────────────────────────
+
+function NewDebtForm({ onCreated, onCancel }: { onCreated: () => void; onCancel?: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<DebtKind>("I_OWE");
+  const [initial, setInitial] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError(null);
+    try {
+      const res = await fetch("/api/debts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind, initialAmount: initial || 0, notes }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(t(data.error ?? "Unknown error")); return; }
+      setName(""); setInitial(""); setNotes("");
+      onCreated();
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className={`${cardCls} p-5 space-y-4`}>
+      <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("New debt")}</h2>
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 max-w-md">
+        {(["I_OWE", "OWED_TO_ME"] as DebtKind[]).map((k) => (
+          <button key={k} type="button" onClick={() => setKind(k)}
+            className={`py-2 rounded-lg text-sm font-semibold transition-colors ${kind === k ? "bg-white dark:bg-slate-900 shadow-sm " + (k === "I_OWE" ? "text-red-600" : "text-emerald-600") : "text-slate-500"}`}>
+            {k === "I_OWE" ? t("I owe") : t("Owed to me")}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3">
+        <div>
+          <label htmlFor="debt-name" className={labelCls}>{kind === "I_OWE" ? t("Who do you owe?") : t("Who owes you?")}</label>
+          <input id="debt-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "I_OWE" ? t("e.g. Bank X, credit card, Ana") : t("e.g. João")} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="debt-initial" className={labelCls}>{t("Amount owed today (€)")}</label>
+          <input id="debt-initial" inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} placeholder="0,00" className={inputCls} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="debt-notes" className={labelCls}>{t("Notes (optional)")}</label>
+        <input id="debt-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Rate, due date, contract…")} className={inputCls} />
+      </div>
+      <p className="text-xs text-slate-400">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
+      {error && <p className="text-sm text-red-500">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={saving || !name.trim()} className={btnCls}>{saving ? t("Saving…") : t("Create")}</button>
+        {onCancel && <button type="button" onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>}
+      </div>
+    </form>
+  );
+}
+
+// ── record a movement (creates the transaction) ─────────────────────────────
+
+function EntryForm({ debt, role, categories, wallets, onCategoryCreated, onDone, onCancel }: {
+  debt: DebtSummary; role: DebtRole; categories: Category[]; wallets: Wallet[];
+  onCategoryCreated: (c: Category) => void; onDone: () => void; onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const direction = directionFor(debt.kind, role);
+  const cats = categories.filter((c) => c.direction === direction && c.name !== "Transfer");
+  const guess = cats.find((c) => /d[ií]vid|debt|empr[eé]st|loan|cr[eé]dit|presta/i.test(c.name));
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today());
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState(guess?.id ?? (cats.length ? cats[0].id : NEW_CATEGORY));
+  const [walletId, setWalletId] = useState(wallets.find((w) => w.isDefault)?.id ?? wallets[0]?.id ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const labels = actionLabels(debt.kind);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError(null);
+    try {
+      let cat = categoryId;
+      if (cat === NEW_CATEGORY) {
+        const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: direction === "EXPENSE" ? t("Debt payments") : t("Loans received"), direction }) });
+        if (!res.ok) { setError(t("Failed to create category — name may already exist.")); return; }
+        const c: Category = await res.json();
+        onCategoryCreated(c); cat = c.id;
+      }
+      const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/entries`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, amount, date, description, categoryId: cat, walletId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(t(data.error ?? "Unknown error")); return; }
+      onDone();
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/10 p-4 space-y-3">
+      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t(labels[role])}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+          <label htmlFor="de-amount" className={labelCls}>{t("Amount (€)")}</label>
+          <input id="de-amount" required autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="de-date" className={labelCls}>{t("Date")}</label>
+          <input id="de-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="de-wallet" className={labelCls}>{t("Account")}</label>
+          <select id="de-wallet" value={walletId} onChange={(e) => setWalletId(e.target.value)} className={inputCls}>
+            {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="de-cat" className={labelCls}>{direction === "EXPENSE" ? t("Expense category") : t("Income category")}</label>
+          <select id="de-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={inputCls}>
+            <option value={NEW_CATEGORY}>+ {t("New category:")} {direction === "EXPENSE" ? t("Debt payments") : t("Loans received")}</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label htmlFor="de-desc" className={labelCls}>{t("Description (optional)")}</label>
+        <input id="de-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={`${role === "DECREASE" ? "↓" : "↑"} ${debt.name}`} className={inputCls} />
+      </div>
+      <p className="text-xs text-slate-500">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
+      {error && <p className="text-sm text-red-500">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={saving || !amount.trim()} className={btnCls}>{saving ? t("Saving…") : t("Save")}</button>
+        <button type="button" onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
+// ── link existing transactions ──────────────────────────────────────────────
+
+function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () => void; onCancel: () => void }) {
+  const { t } = useI18n();
+  const [q, setQ] = useState(debt.name);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [rows, setRows] = useState<Candidate[] | null>(null);
+  const [picked, setPicked] = useState<Map<string, DebtRole>>(new Map());
+  const [saving, setSaving] = useState(false);
+  const labels = actionLabels(debt.kind);
+
+  const search = useCallback(async () => {
+    const sp = new URLSearchParams({ q, ...(from ? { from } : {}), ...(to ? { to } : {}) });
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?${sp}`);
+    setRows(res.ok ? await res.json() : []);
+  }, [debt.id, q, from, to]);
+
+  useEffect(() => { void search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function link() {
+    setSaving(true);
+    try {
+      // Group by role so each request carries one role
+      const byRole = new Map<DebtRole, string[]>();
+      picked.forEach((role, id) => byRole.set(role, [...(byRole.get(role) ?? []), id]));
+      for (const [role, transactionIds] of byRole)
+        await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role }) });
+      onDone();
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/10 p-4 space-y-3">
+      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Link existing transactions")}</p>
+      <form onSubmit={(e) => { e.preventDefault(); void search(); }} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_auto] gap-2 items-end">
+        <div>
+          <label htmlFor="ln-q" className={labelCls}>{t("Description contains")}</label>
+          <input id="ln-q" value={q} onChange={(e) => setQ(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="ln-from" className={labelCls}>{t("From")}</label>
+          <input id="ln-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="ln-to" className={labelCls}>{t("To")}</label>
+          <input id="ln-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
+        </div>
+        <button type="submit" className={ghostCls}>{t("Search")}</button>
+      </form>
+      {rows === null ? <p className="text-xs text-slate-400">{t("Loading…")}</p> : rows.length === 0 ? (
+        <p className="text-sm text-slate-400 py-4 text-center">{t("No transactions found. Try another description or clear it.")}</p>
+      ) : (
+        <ul className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          {rows.map((r) => {
+            const role = picked.get(r.id);
+            return (
+              <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+                <input type="checkbox" checked={!!role} className="w-5 h-5 accent-emerald-500 shrink-0"
+                  onChange={(e) => setPicked((m) => { const n = new Map(m); if (e.target.checked) n.set(r.id, r.suggestedRole); else n.delete(r.id); return n; })} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{r.description || r.category}</p>
+                  <p className="text-xs text-slate-400 truncate">{day(r.date)} · {r.category}{r.wallet ? ` · ${r.wallet.icon} ${r.wallet.name}` : ""}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</p>
+                </div>
+                {role && (
+                  <select value={role} onChange={(e) => setPicked((m) => new Map(m).set(r.id, e.target.value as DebtRole))} className="text-xs px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="DECREASE">↓ {t(labels.decreasedLabel)}</option>
+                    <option value="INCREASE">↑ {t(labels.increasedLabel)}</option>
+                  </select>
+                )}
+                <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-600" : "text-slate-700 dark:text-slate-200"}`}>
+                  {r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <button onClick={() => void link()} disabled={saving || picked.size === 0} className={btnCls}>{saving ? t("Saving…") : t("Link {n}", { n: picked.size })}</button>
+        <button onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── one debt (card + expanded detail) ───────────────────────────────────────
+
+function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated, onChanged }: {
+  debt: DebtSummary; open: boolean; onToggle: () => void; categories: Category[]; wallets: Wallet[];
+  onCategoryCreated: (c: Category) => void; onChanged: () => Promise<void> | void;
+}) {
+  const { t } = useI18n();
+  const [entries, setEntries] = useState<DebtEntry[] | null>(null);
+  const [panel, setPanel] = useState<null | DebtRole | "link" | "edit">(null);
+  const [editName, setEditName] = useState(debt.name);
+  const [editInitial, setEditInitial] = useState(String(debt.initialAmount));
+  const [editNotes, setEditNotes] = useState(debt.notes ?? "");
+  const labels = actionLabels(debt.kind);
+  const total = debt.initialAmount + debt.increased;
+  const progress = total > 0 ? Math.min(100, (debt.decreased / total) * 100) : 0;
+  const settled = isSettled(debt);
+  const owe = debt.kind === "I_OWE";
+
+  const loadEntries = useCallback(async () => {
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`);
+    if (res.ok) setEntries((await res.json()).entries);
+  }, [debt.id]);
+  useEffect(() => { if (open) void loadEntries(); }, [open, loadEntries]);
+
+  async function refresh() { setPanel(null); await Promise.all([loadEntries(), onChanged()]); }
+
+  async function unlink(id: string) {
+    if (!confirm(t("Remove this transaction from the debt? It stays in Transactions."))) return;
+    await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?transactionId=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await refresh();
+  }
+  async function flip(e: DebtEntry) {
+    await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, role: e.role === "INCREASE" ? "DECREASE" : "INCREASE" }) });
+    await refresh();
+  }
+  async function saveEdit(ev: React.FormEvent) {
+    ev.preventDefault();
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName, initialAmount: editInitial || 0, notes: editNotes }) });
+    if (res.ok) await refresh();
+    else alert(t((await res.json().catch(() => ({}))).error ?? "Unknown error"));
+  }
+  async function del() {
+    if (!confirm(t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name }))) return;
+    await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "DELETE" });
+    await onChanged();
+  }
+
+  return (
+    <div className={`${cardCls} overflow-hidden ${settled ? "opacity-75" : ""}`}>
+      <button onClick={onToggle} className="w-full text-left px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">{debt.name}</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {settled ? `✓ ${t("Settled")}` : debt.lastActivity ? t("Last movement {date}", { date: day(debt.lastActivity) }) : t("No movements yet")}
+              {debt.notes ? ` · ${debt.notes}` : ""}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-xs text-slate-400">{owe ? t("Still to pay") : t("Still to receive")}</p>
+            <p className={`text-xl font-bold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
+          </div>
+        </div>
+        {total > 0 && (
+          <div className="mt-3">
+            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div className={`h-full rounded-full ${owe ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${progress}%` }} />
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              {t(labels.decreasedLabel)} {eur(debt.decreased)} {t("of")} {eur(total)} · {Math.round(progress)}%
+              {debt.remaining < -0.005 && <span className="text-amber-600"> · {t("{amount} more than owed", { amount: eur(-debt.remaining) })}</span>}
+            </p>
+          </div>
+        )}
+      </button>
+
+      {open && (
+        <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-4 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setPanel(panel === "DECREASE" ? null : "DECREASE")} className={btnCls}>↓ {t(labels.DECREASE)}</button>
+            <button onClick={() => setPanel(panel === "INCREASE" ? null : "INCREASE")} className={ghostCls}>↑ {t(labels.INCREASE)}</button>
+            <button onClick={() => setPanel(panel === "link" ? null : "link")} className={ghostCls}>🔗 {t("Link existing transactions")}</button>
+            <span className="flex-1" />
+            <IconButton kind="edit" label={t("Edit")} onClick={() => setPanel(panel === "edit" ? null : "edit")} />
+            <IconButton kind="delete" label={t("Delete")} onClick={() => void del()} />
+          </div>
+
+          {(panel === "DECREASE" || panel === "INCREASE") && (
+            <EntryForm key={panel} debt={debt} role={panel} categories={categories} wallets={wallets} onCategoryCreated={onCategoryCreated}
+              onDone={() => void refresh()} onCancel={() => setPanel(null)} />
+          )}
+          {panel === "link" && <LinkPanel debt={debt} onDone={() => void refresh()} onCancel={() => setPanel(null)} />}
+          {panel === "edit" && (
+            <form onSubmit={saveEdit} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3">
+              <div>
+                <label htmlFor={`ed-n-${debt.id}`} className={labelCls}>{t("Name")}</label>
+                <input id={`ed-n-${debt.id}`} required maxLength={80} value={editName} onChange={(e) => setEditName(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label htmlFor={`ed-i-${debt.id}`} className={labelCls}>{t("Amount owed when you started (€)")}</label>
+                <input id={`ed-i-${debt.id}`} inputMode="decimal" value={editInitial} onChange={(e) => setEditInitial(e.target.value)} className={inputCls} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor={`ed-o-${debt.id}`} className={labelCls}>{t("Notes (optional)")}</label>
+                <input id={`ed-o-${debt.id}`} maxLength={500} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className={inputCls} />
+              </div>
+              <div className="flex gap-2 sm:col-span-2">
+                <button type="submit" className={btnCls}>{t("Save")}</button>
+                <button type="button" onClick={() => setPanel(null)} className={ghostCls}>{t("Cancel")}</button>
+              </div>
+            </form>
+          )}
+
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">{t("History")}</p>
+            {entries === null ? <p className="text-xs text-slate-400">{t("Loading…")}</p> : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                {entries.map((e) => (
+                  <li key={e.id} className="flex items-center gap-3 py-2">
+                    <button onClick={() => void flip(e)} title={t("Click to switch between increases and pays down")}
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
+                      {e.role === "DECREASE" ? "↓" : "↑"}
+                    </button>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-700 dark:text-slate-200 truncate">{e.description || e.category}</p>
+                      <p className="text-xs text-slate-400 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? labels.decreasedLabel : labels.increasedLabel)} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
+                    </div>
+                    <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                    <IconButton kind="delete" label={t("Remove from debt")} onClick={() => void unlink(e.id)} />
+                  </li>
+                ))}
+                {debt.initialAmount > 0 && (
+                  <li className="flex items-center gap-3 py-2 text-slate-500">
+                    <span className="w-9 h-9 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-slate-800 shrink-0">•</span>
+                    <p className="flex-1">{t("Starting amount")} · {day(debt.createdAt)}</p>
+                    <span className="tabular-nums font-semibold">{eur(debt.initialAmount)}</span>
+                    <span className="w-10" />
+                  </li>
+                )}
+                {entries.length === 0 && debt.initialAmount === 0 && <li className="py-4 text-center text-slate-400">{t("No movements yet")}</li>}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── page ────────────────────────────────────────────────────────────────────
+
+export default function DebtsPage() {
+  const { t } = useI18n();
+  const [debts, setDebts] = useState<DebtSummary[] | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [showNew, setShowNew] = useState(false);
+  const [showSettled, setShowSettled] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/debts");
+    if (res.ok) setDebts(await res.json());
+  }, []);
+  useEffect(() => {
+    void load();
+    fetch("/api/category").then((r) => (r.ok ? r.json() : [])).then(setCategories).catch(() => {});
+    fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d) => setWallets(d.wallets ?? [])).catch(() => {});
+  }, [load]);
+
+  const active = (debts ?? []).filter((d) => !isSettled(d));
+  const settled = (debts ?? []).filter(isSettled);
+  const iOwe = active.filter((d) => d.kind === "I_OWE").reduce((s, d) => s + d.remaining, 0);
+  const owedToMe = active.filter((d) => d.kind === "OWED_TO_ME").reduce((s, d) => s + d.remaining, 0);
+
+  const card = (d: DebtSummary) => (
+    <DebtCard key={d.id} debt={d} open={openId === d.id} onToggle={() => setOpenId(openId === d.id ? null : d.id)}
+      categories={categories} wallets={wallets} onCategoryCreated={(c) => setCategories((cs) => [...cs, c])} onChanged={load} />
+  );
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("nav.debts")}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t("What you owe and what others owe you — linked to your transactions.")}</p>
+        </div>
+        <button onClick={() => setShowNew((v) => !v)} className={ghostCls}>+ {t("New debt")}</button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className={`${cardCls} px-5 py-4`}>
+          <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("I owe")}</p>
+          <p className="text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">{eur(iOwe)}</p>
+        </div>
+        <div className={`${cardCls} px-5 py-4`}>
+          <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("Owed to me")}</p>
+          <p className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{eur(owedToMe)}</p>
+        </div>
+      </div>
+
+      {(showNew || debts?.length === 0) && <NewDebtForm onCreated={() => { setShowNew(false); void load(); }} onCancel={debts?.length ? () => setShowNew(false) : undefined} />}
+
+      {debts === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : (
+        <>
+          {(["I_OWE", "OWED_TO_ME"] as DebtKind[]).map((k) => {
+            const list = active.filter((d) => d.kind === k);
+            if (list.length === 0) return null;
+            return (
+              <section key={k} className="space-y-3">
+                <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300">{k === "I_OWE" ? t("I owe") : t("Owed to me")}</h2>
+                {list.map(card)}
+              </section>
+            );
+          })}
+          {settled.length > 0 && (
+            <section className="space-y-3">
+              <button onClick={() => setShowSettled((v) => !v)} className="text-sm font-semibold text-slate-500">
+                {showSettled ? "▾" : "▸"} {t("Settled")} ({settled.length})
+              </button>
+              {showSettled && settled.map(card)}
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

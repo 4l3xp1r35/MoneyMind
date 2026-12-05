@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cleanId, validateSessions } from "@/lib/vehicles/validate";
+import { parseIds } from "@/lib/vehicles/fuelInvoice";
 
 const MAX_BODY_BYTES = 1024 * 1024; // 5000 sessions fit comfortably
 
@@ -77,7 +78,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }, { status: 201 });
 }
 
-/** ?sessionId=… deletes one session; ?all=1 deletes every session of the vehicle. */
+/**
+ * ?sessionId=… deletes one session; ?all=1 deletes every session of the vehicle;
+ * body { ids: string[] } deletes the selected sessions.
+ */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -86,9 +90,14 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("sessionId");
-  const where = { vehicleId: id, userId: session.user.id, ...(sessionId ? { id: sessionId } : {}) };
-  if (!sessionId && url.searchParams.get("all") !== "1")
-    return NextResponse.json({ error: "sessionId or all=1 required" }, { status: 400 });
+  const all = url.searchParams.get("all") === "1";
+  const ids = !sessionId && !all ? parseIds(await request.json().catch(() => null)) : null;
+  if (!sessionId && !all && !ids)
+    return NextResponse.json({ error: "sessionId, ids or all=1 required" }, { status: 400 });
+  const where = {
+    vehicleId: id, userId: session.user.id,
+    ...(sessionId ? { id: sessionId } : ids ? { id: { in: ids } } : {}),
+  };
 
   const res = await prisma.chargingSession.deleteMany({ where });
   return NextResponse.json({ deleted: res.count });

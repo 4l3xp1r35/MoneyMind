@@ -9,7 +9,7 @@ import SpendingChart, { type MonthSpend } from "@/components/vehicles/SpendingCh
 import FuelPanel from "@/components/vehicles/FuelPanel";
 import OdometerPanel from "@/components/vehicles/OdometerPanel";
 import {
-  btnCls, cardCls, dateTime, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
+  btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateTime, IconButton, useSelection, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
   monthLabel, num, odometerPoints, SafeStat as Stat, toDateInput,
   type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
 } from "@/components/vehicles/shared";
@@ -56,6 +56,8 @@ export default function VehiclesPage() {
   const [preview, setPreview] = useState<(ChargingExport & { fileName: string }) | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const sessionSel = useSelection(useMemo(() => sessions.map((s) => s.id), [sessions]));
+  const [deletingSessions, setDeletingSessions] = useState(false);
 
   // monthly charging expense
   const [postMonth, setPostMonth] = useState<string | null>(null);
@@ -142,9 +144,22 @@ export default function VehiclesPage() {
 
   // ── charging import ───────────────────────────────────────────────────────
   async function deleteSession(id: string) {
-    if (!active) return;
+    if (!active || !confirm(t("Delete this charging session?"))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(active.id)}/charging?sessionId=${encodeURIComponent(id)}`, { method: "DELETE" });
     await refresh();
+  }
+
+  async function deleteSessions(target: string[] | "all") {
+    if (!active) return;
+    const n = target === "all" ? sessions.length : target.length;
+    if (!confirm(t("Delete {n} charging sessions? Expenses already in Transactions are kept.", { n }))) return;
+    setDeletingSessions(true);
+    try {
+      const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(active.id)}/charging`, target);
+      setNotice(err ? { ok: false, text: t(err) } : { ok: true, text: t("{n} charging sessions deleted.", { n }) });
+      sessionSel.clear();
+      await refresh();
+    } finally { setDeletingSessions(false); }
   }
 
   async function handleFile(file: File | undefined) {
@@ -450,7 +465,7 @@ export default function VehiclesPage() {
                                     <span className="inline-flex items-center gap-2">
                                       <span className="text-xs text-emerald-600 dark:text-emerald-400" title={t("Already in your transactions")}>✓ {eur(posted[k].amount)}</span>
                                       {Math.abs(posted[k].amount - charge) >= 0.01 && <button onClick={() => openPost(k)} className="text-xs text-amber-600 hover:underline">{t("Update")}</button>}
-                                      <button onClick={() => removePosted(k)} title={t("Delete")} aria-label={t("Delete")} className="text-xs text-slate-400 hover:text-red-500">✕</button>
+                                      <IconButton kind="delete" label={t("Delete")} onClick={() => void removePosted(k)} />
                                     </span>
                                   ) : charge > 0 ? (
                                     <button onClick={() => openPost(k)} disabled={!(unitPrice > 0)} title={unitPrice > 0 ? undefined : t("Set the price per kWh first.")}
@@ -535,6 +550,8 @@ export default function VehiclesPage() {
 
               <div className={`${cardCls} overflow-hidden`}>
                 <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("Charging sessions")}</p>
+                <BulkBar t={t} total={sessions.length} selectedCount={sessionSel.selected.size} busy={deletingSessions}
+                  onDeleteSelected={() => void deleteSessions([...sessionSel.selected])} onDeleteAll={() => void deleteSessions("all")} onClear={sessionSel.clear} />
                 {sessions.length === 0 ? (
                   <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No charging sessions yet — import your charger's .xlsx export.")}</p>
                 ) : (
@@ -542,6 +559,10 @@ export default function VehiclesPage() {
                     <table className="w-full text-sm">
                       <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
                         <tr>
+                          <th className="pl-4 pr-1 py-2 w-8">
+                            <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sessionSel.allSelected}
+                              ref={(el) => { if (el) el.indeterminate = sessionSel.someSelected; }} onChange={sessionSel.toggleAll} />
+                          </th>
                           <th className="px-4 py-2 text-left font-semibold">{t("Start")}</th>
                           <th className="px-4 py-2 text-left font-semibold">{t("End")}</th>
                           <th className="px-4 py-2 text-right font-semibold">{t("Duration")}</th>
@@ -552,14 +573,17 @@ export default function VehiclesPage() {
                       </thead>
                       <tbody>
                         {sessions.map((s) => (
-                          <tr key={s.id} className="group border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                          <tr key={s.id} className={`border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${sessionSel.selected.has(s.id) ? "bg-emerald-50/60 dark:bg-emerald-950/20" : ""}`}>
+                            <td className="pl-4 pr-1 py-1">
+                              <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sessionSel.selected.has(s.id)} onChange={() => sessionSel.toggle(s.id)} />
+                            </td>
                             <td className="px-4 py-2.5 whitespace-nowrap">{dateTime(s.startAt)}</td>
                             <td className="px-4 py-2.5 whitespace-nowrap text-slate-500">{s.endAt ? dateTime(s.endAt) : "—"}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{hm(s.durationMin)}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums">{kwh(s.energyKwh)}</td>
                             <td className="px-4 py-2.5 text-right tabular-nums font-medium">{eur(s.energyKwh * unitPrice)}</td>
-                            <td className="px-2 py-2.5 text-right">
-                              <button onClick={() => deleteSession(s.id)} title={t("Delete")} aria-label={t("Delete")} className="p-1 text-slate-400 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity">✕</button>
+                            <td className="px-2 py-1 text-right">
+                              <IconButton kind="delete" label={t("Delete")} onClick={() => void deleteSession(s.id)} />
                             </td>
                           </tr>
                         ))}

@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 
 export type Energy = "ELECTRIC" | "GASOLINE" | "DIESEL" | "LPG" | "HYBRID";
@@ -75,6 +76,91 @@ export function SafeStat({ label, value, sub, accent = false }: { label: string;
       <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{label}</p>
       <p className={`text-lg font-bold tabular-nums ${accent ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
       {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+// ── Row actions & bulk delete ────────────────────────────────────────────────
+
+const EditIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+);
+const TrashIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
+);
+
+/** 40×40 touch-friendly row action, always visible. */
+export function IconButton({ kind, label, onClick, disabled }: { kind: "edit" | "delete"; label: string; onClick: () => void; disabled?: boolean }) {
+  const color = kind === "delete"
+    ? "text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 focus-visible:text-red-600"
+    : "text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 focus-visible:text-emerald-600";
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label}
+      className={`inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-40 ${color}`}>
+      {kind === "delete" ? <TrashIcon /> : <EditIcon />}
+    </button>
+  );
+}
+
+export const checkboxCls = "w-5 h-5 rounded border-slate-300 dark:border-slate-600 accent-emerald-500 cursor-pointer";
+
+/** Selected row ids; ids that disappear from the list are dropped automatically. */
+export function useSelection(ids: string[]) {
+  const key = ids.join(",");
+  const idSet = useMemo(() => new Set(ids), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => idSet.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [idSet]);
+  const allSelected = ids.length > 0 && selected.size === ids.length;
+  return {
+    selected,
+    allSelected,
+    someSelected: selected.size > 0 && !allSelected,
+    toggle: (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    toggleAll: () => setSelected(allSelected ? new Set() : new Set(ids)),
+    clear: () => setSelected(new Set()),
+  };
+}
+
+/** DELETE `url` for the selected ids (body) or for everything (?all=1). Returns the error text, if any. */
+export async function bulkDelete(url: string, target: string[] | "all"): Promise<string | null> {
+  const res = target === "all"
+    ? await fetch(`${url}${url.includes("?") ? "&" : "?"}all=1`, { method: "DELETE" })
+    : await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: target }) });
+  if (res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return (data as { error?: string }).error ?? "Unknown error";
+}
+
+/** Toolbar above a list: "N selected · Delete selected · Clear" + "Delete all". */
+export function BulkBar({ t, total, selectedCount, busy, onDeleteSelected, onDeleteAll, onClear }: {
+  t: (k: string, v?: Record<string, string | number>) => string;
+  total: number; selectedCount: number; busy: boolean;
+  onDeleteSelected: () => void; onDeleteAll: () => void; onClear: () => void;
+}) {
+  if (total === 0) return null;
+  const danger = "inline-flex items-center gap-1.5 min-h-10 px-3 text-sm font-medium rounded-lg transition-colors disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-2 flex-wrap px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
+      {selectedCount > 0 ? (
+        <>
+          <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">{t("{n} selected", { n: selectedCount })}</span>
+          <button type="button" onClick={onDeleteSelected} disabled={busy} className={`${danger} bg-red-500 hover:bg-red-600 text-white`}>
+            <TrashIcon /> {t("Delete selected")}
+          </button>
+          <button type="button" onClick={onClear} disabled={busy} className="min-h-10 px-3 text-sm text-slate-500 hover:underline">{t("Clear selection")}</button>
+        </>
+      ) : (
+        <span className="text-xs text-slate-400">{t("Tick rows to delete several at once.")}</span>
+      )}
+      <button type="button" onClick={onDeleteAll} disabled={busy}
+        className={`${danger} ml-auto border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40`}>
+        {t("Delete all ({n})", { n: total })}
+      </button>
     </div>
   );
 }

@@ -1,36 +1,16 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import { readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import {
-  btnCls, cardCls, dateInputToIso, dateOnly, eur, ghostCls, inputCls, labelCls, liters, num, toDateInput,
+  btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateInputToIso, dateOnly, eur, ghostCls, IconButton, inputCls, labelCls, liters, num,
+  toDateInput, useSelection,
   type Category, type FuelEntry, type Vehicle, type Wallet,
 } from "./shared";
 
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const NEW_CATEGORY = "__new__";
-const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
-
-/**
- * Resizes the photo to ≤1600px and re-encodes it as JPEG in the browser. This keeps uploads small,
- * normalises formats, and drops EXIF metadata (GPS location, device) before anything leaves the phone.
- */
-export async function photoToJpegBase64(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
-  if (!blob) throw new Error("encode");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-
 interface Candidate { id: string; amount: number; date: string; description: string | null; wallet: string | null }
 
 interface Props {
@@ -46,7 +26,8 @@ interface Props {
 export default function FuelPanel({ vehicle, entries, categories, wallets, lastKm, onChanged, onCategoryCreated }: Props) {
   const { t } = useI18n();
   const photoRef = useRef<HTMLInputElement>(null);
-  const [scanEnabled, setScanEnabled] = useState(false);
+  const pdfRef = useRef<HTMLInputElement>(null);
+  const [ocrPct, setOcrPct] = useState<number | null>(null); // photo OCR progress (0..100)
   const [open, setOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -73,17 +54,19 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
 
   // fill in liters/km of an existing refuel (by hand or from the receipt photo)
   const completePhotoRef = useRef<HTMLInputElement>(null);
+  const completePdfRef = useRef<HTMLInputElement>(null);
   const [completing, setCompleting] = useState<FuelEntry | null>(null);
   const [cLit, setCLit] = useState("");
   const [cOdo, setCOdo] = useState("");
   const [cStation, setCStation] = useState("");
   const [cScanning, setCScanning] = useState(false);
   const [cSaving, setCSaving] = useState(false);
+  const [cFromReceipt, setCFromReceipt] = useState(false); // liters filled from a receipt, awaiting confirmation
   const [cMsg, setCMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
-    fetch("/api/vehicles/receipt").then((r) => (r.ok ? r.json() : { enabled: false })).then((d) => setScanEnabled(!!d.enabled)).catch(() => {});
-  }, []);
+  // bulk delete
+  const sel = useSelection(useMemo(() => entries.map((e) => e.id), [entries]));
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const parse = (s: string) => Number(s.replace(",", "."));
   const perLiter = parse(lit) > 0 && parse(total) > 0 ? parse(total) / parse(lit) : null;
@@ -99,17 +82,14 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
 
   async function scan(file: File | undefined) {
     if (photoRef.current) photoRef.current.value = "";
+    if (pdfRef.current) pdfRef.current.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) { setMsg({ ok: false, text: t("Choose a photo (JPEG, PNG, HEIC…) up to 25 MB.") }); return; }
     if (!open) { reset(); setOpen(true); }
-    setScanning(true); setMsg(null);
+    setScanning(true); setMsg(null); setOcrPct(null);
     try {
-      let image: string;
-      try { image = await photoToJpegBase64(file); }
-      catch { setMsg({ ok: false, text: t("This photo format can't be read by your browser. Try a JPEG or a screenshot.") }); return; }
-      const res = await fetch("/api/vehicles/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
+      const result = await readReceiptFile(file, (p) => setOcrPct(Math.round(p * 100)));
+      if (!result.ok) { setMsg({ ok: false, text: t(result.error) }); return; }
+      const data = result.data;
       if (data.date) setDate(data.date);
       if (data.liters) setLit(String(data.liters));
       if (data.totalCost) setTotal(String(data.totalCost));
@@ -117,7 +97,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
       setFromReceipt(true);
       const missing = [!data.liters && t("liters"), !data.totalCost && t("total"), !data.date && t("date")].filter(Boolean);
       setMsg({ ok: missing.length === 0, text: missing.length ? t("Read from the receipt — please fill in: {list}.", { list: missing.join(", ") }) : t("Read from the receipt — check the values before saving.") });
-    } finally { setScanning(false); }
+    } finally { setScanning(false); setOcrPct(null); }
   }
 
   async function save(e: React.FormEvent) {
@@ -191,29 +171,26 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
   // ── complete a refuel ──
   function openComplete(entry: FuelEntry) {
     setCompleting(entry); setCLit(entry.liters !== null ? String(entry.liters) : ""); setCOdo(entry.odometerKm !== null ? String(entry.odometerKm) : "");
-    setCStation(entry.station ?? ""); setCMsg(null);
+    setCStation(entry.station ?? ""); setCMsg(null); setCFromReceipt(false);
   }
 
   async function scanForEntry(file: File | undefined) {
     if (completePhotoRef.current) completePhotoRef.current.value = "";
+    if (completePdfRef.current) completePdfRef.current.value = "";
     if (!file || !completing) return;
-    if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) { setCMsg({ ok: false, text: t("Choose a photo (JPEG, PNG, HEIC…) up to 25 MB.") }); return; }
-    setCScanning(true); setCMsg(null);
+    setCScanning(true); setCMsg(null); setOcrPct(null);
     try {
-      let image: string;
-      try { image = await photoToJpegBase64(file); }
-      catch { setCMsg({ ok: false, text: t("This photo format can't be read by your browser. Try a JPEG or a screenshot.") }); return; }
-      const res = await fetch("/api/vehicles/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setCMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
-      if (data.liters) setCLit(String(data.liters));
+      const result = await readReceiptFile(file, (p) => setOcrPct(Math.round(p * 100)));
+      if (!result.ok) { setCMsg({ ok: false, text: t(result.error) }); return; }
+      const data = result.data;
+      if (data.liters) { setCLit(String(data.liters)); setCFromReceipt(true); }
       if (data.station && !cStation) setCStation(data.station);
       // The receipt should match the transaction it completes
-      const mismatch = data.totalCost && Math.abs(data.totalCost - completing.totalCost) > Math.max(0.05, completing.totalCost * 0.01);
+      const mismatch = data.totalCost !== null && Math.abs(data.totalCost - completing.totalCost) > Math.max(0.05, completing.totalCost * 0.01);
       setCMsg(mismatch
-        ? { ok: false, text: t("The receipt total ({receipt}) doesn't match this refuel ({entry}). Is it the right receipt?", { receipt: eur(data.totalCost), entry: eur(completing.totalCost) }) }
+        ? { ok: false, text: t("The receipt total ({receipt}) doesn't match this refuel ({entry}). Is it the right receipt?", { receipt: eur(data.totalCost ?? 0), entry: eur(completing.totalCost) }) }
         : data.liters ? { ok: true, text: t("Read from the receipt — check the values before saving.") } : { ok: false, text: t("Read from the receipt — please fill in: {list}.", { list: t("liters") }) });
-    } finally { setCScanning(false); }
+    } finally { setCScanning(false); setOcrPct(null); }
   }
 
   async function saveComplete(e: React.FormEvent) {
@@ -241,6 +218,22 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
     await onChanged();
   }
 
+  async function removeMany(target: string[] | "all") {
+    const list = target === "all" ? entries : entries.filter((e) => target.includes(e.id));
+    const withOwnExpense = list.filter((e) => e.transactionId && e.source !== "transaction").length;
+    const q = withOwnExpense
+      ? t("Delete {n} refuels? {m} expense transactions created with them are deleted too; refuels linked from Transactions keep their transaction.", { n: list.length, m: withOwnExpense })
+      : t("Delete {n} refuels? Linked transactions stay in Transactions.", { n: list.length });
+    if (!confirm(q)) return;
+    setBulkBusy(true); setMsg(null);
+    try {
+      const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(vehicle.id)}/fuel`, target);
+      setMsg(err ? { ok: false, text: t(err) } : { ok: true, text: t("{n} refuels deleted.", { n: list.length }) });
+      sel.clear();
+      await onChanged();
+    } finally { setBulkBusy(false); }
+  }
+
   const odoLow = lastKm !== null && odo.trim() !== "" && Number(odo.replace(/\D/g, "")) < lastKm;
 
   return (
@@ -249,20 +242,18 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
         <div>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">⛽ {t("Refuels")}</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            {scanEnabled ? t("Type it in or take a photo of the receipt — values are filled in for you to check.") : t("Add each refuel with liters and total paid.")}
+            {t("Type it in, import the PDF invoice or take a photo of the receipt — values are filled in for you to check.")}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {scanEnabled && (
-            <>
-              <button onClick={() => photoRef.current?.click()} disabled={scanning} className={btnCls}>
-                {scanning ? t("Reading receipt…") : `📷 ${t("Scan receipt")}`}
-              </button>
-              <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
-            </>
-          )}
+          <button onClick={() => photoRef.current?.click()} disabled={scanning} className={btnCls}>
+            {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Scan receipt")}`}
+          </button>
+          <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
+          <button onClick={() => pdfRef.current?.click()} disabled={scanning} className={ghostCls}>📄 {t("Import invoice (PDF)")}</button>
+          <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
           <button onClick={openLink} className={ghostCls}>🔗 {t("Import from Transactions")}</button>
-          <button onClick={openForm} className={scanEnabled ? ghostCls : btnCls}>+ {t("Add refuel")}</button>
+          <button onClick={openForm} className={ghostCls}>+ {t("Add refuel")}</button>
         </div>
       </div>
 
@@ -339,15 +330,15 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="fuel-date" className={labelCls}>{t("Date")}</label>
-              <input id="fuel-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={`${inputCls} w-full`} />
+              <input id="fuel-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
             </div>
             <div>
               <label htmlFor="fuel-l" className={labelCls}>{t("Liters")}</label>
-              <input id="fuel-l" inputMode="decimal" required value={lit} onChange={(e) => setLit(e.target.value)} placeholder="42,5" className={`${inputCls} w-full`} />
+              <input id="fuel-l" inputMode="decimal" required value={lit} onChange={(e) => setLit(e.target.value)} placeholder="42,5" className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
             </div>
             <div>
               <label htmlFor="fuel-total" className={labelCls}>{t("Total paid (€)")}</label>
-              <input id="fuel-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${inputCls} w-full`} />
+              <input id="fuel-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
               {perLiter !== null && <p className={`text-xs mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-600" : "text-slate-400"}`}>{eur(perLiter)}/L</p>}
             </div>
             <div>
@@ -357,7 +348,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
             </div>
             <div className="col-span-2">
               <label htmlFor="fuel-station" className={labelCls}>{t("Station")} <span className="font-normal text-slate-400">{t("(optional)")}</span></label>
-              <input id="fuel-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={`${inputCls} w-full`} />
+              <input id="fuel-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
             </div>
           </div>
 
@@ -386,13 +377,15 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           </div>
 
           <div className="flex gap-2">
-            <button type="submit" disabled={saving || scanning} className={btnCls}>{saving ? t("Saving…") : t("Save refuel")}</button>
+            <button type="submit" disabled={saving || scanning} className={btnCls}>{saving ? t("Saving…") : fromReceipt ? `✓ ${t("Confirm and save")}` : t("Save refuel")}</button>
             <button type="button" onClick={() => setOpen(false)} className={ghostCls}>{t("Cancel")}</button>
           </div>
         </form>
       )}
 
       <div className={`${cardCls} overflow-hidden`}>
+        <BulkBar t={t} total={entries.length} selectedCount={sel.selected.size} busy={bulkBusy}
+          onDeleteSelected={() => void removeMany([...sel.selected])} onDeleteAll={() => void removeMany("all")} onClear={sel.clear} />
         {entries.length === 0 ? (
           <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No refuels yet.")}</p>
         ) : (
@@ -400,6 +393,10 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
             <table className="w-full text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
                 <tr>
+                  <th className="pl-4 pr-1 py-2 w-8">
+                    <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sel.allSelected}
+                      ref={(el) => { if (el) el.indeterminate = sel.someSelected; }} onChange={sel.toggleAll} />
+                  </th>
                   <th className="px-4 py-2 text-left font-semibold">{t("Date")}</th>
                   <th className="px-4 py-2 text-left font-semibold">{t("Station")}</th>
                   <th className="px-4 py-2 text-right font-semibold">{t("Liters")}</th>
@@ -412,7 +409,10 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
               <tbody>
                 {entries.map((f) => (
                   <Fragment key={f.id}>
-                  <tr className="group border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                  <tr className={`border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${sel.selected.has(f.id) ? "bg-emerald-50/60 dark:bg-emerald-950/20" : ""}`}>
+                    <td className="pl-4 pr-1 py-1">
+                      <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sel.selected.has(f.id)} onChange={() => sel.toggle(f.id)} />
+                    </td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       {dateOnly(f.date)}
                       {f.source === "receipt" && <span title={t("Read from a receipt")} className="ml-1">📷</span>}
@@ -429,20 +429,20 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                       {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-600">✓</span>}
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap">
-                      <button onClick={() => openComplete(f)} title={t("Edit")} aria-label={t("Edit")} className="p-1 text-slate-400 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity">✎</button>
-                      <button onClick={() => remove(f)} title={t("Delete")} aria-label={t("Delete")} className="p-1 text-slate-400 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity">✕</button>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">
+                      <IconButton kind="edit" label={t("Edit")} onClick={() => openComplete(f)} />
+                      <IconButton kind="delete" label={t("Delete")} onClick={() => void remove(f)} />
                     </td>
                   </tr>
                   {completing?.id === f.id && (
                     <tr className="bg-slate-50 dark:bg-slate-800/40">
-                      <td colSpan={7} className="px-4 py-3">
+                      <td colSpan={8} className="px-4 py-3">
                         <form onSubmit={saveComplete} className="space-y-3">
                           <p className="text-xs text-slate-500">{t("Refuel of {date} · {amount}", { date: dateOnly(f.date), amount: eur(f.totalCost) })}</p>
                           <div className="flex items-end gap-2 flex-wrap">
                             <div>
                               <label htmlFor="c-lit" className={labelCls}>{t("Liters")}</label>
-                              <input id="c-lit" inputMode="decimal" required autoFocus value={cLit} onChange={(e) => setCLit(e.target.value)} placeholder="42,5" className={`${inputCls} w-28`} />
+                              <input id="c-lit" inputMode="decimal" required autoFocus value={cLit} onChange={(e) => setCLit(e.target.value)} placeholder="42,5" className={`${inputCls} w-28 ${cFromReceipt ? "ring-2 ring-amber-400" : ""}`} />
                             </div>
                             <div>
                               <label htmlFor="c-odo" className={labelCls}>{t("Odometer (km)")}</label>
@@ -456,15 +456,13 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                           </div>
                           {cMsg && <p className={`text-xs ${cMsg.ok ? "text-emerald-600" : "text-amber-600"}`}>{cMsg.text}</p>}
                           <div className="flex gap-2 flex-wrap">
-                            <button type="submit" disabled={cSaving || cScanning} className={btnCls}>{cSaving ? t("Saving…") : t("Save")}</button>
-                            {scanEnabled && (
-                              <>
-                                <button type="button" onClick={() => completePhotoRef.current?.click()} disabled={cScanning} className={ghostCls}>
-                                  {cScanning ? t("Reading receipt…") : `📷 ${t("Receipt photo")}`}
-                                </button>
-                                <input ref={completePhotoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scanForEntry(e.target.files?.[0])} />
-                              </>
-                            )}
+                            <button type="submit" disabled={cSaving || cScanning} className={btnCls}>{cSaving ? t("Saving…") : cFromReceipt ? `✓ ${t("Confirm and save")}` : t("Save")}</button>
+                            <button type="button" onClick={() => completePhotoRef.current?.click()} disabled={cScanning} className={ghostCls}>
+                              {cScanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Receipt photo")}`}
+                            </button>
+                            <input ref={completePhotoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scanForEntry(e.target.files?.[0])} />
+                            <button type="button" onClick={() => completePdfRef.current?.click()} disabled={cScanning} className={ghostCls}>📄 {t("Invoice (PDF)")}</button>
+                            <input ref={completePdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void scanForEntry(e.target.files?.[0])} />
                             <button type="button" onClick={() => setCompleting(null)} className={ghostCls}>{t("Cancel")}</button>
                           </div>
                         </form>

@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import { btnCls, cardCls, dateInputToIso, dateOnly, inputCls, labelCls, num, toDateInput, type Reading, type Vehicle } from "./shared";
+import {
+  btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateInputToIso, dateOnly, IconButton, inputCls, labelCls, num, toDateInput,
+  useSelection, type Reading, type Vehicle,
+} from "./shared";
 
 interface Props {
   vehicle: Vehicle;
@@ -18,6 +21,8 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
   const [kmValue, setKmValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sel = useSelection(useMemo(() => readings.map((r) => r.id), [readings]));
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const value = Number(kmValue.replace(/\D/g, ""));
   const low = lastKm !== null && kmValue.trim() !== "" && value < lastKm;
@@ -38,8 +43,21 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
   }
 
   async function remove(id: string) {
+    if (!confirm(t("Delete this odometer reading?"))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/odometer?readingId=${encodeURIComponent(id)}`, { method: "DELETE" });
     await onChanged();
+  }
+
+  async function removeMany(target: string[] | "all") {
+    const n = target === "all" ? readings.length : target.length;
+    if (!confirm(t("Delete {n} odometer readings?", { n }))) return;
+    setBulkBusy(true); setError(null);
+    try {
+      const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(vehicle.id)}/odometer`, target);
+      if (err) setError(t(err));
+      sel.clear();
+      await onChanged();
+    } finally { setBulkBusy(false); }
   }
 
   return (
@@ -63,17 +81,20 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
       {error && <p className="text-xs text-red-500">{error}</p>}
 
       {readings.length > 0 && (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm max-h-56 overflow-y-auto">
-          {readings.map((r) => (
-            <li key={r.id} className="group flex items-center justify-between py-2 text-slate-700 dark:text-slate-300">
-              <span>{dateOnly(r.date)}</span>
-              <span className="flex items-center gap-3">
+        <div className="-mx-5 border-t border-slate-100 dark:border-slate-800">
+          <BulkBar t={t} total={readings.length} selectedCount={sel.selected.size} busy={bulkBusy}
+            onDeleteSelected={() => void removeMany([...sel.selected])} onDeleteAll={() => void removeMany("all")} onClear={sel.clear} />
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm max-h-80 overflow-y-auto px-5">
+            {readings.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-1 text-slate-700 dark:text-slate-300">
+                <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sel.selected.has(r.id)} onChange={() => sel.toggle(r.id)} />
+                <span className="flex-1">{dateOnly(r.date)}</span>
                 <span className="tabular-nums font-medium">{num(r.km, 0)} km</span>
-                <button onClick={() => remove(r.id)} title={t("Delete")} aria-label={t("Delete")} className="text-slate-400 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity">✕</button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                <IconButton kind="delete" label={t("Delete")} onClick={() => void remove(r.id)} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -1,0 +1,89 @@
+"use client";
+
+import { parseFuelInvoiceText, type FuelInvoice } from "@/lib/vehicles/fuelInvoice";
+
+/**
+ * Reads a fuel receipt/invoice chosen by the user and returns the values to pre-fill the refuel form.
+ * - Photo → OCR in the browser with Tesseract (Portuguese). The image never leaves the device.
+ * - PDF   → sent to /api/vehicles/receipt, which reads its text layer on our own server.
+ * Error messages are English UI keys (translated by the caller with t()).
+ */
+
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+const MAX_PDF_BYTES = 4 * 1024 * 1024;
+const OCR_MAX_SIDE = 2000;
+
+export const isPdfFile = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+
+export type ReceiptResult = { ok: true; data: FuelInvoice } | { ok: false; error: string };
+
+async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** Scales to ~2000px and converts to high-contrast grayscale, which helps OCR on thermal receipts. */
+async function prepareForOcr(file: File): Promise<HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(2, OCR_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = img.data;
+  const CONTRAST = 1.5;
+  for (let i = 0; i < px.length; i += 4) {
+    const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    const v = Math.max(0, Math.min(255, (lum - 128) * CONTRAST + 128));
+    px[i] = px[i + 1] = px[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** OCR text of a photo. `onProgress` gets 0..1 while recognising. */
+export async function ocrPhoto(file: File, onProgress?: (p: number) => void): Promise<string> {
+  const canvas = await prepareForOcr(file);
+  // Loaded only when needed (~5 MB the first time, then cached by the browser)
+  const { createWorker } = await import("tesseract.js");
+  const worker = await createWorker("por", undefined, {
+    logger: (m: { status: string; progress: number }) => { if (m.status === "recognizing text") onProgress?.(m.progress); },
+  });
+  try {
+    const { data } = await worker.recognize(canvas);
+    return data.text ?? "";
+  } finally {
+    await worker.terminate();
+  }
+}
+
+export async function readReceiptFile(file: File, onProgress?: (p: number) => void): Promise<ReceiptResult> {
+  if (isPdfFile(file)) {
+    if (file.size > MAX_PDF_BYTES) return { ok: false, error: "The PDF is too large (max 4 MB)." };
+    const res = await fetch("/api/vehicles/receipt", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pdf: await fileToBase64(file) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, data: data as FuelInvoice } : { ok: false, error: (data as { error?: string }).error ?? "Unknown error" };
+  }
+
+  if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES)
+    return { ok: false, error: "Choose a PDF invoice or a photo (JPEG, PNG, HEIC…) up to 25 MB." };
+
+  let text: string;
+  try { text = await ocrPhoto(file, onProgress); }
+  catch (e) {
+    console.error("[receipt OCR]", e);
+    return { ok: false, error: "This photo format can't be read by your browser. Try a JPEG or a screenshot." };
+  }
+  const data = parseFuelInvoiceText(text);
+  if (!data) return { ok: false, error: "Couldn't read the fuel values in this photo. Try a sharper photo, straight on and well lit, or type the values." };
+  return { ok: true, data };
+}

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { validateFuel, validateFuelPatch } from "@/lib/vehicles/validate";
+import { parseIds } from "@/lib/vehicles/fuelInvoice";
 
 async function ownedVehicle(id: string, userId: string) {
   const v = await prisma.vehicle.findUnique({ where: { id } });
@@ -128,8 +129,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 }
 
 /**
- * ?entryId=… deletes a refuel. An expense created together with it is deleted too; a transaction
- * that existed before (linked from Transactions) is left untouched — it's only unlinked.
+ * ?entryId=… deletes a refuel; ?all=1 every refuel of the vehicle; body { ids } the selected ones.
+ * An expense created together with a refuel is deleted too; a transaction that existed before
+ * (linked from Transactions) is left untouched — it's only unlinked.
  */
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -137,13 +139,25 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { id } = await params;
   if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const entryId = new URL(request.url).searchParams.get("entryId") ?? "";
-  const entry = entryId ? await prisma.fuelEntry.findUnique({ where: { id: entryId } }) : null;
-  if (!entry || entry.userId !== session.user.id || entry.vehicleId !== id) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const userId = session.user.id;
+  const url = new URL(request.url);
+  const entryId = url.searchParams.get("entryId");
+  const all = url.searchParams.get("all") === "1";
+  const ids = !entryId && !all ? parseIds(await request.json().catch(() => null)) : null;
+  if (!entryId && !all && !ids) return NextResponse.json({ error: "entryId, ids or all=1 required" }, { status: 400 });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.fuelEntry.delete({ where: { id: entry.id } });
-    if (entry.transactionId && entry.source !== "transaction") await tx.transaction.deleteMany({ where: { id: entry.transactionId, userId: session.user.id } });
+  // Only this user's refuels of this vehicle — ids from other vehicles/users are ignored
+  const entries = await prisma.fuelEntry.findMany({
+    where: { vehicleId: id, userId, ...(entryId ? { id: entryId } : ids ? { id: { in: ids } } : {}) },
+    select: { id: true, source: true, transactionId: true },
   });
-  return NextResponse.json({ ok: true });
+  if (entryId && entries.length === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Expenses created together with the refuel go too; pre-existing (linked) transactions stay
+  const ownTx = entries.filter((e) => e.transactionId && e.source !== "transaction").map((e) => e.transactionId as string);
+  await prisma.$transaction([
+    prisma.fuelEntry.deleteMany({ where: { id: { in: entries.map((e) => e.id) }, userId } }),
+    prisma.transaction.deleteMany({ where: { id: { in: ownTx }, userId } }),
+  ]);
+  return NextResponse.json({ ok: true, deleted: entries.length, expensesDeleted: ownTx.length });
 }

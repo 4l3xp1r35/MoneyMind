@@ -9,7 +9,7 @@ import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMonth, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
-import { photoToJpegBase64 } from "@/components/vehicles/FuelPanel";
+import { readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import {
   dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
   type Category, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
@@ -22,7 +22,6 @@ type SheetMode = null | "fuel" | "km" | "charge-expense";
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const CHARGING_CATEGORY_RE = /carreg|charg|el[eé]tric|electric|energ|combust|fuel|ve[ií]cul|vehic|carro|auto|transport/i;
 const NEW_CATEGORY = "__new__";
-const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { weekday: "short", day: "2-digit", month: "short" });
 const shortTime = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" });
@@ -86,8 +85,9 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
 }) {
   const { t } = useI18n();
   const photoRef = useRef<HTMLInputElement>(null);
-  const [scanEnabled, setScanEnabled] = useState(false);
+  const pdfRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
+  const [ocrPct, setOcrPct] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -101,25 +101,18 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
   const [categoryId, setCategoryId] = useState(() => categories.find((c) => FUEL_CATEGORY_RE.test(c.name))?.id ?? NEW_CATEGORY);
   const [walletId, setWalletId] = useState(() => wallets.find((w) => w.isDefault)?.id ?? wallets[0]?.id ?? "");
 
-  useEffect(() => {
-    fetch("/api/vehicles/receipt").then((r) => (r.ok ? r.json() : { enabled: false })).then((d) => setScanEnabled(!!d.enabled)).catch(() => {});
-  }, []);
-
   const perLiter = parseNum(lit) > 0 && parseNum(total) > 0 ? parseNum(total) / parseNum(lit) : null;
   const odoLow = lastKm !== null && odo.trim() !== "" && Number(odo.replace(/\D/g, "")) < lastKm;
 
   async function scan(file: File | undefined) {
     if (photoRef.current) photoRef.current.value = "";
+    if (pdfRef.current) pdfRef.current.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) { setMsg({ ok: false, text: t("Choose a photo (JPEG, PNG, HEIC…) up to 25 MB.") }); return; }
-    setScanning(true); setMsg(null);
+    setScanning(true); setMsg(null); setOcrPct(null);
     try {
-      let image: string;
-      try { image = await photoToJpegBase64(file); }
-      catch { setMsg({ ok: false, text: t("This photo format can't be read by your browser. Try a JPEG or a screenshot.") }); return; }
-      const res = await fetch("/api/vehicles/receipt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
+      const result = await readReceiptFile(file, (p) => setOcrPct(Math.round(p * 100)));
+      if (!result.ok) { setMsg({ ok: false, text: t(result.error) }); return; }
+      const data = result.data;
       if (data.date) setDate(data.date);
       if (data.liters) setLit(String(data.liters));
       if (data.totalCost) setTotal(String(data.totalCost));
@@ -127,7 +120,7 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
       setFromReceipt(true);
       const missing = [!data.liters && t("liters"), !data.totalCost && t("total"), !data.date && t("date")].filter(Boolean);
       setMsg({ ok: missing.length === 0, text: missing.length ? t("Read from the receipt — please fill in: {list}.", { list: missing.join(", ") }) : t("Read from the receipt — check the values before saving.") });
-    } finally { setScanning(false); }
+    } finally { setScanning(false); setOcrPct(null); }
   }
 
   async function save(e: React.FormEvent) {
@@ -157,30 +150,33 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
   return (
     <Sheet onClose={onClose} title={`⛽ ${t("Add refuel")} · ${vehicle.name}`}>
       <form onSubmit={save} className="space-y-4">
-        {scanEnabled && (
-          <>
-            <button type="button" onClick={() => photoRef.current?.click()} disabled={scanning}
-              className="w-full py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-semibold active:bg-slate-700 disabled:opacity-50">
-              {scanning ? t("Reading receipt…") : `📷 ${t("Scan receipt")}`}
-            </button>
-            <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
-          </>
-        )}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => photoRef.current?.click()} disabled={scanning}
+            className="flex-[3] min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-semibold active:bg-slate-700 disabled:opacity-50">
+            {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Scan receipt")}`}
+          </button>
+          <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
+          <button type="button" onClick={() => pdfRef.current?.click()} disabled={scanning}
+            className="flex-[2] min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-sm font-semibold active:bg-slate-700 disabled:opacity-50">
+            📄 {t("Invoice (PDF)")}
+          </button>
+          <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
+        </div>
         {msg && <p className={`text-sm text-center ${msg.ok ? "text-emerald-400" : "text-amber-400"}`}>{msg.text}</p>}
 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="f-l" className={sheetLabelCls}>{t("Liters")}</label>
-            <input id="f-l" inputMode="decimal" required value={lit} onChange={(e) => setLit(e.target.value)} placeholder="42,5" className={`${sheetInputCls} text-lg font-bold`} />
+            <input id="f-l" inputMode="decimal" required value={lit} onChange={(e) => setLit(e.target.value)} placeholder="42,5" className={`${sheetInputCls} text-lg font-bold ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
           </div>
           <div>
             <label htmlFor="f-total" className={sheetLabelCls}>{t("Total paid (€)")}</label>
-            <input id="f-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${sheetInputCls} text-lg font-bold`} />
+            <input id="f-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${sheetInputCls} text-lg font-bold ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
             {perLiter !== null && <p className={`text-xs mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-400" : "text-slate-500"}`}>{eur(perLiter)}/L</p>}
           </div>
           <div>
             <label htmlFor="f-date" className={sheetLabelCls}>{t("Date")}</label>
-            <input id="f-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={sheetInputCls} />
+            <input id="f-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={`${sheetInputCls} ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
           </div>
           <div>
             <label htmlFor="f-odo" className={sheetLabelCls}>{t("Odometer (km)")}</label>
@@ -189,7 +185,7 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
           </div>
           <div className="col-span-2">
             <label htmlFor="f-station" className={sheetLabelCls}>{t("Station")}</label>
-            <input id="f-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={sheetInputCls} />
+            <input id="f-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={`${sheetInputCls} ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
           </div>
         </div>
 
@@ -206,7 +202,7 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
 
         <button type="submit" disabled={saving || scanning}
           className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
-          {saving ? t("Saving…") : t("Save refuel")}
+          {saving ? t("Saving…") : fromReceipt ? `✓ ${t("Confirm and save")}` : t("Save refuel")}
         </button>
       </form>
     </Sheet>
@@ -644,8 +640,9 @@ export default function MobileVehiclesPage() {
                           <p className="text-xs text-slate-500 truncate">{sub}</p>
                         </div>
                         {value && <p className="text-sm font-bold tabular-nums shrink-0 text-red-400">−{value}</p>}
-                        <button onClick={() => setConfirmId(confirmId === id ? null : id)} aria-label={t("Delete")} className="ml-1 p-1.5 rounded-lg text-slate-600 active:text-red-400">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
+                        <button onClick={() => setConfirmId(confirmId === id ? null : id)} aria-label={t("Delete")}
+                          className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-400 active:bg-red-950/50 active:text-red-400">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
                         </button>
                       </div>
                       {confirmId === id && (
@@ -654,8 +651,8 @@ export default function MobileVehiclesPage() {
                             <p className="text-[11px] text-slate-500 text-center">{t("Its expense in Transactions is deleted too.")}</p>
                           )}
                           <div className="flex gap-2">
-                            <button onClick={() => removeItem(item)} className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-bold active:bg-red-600">{t("Delete")}</button>
-                            <button onClick={() => setConfirmId(null)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium active:bg-slate-700">{t("Cancel")}</button>
+                            <button onClick={() => removeItem(item)} className="flex-1 min-h-12 py-3 rounded-xl bg-red-500 text-white text-sm font-bold active:bg-red-600">{t("Delete")}</button>
+                            <button onClick={() => setConfirmId(null)} className="flex-1 min-h-12 py-3 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium active:bg-slate-700">{t("Cancel")}</button>
                           </div>
                         </div>
                       )}

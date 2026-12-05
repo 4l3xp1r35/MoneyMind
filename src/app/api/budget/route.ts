@@ -18,8 +18,10 @@ export async function GET(request: NextRequest) {
 
   // All expense categories for the user
   const categories = await prisma.category.findMany({
-    where: { userId: session.user.id, direction: { in: ["EXPENSE", "BOTH"] } },
+    // Expense-capable categories, without the internal "Transfer" one
+    where: { userId: session.user.id, direction: { in: ["EXPENSE", "BOTH"] }, name: { not: "Transfer" } },
     orderBy: { name: "asc" },
+    include: { group: { select: { id: true, name: true, color: true } } },
   });
 
   // Budgets for this month
@@ -56,6 +58,9 @@ export async function GET(request: NextRequest) {
     return {
       categoryId: cat.id,
       categoryName: cat.name,
+      groupId: cat.group?.id ?? null,
+      groupName: cat.group?.name ?? null,
+      groupColor: cat.group?.color ?? null,
       budgetId: budget?.id ?? null,
       limit,
       spent,

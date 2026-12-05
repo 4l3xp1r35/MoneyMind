@@ -38,8 +38,13 @@ export async function PUT(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { id, name, direction } = await request.json();
+  const { id, name, direction, groupId } = await request.json();
   if (!id || typeof name !== "string" || !name.trim()) return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  // groupId: a group of this user, or null to take the category out of its group
+  if (groupId !== undefined && groupId !== null) {
+    if (typeof groupId !== "string" || !(await prisma.categoryGroup.findFirst({ where: { id: groupId, userId: session.user.id }, select: { id: true } })))
+      return NextResponse.json({ error: "Group not found" }, { status: 404 });
+  }
   if (direction !== undefined && !isCategoryScope(direction)) return NextResponse.json({ error: "Invalid type" }, { status: 400 });
 
   const existing = await prisma.category.findUnique({ where: { id } });
@@ -58,7 +63,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim().slice(0, 100), ...(direction ? { direction } : {}) } });
+    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim().slice(0, 100), ...(direction ? { direction } : {}), ...(groupId !== undefined ? { groupId } : {}) } });
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Category name already exists" }, { status: 409 });

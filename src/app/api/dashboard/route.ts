@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
       portfolioChart: [],
       netWorthChart: [],
       topCategories: [],
+      topGroups: [],
       insights: [],
       recentTransactions: [],
     });
@@ -160,28 +161,49 @@ export async function GET(request: NextRequest) {
     netWorth: Math.max(0, netWorth), // floor at 0 for display clarity
   }));
 
-  // --- Top expense categories this month ---
-  const categoryTotals = await prisma.transaction.groupBy({
+  // --- Expenses this month by category, and by group ("master" category) ---
+  const allCategoryTotals = await prisma.transaction.groupBy({
     by: ["categoryId"],
     where: { userId, isTransfer: false, direction: "EXPENSE", occurredAt: { gte: startOfMonth(now), lte: endOfMonth(now) } },
     _sum: { amount: true },
     orderBy: { _sum: { amount: "desc" } },
-    take: 6,
   });
+  const categoryTotals = allCategoryTotals.slice(0, 6);
 
-  const categoryIds = categoryTotals.map((c) => c.categoryId);
-  const categories  = await prisma.category.findMany({
-    where: { id: { in: categoryIds } },
-    select: { id: true, name: true },
+  const categories = await prisma.category.findMany({
+    where: { userId, id: { in: allCategoryTotals.map((c) => c.categoryId) } },
+    select: { id: true, name: true, group: { select: { id: true, name: true, color: true } } },
   });
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const catMap = Object.fromEntries(categories.map((c) => [c.id, c.name]));
 
-  const totalExpenses = categoryTotals.reduce((s, c) => s + Number(c._sum.amount ?? 0), 0);
+  const totalExpenses = allCategoryTotals.reduce((s, c) => s + Number(c._sum.amount ?? 0), 0);
+  const pct = (n: number) => (totalExpenses > 0 ? Math.round((n / totalExpenses) * 100) : 0);
   const topCategories = categoryTotals.map((c) => ({
     name:       catMap[c.categoryId] ?? "Unknown",
     amount:     Number(c._sum.amount ?? 0),
-    percentage: totalExpenses > 0 ? Math.round((Number(c._sum.amount ?? 0) / totalExpenses) * 100) : 0,
+    percentage: pct(Number(c._sum.amount ?? 0)),
   }));
+
+  // Categories in a group are added up under the group; the others stand on their own
+  const groupMap = new Map<string, { name: string; color: string | null; isGroup: boolean; amount: number; children: { name: string; amount: number }[] }>();
+  for (const c of allCategoryTotals) {
+    const amount = Number(c._sum.amount ?? 0);
+    const cat = catById.get(c.categoryId);
+    const key = cat?.group ? `g:${cat.group.id}` : `c:${c.categoryId}`;
+    const entry = groupMap.get(key) ?? { name: cat?.group?.name ?? cat?.name ?? "Unknown", color: cat?.group?.color ?? null, isGroup: !!cat?.group, amount: 0, children: [] };
+    entry.amount += amount;
+    entry.children.push({ name: cat?.name ?? "Unknown", amount });
+    groupMap.set(key, entry);
+  }
+  const grouped = [...groupMap.values()].sort((a, b) => b.amount - a.amount);
+  // Keep the chart readable: top 7 slices, the rest as "Other"
+  const topGroups = grouped.slice(0, 7).map((g) => ({ ...g, amount: Math.round(g.amount * 100) / 100, percentage: pct(g.amount) }));
+  const rest = grouped.slice(7);
+  if (rest.length) {
+    const amount = rest.reduce((s, g) => s + g.amount, 0);
+    topGroups.push({ name: "Other", color: "#94a3b8", isGroup: true, amount: Math.round(amount * 100) / 100, percentage: pct(amount), children: rest.map((g) => ({ name: g.name, amount: g.amount })) });
+  }
 
   // --- Spending insights: current vs previous month per category ---
   const prevMonthStart = startOfMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1));
@@ -230,6 +252,7 @@ export async function GET(request: NextRequest) {
     portfolioChart,
     netWorthChart,
     topCategories,
+    topGroups,
     insights,
     recentTransactions,
   });

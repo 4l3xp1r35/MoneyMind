@@ -46,7 +46,7 @@ export function EditableRow({
   }
 
   return (
-    <div className="flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 group">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/50 group">
       {badge && <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${badgeColor}`}>{badge}</span>}
 
       {editing ? (
@@ -58,7 +58,7 @@ export function EditableRow({
           className="flex-1 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
         />
       ) : (
-        <span className="flex-1 text-sm text-slate-700 dark:text-slate-300">{label}</span>
+        <span className="flex-1 min-w-32 text-sm text-slate-700 dark:text-slate-300">{label}</span>
       )}
 
       {error && <span className="text-xs text-red-500">{error}</span>}

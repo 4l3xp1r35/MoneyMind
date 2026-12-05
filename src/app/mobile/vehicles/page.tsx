@@ -10,7 +10,8 @@ import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMonth, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
-import { readReceiptFile } from "@/lib/vehicles/receiptOcr";
+import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
+import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import {
   dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
   type Category, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
@@ -18,7 +19,7 @@ import {
 
 interface Posted { month: string; transactionId: string; amount: number; categoryId: string; walletId: string | null; occurredAt: string }
 
-type SheetMode = null | "fuel" | "km" | "charge-expense";
+type SheetMode = null | "fuel" | "km" | "charge" | "charge-expense";
 
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const CHARGING_CATEGORY_RE = /carreg|charg|el[eé]tric|electric|energ|combust|fuel|ve[ií]cul|vehic|carro|auto|transport/i;
@@ -220,6 +221,22 @@ function KmSheet({ vehicle, month, lastKm, onClose, onSaved }: {
   const [error, setError] = useState<string | null>(null);
   const kmNum = Number(value.replace(/\D/g, ""));
   const low = lastKm !== null && value.trim() !== "" && kmNum < lastKm;
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState<number | null>(null);   // OCR progress 0..100
+  const [fromPhoto, setFromPhoto] = useState<number[] | null>(null); // numbers found, to pick another
+
+  async function scan(file: File | undefined) {
+    if (photoRef.current) photoRef.current.value = "";
+    if (!file) return;
+    setError(null); setReading(0); setFromPhoto(null);
+    try {
+      const res = await readOdometerPhoto(file, lastKm, (p) => setReading(Math.round(p * 100)));
+      if ("error" in res) { setError(t(res.error)); return; }
+      if (res.km === null) { setError(t("No odometer value found in the photo. Try closer, straight on and without glare — or type it.")); return; }
+      setValue(String(res.km));
+      setFromPhoto(res.candidates.filter((n) => n !== res.km));
+    } finally { setReading(null); }
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -238,12 +255,30 @@ function KmSheet({ vehicle, month, lastKm, onClose, onSaved }: {
   return (
     <Sheet onClose={onClose} title={`🛣️ ${t("Odometer")} · ${vehicle.name}`}>
       <form onSubmit={save} className="space-y-4">
-        <div className="flex items-center gap-2 px-4 py-4 rounded-2xl bg-slate-800/60">
+        <button type="button" onClick={() => photoRef.current?.click()} disabled={reading !== null}
+          className="w-full min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-base font-semibold active:bg-slate-700 disabled:opacity-60">
+          {reading !== null ? t("Reading the odometer… {p}%", { p: reading }) : `📷 ${t("Photo of the odometer")}`}
+        </button>
+        <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
+        <div className={`flex items-center gap-2 px-4 py-4 rounded-2xl bg-slate-800/60 ${fromPhoto ? "ring-2 ring-amber-400" : ""}`}>
           <input autoFocus inputMode="numeric" required value={value} onChange={(e) => setValue(e.target.value)}
             placeholder={lastKm !== null ? String(lastKm) : "125000"} aria-label={t("Odometer (km)")}
             className="w-full text-4xl font-bold bg-transparent outline-none text-center text-slate-100 placeholder-slate-700 tabular-nums" />
           <span className="text-2xl font-bold text-slate-500">km</span>
         </div>
+        {fromPhoto && (
+          <div className="text-center space-y-2">
+            <p className="text-sm text-amber-400">{t("Read from the photo — check it before saving.")}</p>
+            {fromPhoto.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <span className="text-sm text-slate-500 self-center">{t("Not this one?")}</span>
+                {fromPhoto.map((n) => (
+                  <button key={n} type="button" onClick={() => setValue(String(n))} className="h-10 px-3 rounded-xl bg-slate-800 text-slate-200 text-base font-semibold tabular-nums active:bg-slate-700">{num(n, 0)}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {lastKm !== null && <p className="text-sm text-center text-slate-500">{t("Last reading: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
         {low && <p className="text-sm text-center text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
         <div>
@@ -673,7 +708,10 @@ export default function MobileVehiclesPage() {
             {meta.fuel && (
               <button onClick={() => { setNotice(null); setSheet("fuel"); }} className={`${actionBtn} bg-amber-500 active:bg-amber-600`}>⛽ {t("Refuel")}</button>
             )}
-            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} bg-slate-700 active:bg-slate-600`}>🛣️ {t("Add km")}</button>
+            {meta.charging && (
+              <button onClick={() => { setNotice(null); setSheet("charge"); }} className={`${actionBtn} bg-sky-600 active:bg-sky-700`}>⚡ {t("Charge")}</button>
+            )}
+            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} bg-slate-700 active:bg-slate-600`}>🛣️ {t("Km")}</button>
           </>
         )}
       </MobileNav>
@@ -681,6 +719,11 @@ export default function MobileVehiclesPage() {
       {active && sheet === "fuel" && (
         <FuelSheet vehicle={active} month={month} lastKm={lastKm} categories={categories} wallets={wallets}
           onCategoryCreated={(c) => setCategories((cs) => [...cs, c])} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
+      )}
+      {active && sheet === "charge" && (
+        <Sheet onClose={() => setSheet(null)} title={`⚡ ${t("Add charging")} · ${active.name}`}>
+          <ManualChargeForm vehicle={active} variant="sheet" onSaved={(m) => void refresh(m)} />
+        </Sheet>
       )}
       {active && sheet === "km" && (
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />

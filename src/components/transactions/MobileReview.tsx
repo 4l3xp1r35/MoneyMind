@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import {
   hasCategory, isLinked, isManualTransfer, isTransferRow, suggestRulePattern, syncPairs,
   type Category, type ReviewRow, type Wallet,
@@ -24,6 +25,8 @@ export interface MobileReviewProps {
   setRows: React.Dispatch<React.SetStateAction<ReviewRow[]>>;
   categories: Category[];
   onCategoryCreated: (c: Category) => void;
+  /** Whole list after renaming / deleting / changing types in "Manage categories" */
+  onCategoriesChanged: (list: Category[]) => void;
   wallets: Wallet[];
   walletOf: (r: ReviewRow) => string;
   transferCatIds: Set<string>;
@@ -143,6 +146,7 @@ export default function MobileReview(p: MobileReviewProps) {
   const [bulkCat, setBulkCat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [triage, setTriage] = useState<number[] | null>(null);
+  const [showCats, setShowCats] = useState(false);
   const selecting = picked.size > 0;
 
   // Selection indices refer to positions in `rows`; drop them when the list changes shape
@@ -392,7 +396,8 @@ export default function MobileReview(p: MobileReviewProps) {
       {editing !== null && rows[editing] && (
         <EditorSheet i={editing} r={rows[editing]} t={t} p={p} onClose={() => setEditing(null)}
           assignCategory={assignCategory} assignTransfer={assignTransfer} patch={patch} createCategory={createCategory}
-          onRemove={() => { removeRows(new Set([editing])); setEditing(null); }} />
+          onRemove={() => { removeRows(new Set([editing])); setEditing(null); }}
+          onManageCategories={() => setShowCats(true)} />
       )}
 
       {/* Bulk category picker */}
@@ -412,6 +417,10 @@ export default function MobileReview(p: MobileReviewProps) {
       {showSettings && (
         <BottomSheet onClose={() => setShowSettings(false)} title={<p className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Import settings")}</p>}>
           <div className="space-y-5 pb-2">
+            <button onClick={() => { setShowSettings(false); setShowCats(true); }}
+              className="w-full flex items-center gap-3 h-14 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-left text-base font-semibold text-slate-700 dark:text-slate-200">
+              🏷️ <span className="flex-1">{t("Manage categories")}</span> ›
+            </button>
             {p.settings}
             {p.statement && (
               <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-4 py-3 space-y-2">
@@ -425,6 +434,10 @@ export default function MobileReview(p: MobileReviewProps) {
             )}
           </div>
         </BottomSheet>
+      )}
+
+      {showCats && (
+        <CategoryManagerSheet categories={p.categories} onChange={(list) => p.onCategoriesChanged(list as Category[])} onClose={() => setShowCats(false)} />
       )}
 
       {/* Quick categorize */}
@@ -547,8 +560,8 @@ function RuleToggle({ on, setOn, pattern, setPattern, t, label }: { on: boolean;
 
 // ── editor sheet ────────────────────────────────────────────────────────────
 
-function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patch, createCategory, onRemove }: {
-  i: number; r: ReviewRow; t: T; p: MobileReviewProps; onClose: () => void;
+function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patch, createCategory, onRemove, onManageCategories }: {
+  i: number; r: ReviewRow; t: T; p: MobileReviewProps; onClose: () => void; onManageCategories: () => void;
   assignCategory: (i: number, id: string) => void; assignTransfer: (i: number, wid: string) => void;
   patch: (i: number, f: (r: ReviewRow) => ReviewRow) => void;
   createCategory: (name: string, d: Dir) => Promise<Category | null>; onRemove: () => void;
@@ -654,6 +667,9 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             {r.rule && r.categoryId && <p className="text-xs text-emerald-600 dark:text-emerald-400 mb-2">⚡ {t("Auto: description contains \"{0}\"", { 0: r.rule })}</p>}
             <CategoryGrid categories={cats} selectedId={r.categoryId} onPick={(c) => assignCategory(i, c.id)} />
             <NewCategory direction={r.direction} t={t} onCreate={async (name) => { const c = await createCategory(name, r.direction); if (c) assignCategory(i, c.id); }} />
+            <button type="button" onClick={onManageCategories} className="mt-2 w-full h-11 rounded-xl text-sm font-semibold text-slate-500 active:bg-slate-100 dark:active:bg-slate-800">
+              ✎ {t("Rename or delete categories")}
+            </button>
             {r.link && (
               <button onClick={() => patch(i, (x) => ({ ...x, linkOn: true, selected: true }))}
                 className="mt-3 w-full min-h-12 px-4 py-2 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 text-sm font-semibold text-indigo-700 dark:text-indigo-300 text-left">

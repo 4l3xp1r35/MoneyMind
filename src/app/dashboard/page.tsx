@@ -6,7 +6,7 @@ import StatCard from "@/components/dashboard/StatCard";
 import IncomeExpenseChart from "@/components/dashboard/IncomeExpenseChart";
 import PortfolioChart from "@/components/dashboard/PortfolioChart";
 import NetWorthChart from "@/components/dashboard/NetWorthChart";
-import TopCategoriesChart from "@/components/dashboard/TopCategoriesChart";
+import TopCategoriesChart, { type GroupData } from "@/components/dashboard/TopCategoriesChart";
 import AssetAllocationChart from "@/components/dashboard/AssetAllocationChart";
 import RecentTransactions from "@/components/dashboard/RecentTransactions";
 import { useLivePrices } from "@/hooks/useLivePrices";
@@ -30,6 +30,7 @@ interface DashboardData {
   portfolioChart: { month: string; invested: number }[];
   netWorthChart: { month: string; netWorth: number }[];
   topCategories: { name: string; amount: number; percentage: number }[];
+  topGroups?: GroupData[];
   insights: { category: string; current: number; previous: number; delta: number }[];
   recentTransactions: {
     id: string; description: string; amount: number;
@@ -237,7 +238,7 @@ export default function DashboardPage() {
           {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-64 animate-pulse" /> : <IncomeExpenseChart data={data?.monthlyChart ?? []} />}
         </div>
         <div>
-          {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-64 animate-pulse" /> : <TopCategoriesChart data={data?.topCategories ?? []} />}
+          {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-64 animate-pulse" /> : <TopCategoriesChart data={data?.topCategories ?? []} groups={data?.topGroups ?? []} />}
         </div>
       </div>
 

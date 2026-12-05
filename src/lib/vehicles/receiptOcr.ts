@@ -87,3 +87,57 @@ export async function readReceiptFile(file: File, onProgress?: (p: number) => vo
   if (!data) return { ok: false, error: "Couldn't read the fuel values in this photo. Try a sharper photo, straight on and well lit, or type the values." };
   return { ok: true, data };
 }
+
+// ── odometer photo ───────────────────────────────────────────────────────────
+
+export interface OdometerRead { km: number | null; candidates: number[] }
+
+/**
+ * Picks the odometer value among the numbers OCR found on a dashboard photo.
+ * With a previous reading, the closest value at or above it (within 30 000 km) wins —
+ * that filters out the trip meter, range, speed or clock. Otherwise the largest plausible number.
+ */
+export function pickOdometer(numbers: number[], lastKm: number | null): number | null {
+  const plausible = [...new Set(numbers)].filter((n) => n >= 10 && n <= 2_000_000);
+  if (plausible.length === 0) return null;
+  if (lastKm !== null) {
+    const ahead = plausible.filter((n) => n >= lastKm && n - lastKm <= 30_000).sort((a, b) => a - b);
+    if (ahead.length) return ahead[0];
+  }
+  return plausible.sort((a, b) => b - a)[0];
+}
+
+/** Numbers in OCR text; "123 456" / "123.456" count as one number, decimals (trip "123.4") are dropped. */
+export function numbersFromText(text: string): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(/\d{1,3}(?:[ .]\d{3})+|\d+/g)) {
+    const raw = m[0];
+    const n = Number(raw.replace(/[ .]/g, ""));
+    if (Number.isFinite(n)) out.push(n);
+  }
+  return out;
+}
+
+/** OCR of an odometer photo, in the browser (the photo never leaves the phone). */
+export async function readOdometerPhoto(file: File, lastKm: number | null, onProgress?: (p: number) => void): Promise<OdometerRead | { error: string }> {
+  if (!file.type.startsWith("image/") || file.size > MAX_PHOTO_BYTES) return { error: "Choose a photo (JPEG, PNG, HEIC…) up to 25 MB." };
+  try {
+    const canvas = await prepareForOcr(file);
+    const { createWorker, PSM } = await import("tesseract.js");
+    const worker = await createWorker("por", undefined, {
+      logger: (m: { status: string; progress: number }) => { if (m.status === "recognizing text") onProgress?.(m.progress); },
+    });
+    try {
+      // Digits only, scattered on the dashboard
+      await worker.setParameters({ tessedit_char_whitelist: "0123456789 .", tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+      const { data } = await worker.recognize(canvas);
+      const candidates = [...new Set(numbersFromText(data.text ?? ""))].filter((n) => n >= 10 && n <= 2_000_000).sort((a, b) => b - a).slice(0, 6);
+      return { km: pickOdometer(candidates, lastKm), candidates };
+    } finally {
+      await worker.terminate();
+    }
+  } catch (e) {
+    console.error("[odometer OCR]", e);
+    return { error: "This photo format can't be read by your browser. Try a JPEG or a screenshot." };
+  }
+}

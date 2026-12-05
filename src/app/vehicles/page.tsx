@@ -9,6 +9,7 @@ import { ChargingImportError, parseChargingExport, type ChargingExport } from "@
 import SpendingChart, { type MonthSpend } from "@/components/vehicles/SpendingChart";
 import FuelPanel from "@/components/vehicles/FuelPanel";
 import OdometerPanel from "@/components/vehicles/OdometerPanel";
+import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import {
   btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateTime, IconButton, useSelection, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
   monthLabel, num, odometerPoints, SafeStat as Stat, toDateInput,
@@ -43,7 +44,6 @@ export default function VehiclesPage() {
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEnergy, setNewEnergy] = useState<Energy>("ELECTRIC");
-  const [newPrice, setNewPrice] = useState("");
   const [creating, setCreating] = useState(false);
 
   // price editing
@@ -57,6 +57,7 @@ export default function VehiclesPage() {
   const [preview, setPreview] = useState<(ChargingExport & { fileName: string }) | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showManualCharge, setShowManualCharge] = useState(false);
   const sessionSel = useSelection(useMemo(() => sessions.map((s) => s.id), [sessions]));
   const [deletingSessions, setDeletingSessions] = useState(false);
 
@@ -112,11 +113,12 @@ export default function VehiclesPage() {
     try {
       const res = await fetch("/api/vehicles", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName, energy: newEnergy, kwhPrice: ENERGY_META[newEnergy].charging ? newPrice || 0 : 0 }),
+        // The price per kWh is set later, in the vehicle's charging settings
+        body: JSON.stringify({ name: newName, energy: newEnergy }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setNotice({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
-      setShowNew(false); setNewName(""); setNewPrice("");
+      setShowNew(false); setNewName("");
       await loadVehicles();
       setActiveId(data.id);
     } finally { setCreating(false); }
@@ -310,7 +312,7 @@ export default function VehiclesPage() {
       {(showNew || vehicles.length === 0) && (
         <form onSubmit={createVehicle} className={`${cardCls} p-5 space-y-4`}>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{vehicles.length === 0 ? t("Add your first vehicle") : t("New vehicle")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="veh-name" className={labelCls}>{t("Name")}</label>
               <input id="veh-name" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={60} required placeholder={t("e.g. Tesla Model 3")} className={`${inputCls} w-full`} />
@@ -321,12 +323,6 @@ export default function VehiclesPage() {
                 {ENERGIES.map((en) => <option key={en} value={en}>{ENERGY_META[en].icon} {t(ENERGY_META[en].label)}</option>)}
               </select>
             </div>
-            {ENERGY_META[newEnergy].charging && (
-              <div>
-                <label htmlFor="veh-price" className={labelCls}>{t("Price per kWh (€)")}</label>
-                <input id="veh-price" inputMode="decimal" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="0.18" className={`${inputCls} w-full`} />
-              </div>
-            )}
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={creating || !newName.trim()} className={btnCls}>{creating ? t("Creating…") : t("Create")}</button>
@@ -370,6 +366,25 @@ export default function VehiclesPage() {
           {/* ── Overview ── */}
           {tab === "overview" && (
             <div className="space-y-6">
+              {/* All registered vehicles, by type and in alphabetical order */}
+              <div className={`${cardCls} p-4`}>
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">{t("Your vehicles")} · {vehicles.length}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {ENERGIES.filter((en) => vehicles.some((v) => v.energy === en)).map((en) => (
+                    <div key={en}>
+                      <p className="text-xs font-medium text-slate-500 mb-1.5">{ENERGY_META[en].icon} {t(ENERGY_META[en].label)}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {vehicles.filter((v) => v.energy === en).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((v) => (
+                          <button key={v.id} onClick={() => setActiveId(v.id)}
+                            className={`px-3 py-1.5 rounded-full text-sm transition-colors ${v.id === activeId ? "bg-emerald-500 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"}`}>
+                            {v.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Stat label={t("Total cost")} value={eur(totalCost)} accent
                   sub={meta.charging && meta.fuel ? `⚡ ${eur(chargingCost)} · ⛽ ${eur(fuelCost)}` : undefined} />
@@ -512,13 +527,25 @@ export default function VehiclesPage() {
                   </div>
                   <p className="text-xs text-slate-400 mt-1">{t("Costs below are calculated with this price.")}</p>
                 </div>
-                <div>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => setShowManualCharge((v) => !v)} className={ghostCls}>+ {t("Add charging")}</button>
                   <button onClick={() => fileRef.current?.click()} disabled={parsing || importing} className={btnCls}>
                     {parsing ? t("Reading file…") : `📥 ${t("Import charger file (.xlsx)")}`}
                   </button>
                   <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
                 </div>
               </div>
+
+              {showManualCharge && (
+                <div className={`${cardCls} p-5 space-y-3`}>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">⚡ {t("Add charging")}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{t("For charges outside your charger's export — e.g. at work or a public station.")}</p>
+                  </div>
+                  <ManualChargeForm vehicle={active} onCancel={() => setShowManualCharge(false)}
+                    onSaved={(msg) => { setShowManualCharge(false); setNotice({ ok: true, text: msg }); void refresh(); }} />
+                </div>
+              )}
 
               {preview && (
                 <div className={`${cardCls} p-5 space-y-3 border-emerald-300 dark:border-emerald-800`}>

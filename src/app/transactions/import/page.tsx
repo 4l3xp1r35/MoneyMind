@@ -1193,6 +1193,7 @@ export default function ImportPage() {
           setRows={setReviewRows}
           categories={categories}
           onCategoryCreated={(c) => setCategories((prev) => [...prev, c])}
+          onCategoriesChanged={setCategories}
           wallets={wallets}
           walletOf={(r) => walletOf(r)}
           transferCatIds={transferCatIds}

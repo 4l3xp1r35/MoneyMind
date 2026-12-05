@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import type { CategoryScope } from "@/lib/categories";
 
-export interface ManagedCategory { id: string; name: string; direction: CategoryScope }
+export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null }
+export interface CategoryGroup { id: string; name: string; color: string; categoryIds: string[] }
+
+const GROUP_COLORS = ["#6366f1", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#a855f7", "#ec4899", "#64748b"];
+const NEW_GROUP = "__new_group__";
 
 /**
  * List of categories with search, type filter, rename, "expense / income / both" switch, delete and add.
@@ -23,6 +27,53 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   const [scopeFilter, setScopeFilter] = useState<"ALL" | CategoryScope>("ALL");
   const [newScope, setNewScope] = useState<CategoryScope>("EXPENSE");
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [groups, setGroups] = useState<CategoryGroup[]>([]);
+  const [editingGroup, setEditingGroup] = useState<CategoryGroup | null>(null);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [groupError, setGroupError] = useState<string | null>(null);
+
+  const loadGroups = useCallback(async () => {
+    const res = await fetch("/api/category-groups");
+    if (res.ok) setGroups(await res.json());
+  }, []);
+  useEffect(() => { void loadGroups(); }, [loadGroups]);
+
+  async function createGroup(name: string): Promise<CategoryGroup | null> {
+    setGroupError(null);
+    const color = GROUP_COLORS[groups.length % GROUP_COLORS.length];
+    const res = await fetch("/api/category-groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, color }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { setGroupError(t(data.error ?? "Failed")); return null; }
+    await loadGroups();
+    return data as CategoryGroup;
+  }
+  async function saveGroup(g: CategoryGroup) {
+    setGroupError(null);
+    const res = await fetch("/api/category-groups", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: g.id, name: g.name, color: g.color }) });
+    if (!res.ok) { setGroupError(t((await res.json().catch(() => ({}))).error ?? "Failed")); return; }
+    setEditingGroup(null);
+    await loadGroups();
+  }
+  async function deleteGroup(g: CategoryGroup) {
+    if (!confirm(t("Delete the group \"{name}\"? Its categories are kept.", { name: g.name }))) return;
+    await fetch(`/api/category-groups?id=${encodeURIComponent(g.id)}`, { method: "DELETE" });
+    setEditingGroup(null);
+    await Promise.all([loadGroups(), reload()]);
+  }
+  async function setGroup(c: ManagedCategory, value: string) {
+    let groupId: string | null = value || null;
+    if (value === NEW_GROUP) {
+      const name = window.prompt(t("Name of the new group (e.g. Home, Car, Leisure):"))?.trim();
+      if (!name) return;
+      const g = await createGroup(name);
+      if (!g) return;
+      groupId = g.id;
+    }
+    onChange(categories.map((x) => (x.id === c.id ? { ...x, groupId } : x)));
+    const res = await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, groupId }) });
+    if (!res.ok) flashError(c.id, (await res.json().catch(() => ({}))).error ?? "Failed");
+    await Promise.all([reload(), loadGroups()]);
+  }
 
   async function reload() {
     const res = await fetch("/api/category");
@@ -80,6 +131,44 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
 
   return (
     <div className="space-y-4">
+      {/* Groups ("master" categories used to sum categories in charts) */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+        <div>
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Groups")}</p>
+          <p className="text-xs text-slate-400">{t("Put several categories under one group (e.g. Home = Water + Electricity + Rent). The dashboard chart then shows the group total.")}</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {groups.map((g) => (
+            <button key={g.id} type="button" onClick={() => setEditingGroup(editingGroup?.id === g.id ? null : { ...g })}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${editingGroup?.id === g.id ? "border-emerald-500" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+              <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
+              <span className="text-slate-700 dark:text-slate-200">{g.name}</span>
+              <span className="text-xs text-slate-400">{g.categoryIds.length}</span>
+            </button>
+          ))}
+          <form onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) void createGroup(newGroupName.trim()).then((g) => { if (g) setNewGroupName(""); }); }} className="inline-flex items-center gap-1">
+            <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} maxLength={60} placeholder={t("New group…")} aria-label={t("New group…")}
+              className="w-36 px-3 py-1.5 text-sm rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            {newGroupName.trim() && <button type="submit" className="px-3 py-1.5 text-sm font-semibold rounded-full bg-emerald-500 text-white">{t("Add")}</button>}
+          </form>
+        </div>
+        {editingGroup && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <input value={editingGroup.name} onChange={(e) => setEditingGroup({ ...editingGroup, name: e.target.value })} maxLength={60} aria-label={t("Name")}
+              className="flex-1 min-w-36 px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <div className="flex gap-1" role="radiogroup" aria-label={t("Colour")}>
+              {GROUP_COLORS.map((col) => (
+                <button key={col} type="button" role="radio" aria-checked={editingGroup.color === col} aria-label={col} onClick={() => setEditingGroup({ ...editingGroup, color: col })}
+                  className={`w-6 h-6 rounded-full ${editingGroup.color === col ? "ring-2 ring-offset-2 ring-slate-500 dark:ring-offset-slate-900" : ""}`} style={{ backgroundColor: col }} />
+              ))}
+            </div>
+            <button type="button" onClick={() => void saveGroup(editingGroup)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-500 text-white">{t("Save")}</button>
+            <button type="button" onClick={() => void deleteGroup(editingGroup)} className="px-3 py-1.5 text-sm rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30">{t("Delete")}</button>
+          </div>
+        )}
+        {groupError && <p className="text-xs text-red-500">{groupError}</p>}
+      </div>
+
       <div className="flex items-center gap-2 flex-wrap">
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("settings.searchCategories")} aria-label={t("settings.searchCategories")}
           className="flex-1 min-w-48 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -97,7 +186,17 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
         {shown.length === 0 && <p className="text-sm text-slate-400 py-3">{q ? t("No matching categories.") : t("No categories yet.")}</p>}
         {shown.map((c) => (
           <EditableRow key={c.id} label={c.name}
-            extra={scopeSwitch(c.direction, (d) => void setScope(c, d), t("Where {name} can be used", { name: c.name }))}
+            extra={
+              <span className="flex flex-wrap items-center justify-end gap-1.5">
+                <select value={c.groupId ?? ""} onChange={(e) => void setGroup(c, e.target.value)} aria-label={t("Group of {name}", { name: c.name })}
+                  className="max-w-36 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="">{t("No group")}</option>
+                  {groups.map((g) => <option key={g.id} value={g.id}>● {g.name}</option>)}
+                  <option value={NEW_GROUP}>+ {t("New group…")}</option>
+                </select>
+                {scopeSwitch(c.direction, (d) => void setScope(c, d), t("Where {name} can be used", { name: c.name }))}
+              </span>
+            }
             onSave={(name) => rename(c, name)}
             onDelete={() => remove(c)}
             deleteError={rowErrors[c.id]}

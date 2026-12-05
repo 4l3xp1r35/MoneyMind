@@ -6,6 +6,7 @@ import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { BarChart, Bar, Cell, XAxis, Tooltip, ResponsiveContainer } from "recharts";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 
 import { useI18n } from "@/components/I18nProvider";
@@ -348,6 +349,16 @@ export default function MobilePage() {
   // "" = all accounts; remembered on this device
   const [walletFilter, setWalletFilter] = useState(() => { try { return localStorage.getItem(WALLET_FILTER_KEY) ?? ""; } catch { return ""; } });
   const [accountSheet, setAccountSheet] = useState(false);
+  const [catSheet, setCatSheet]         = useState(false);
+  // search across all months (debounced)
+  const [searchOpen, setSearchOpen]     = useState(false);
+  const [search, setSearch]             = useState("");
+  const [query, setQuery]               = useState("");
+  const [resultCount, setResultCount]   = useState(0);
+  useEffect(() => {
+    const id = setTimeout(() => setQuery(search.trim().slice(0, 100)), 350);
+    return () => clearTimeout(id);
+  }, [search]);
   const swipe = useMonthSwipe(month, changeMonth);
 
   function chooseWallet(id: string) {
@@ -359,12 +370,14 @@ export default function MobilePage() {
   }
 
   const PAGE_SIZE = 100;
+  // Searching looks through every month; otherwise the list shows the selected month
   const fetchPage = useCallback(async (m: string, p: number) => {
     const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
-    const res = await fetch(`/api/transactions?month=${m}&limit=${PAGE_SIZE}&page=${p}${wq}`);
+    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}`;
+    const res = await fetch(`/api/transactions?${scope}&limit=${PAGE_SIZE}&page=${p}${wq}`);
     if (!res.ok) return null;
-    return res.json() as Promise<{ transactions: Transaction[]; totalPages: number; summary: { income: number; expenses: number } }>;
-  }, [walletFilter]);
+    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
+  }, [walletFilter, query]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -380,6 +393,7 @@ export default function MobilePage() {
         setTransactions(data.transactions ?? []);
         setSummary(data.summary ?? { income: 0, expenses: 0 });
         setTotalPages(data.totalPages || 1);
+        setResultCount(data.total ?? 0);
         setPage(1);
       }
       if (catRes.ok) setCategories(await catRes.json());
@@ -494,7 +508,15 @@ export default function MobilePage() {
             <span className="text-2xl">💰</span>
             <span className="font-bold text-slate-100">{t("MoneyMind")}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button onClick={() => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); }} aria-label={t("Search")}
+              className={`w-11 h-11 rounded-xl flex items-center justify-center ${searchOpen ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-300 active:bg-slate-700"}`}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
+            </button>
+            <button onClick={() => setCatSheet(true)} aria-label={t("Manage categories")}
+              className="w-11 h-11 rounded-xl flex items-center justify-center bg-slate-800 text-slate-300 active:bg-slate-700">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+            </button>
             <Link
               href="/mobile/import"
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold active:bg-slate-700"
@@ -522,6 +544,21 @@ export default function MobilePage() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
         </button>
 
+        {searchOpen && (
+          <div className="mb-3">
+            <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("Search description in every month…")} aria-label={t("Search")}
+              className="w-full px-4 py-3 rounded-2xl bg-slate-800 text-slate-100 text-base placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
+            {query && !loading && (
+              <p className="text-sm text-slate-400 mt-2 px-1">
+                {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
+                {" · "}<span className="text-emerald-400">+€{income.toFixed(2)}</span>{" · "}<span className="text-red-400">−€{expense.toFixed(2)}</span>
+              </p>
+            )}
+          </div>
+        )}
+
+        {!query && (<>
         {/* Month navigation */}
         <div className="mb-3">
           <MonthSwitcher month={month} onChange={changeMonth} />
@@ -546,10 +583,11 @@ export default function MobilePage() {
             </div>
           </div>
         </div>
+        </>)}
       </div>
 
       {/* ── Chart ── */}
-      <MiniChart data={chart} loading={chartLoading} selected={month} onSelect={changeMonth} />
+      {!query && <MiniChart data={chart} loading={chartLoading} selected={month} onSelect={changeMonth} />}
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-4">
@@ -563,7 +601,7 @@ export default function MobilePage() {
           <div className="text-center py-20">
             <div className="text-4xl mb-3">💸</div>
             <p className="text-slate-500 text-base">
-              {isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
+              {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
             {activeWallet && <p className="text-slate-500 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
             <p className="text-slate-600 text-sm mt-1">{t("Tap the buttons below to add one")}</p>
@@ -688,6 +726,10 @@ export default function MobilePage() {
           {t("+ Income")}
         </button>
       </MobileNav>
+
+      {catSheet && (
+        <CategoryManagerSheet categories={categories} onChange={(list) => setCategories(list as Category[])} onClose={() => setCatSheet(false)} />
+      )}
 
       {/* ── Entry Sheet ── */}
       {sheet && (

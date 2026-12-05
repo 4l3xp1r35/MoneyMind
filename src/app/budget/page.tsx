@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import BudgetCard from "@/components/budget/BudgetCard";
 import BudgetModal from "@/components/budget/BudgetModal";
+import BudgetPie from "@/components/budget/BudgetPie";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
+  groupId: string | null;
+  groupName: string | null;
+  groupColor: string | null;
   budgetId: string | null;
   limit: number | null;
   spent: number;
@@ -88,7 +92,7 @@ export default function BudgetPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Budget Planner")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t("Set monthly limits per category")}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{t("Set monthly limits per category — click the chart to plan")}</p>
         </div>
         {/* Month navigator */}
         <div className="flex items-center gap-2">
@@ -140,6 +144,11 @@ export default function BudgetPage() {
         </div>
       )}
 
+      {/* Main view: interactive donut (groups → categories); click to set budgets */}
+      {!loading && items.length > 0 && (
+        <BudgetPie items={items} onEditCategory={(id) => setModalItem(items.find((i) => i.categoryId === id) ?? null)} />
+      )}
+
       {/* Cards grid */}
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -159,7 +168,7 @@ export default function BudgetPage() {
             <BudgetCard
               key={item.categoryId}
               item={item}
-              onEdit={setModalItem}
+              onEdit={(it) => setModalItem(items.find((i) => i.categoryId === it.categoryId) ?? null)}
               onDelete={handleDelete}
             />
           ))}

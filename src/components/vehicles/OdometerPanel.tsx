@@ -64,7 +64,7 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
     <div className={`${cardCls} p-5 space-y-4`}>
       <div>
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">🛣️ {t("Odometer")}</h2>
-        <p className="text-xs text-slate-400 mt-0.5">{t("Add the km now and then (e.g. at the start of each month) to see km per month and cost per km.")}</p>
+        <p className="text-xs text-slate-400 mt-0.5">{t("Add the km every now and then (e.g. at the start of each month) to see km per month and cost per km.")}</p>
       </div>
       <form onSubmit={add} className="flex items-end gap-2 flex-wrap">
         <div>

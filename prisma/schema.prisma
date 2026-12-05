@@ -97,6 +97,7 @@ model User {
   odometerReadings OdometerReading[]
   shoppingItems    ShoppingItem[]
   debts            Debt[]
+  categoryGroups   CategoryGroup[]
 
   @@map("users")
 }
@@ -173,6 +174,10 @@ model Category {
   /// Which transactions can use it: INCOME, EXPENSE or BOTH. The transaction's own
   /// `direction` says whether money came in or went out.
   direction Flow
+
+  /// Optional "master" category used to sum several categories in reports (e.g. Home = Water + Electricity + Rent)
+  groupId String?
+  group   CategoryGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -629,4 +634,23 @@ model Debt {
 
   @@index([userId])
   @@map("debts")
+}
+
+/// Groups categories for reports and charts (e.g. "Home" groups Water, Electricity and Rent).
+/// Transactions keep their own category; the group is only used to sum them up.
+model CategoryGroup {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name  String
+  color String @default("#6366f1")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  categories Category[]
+
+  @@unique([userId, name])
+  @@map("category_groups")
 }

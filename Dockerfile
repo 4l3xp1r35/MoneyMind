@@ -8,8 +8,10 @@ WORKDIR /app
 # Enable pnpm
 RUN corepack enable pnpm
 
-# Install dependencies
+# Install dependencies (pnpm version comes from "packageManager" in package.json).
+# The Prisma schema is needed here: the "postinstall" script runs `prisma generate`.
 COPY package.json pnpm-lock.yaml ./
+COPY prisma ./prisma
 RUN pnpm install --no-frozen-lockfile
 
 # Copy source code

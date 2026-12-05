@@ -17,6 +17,10 @@ interface Category {
   direction: "INCOME" | "EXPENSE";
 }
 
+interface WalletRef { id: string; name: string; icon: string }
+
+interface Wallet extends WalletRef { isDefault: boolean; balance: number }
+
 interface Transaction {
   id: string;
   amount: number;
@@ -24,7 +28,13 @@ interface Transaction {
   description: string | null;
   occurredAt: string;
   category: { id: string; name: string };
+  isTransfer?: boolean;
+  wallet?: WalletRef | null;
+  /** Other account of a transfer */
+  transferPeer?: WalletRef | null;
 }
+
+const WALLET_FILTER_KEY = "mm.mobile.wallet";
 
 interface MonthPoint {
   key: string;   // "YYYY-MM"
@@ -60,11 +70,13 @@ interface SheetProps {
   mode: SheetMode;
   defaultDate: string;
   categories: Category[];
+  wallets: Wallet[];
+  defaultWalletId: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetProps) {
+function EntrySheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved }: SheetProps) {
   const { t } = useI18n();
   const isEdit = mode?.type === "edit";
   const tx = isEdit ? (mode as { type: "edit"; tx: Transaction }).tx : null;
@@ -78,6 +90,8 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
   const [date, setDate]           = useState(
     tx ? tx.occurredAt.slice(0, 10) : defaultDate
   );
+  // Transactions without an account belong to the default one
+  const [walletId, setWalletId] = useState(tx?.wallet?.id ?? (tx ? wallets.find((w) => w.isDefault)?.id : defaultWalletId) ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
 
@@ -109,6 +123,7 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
           categoryId,
           description: description.trim() || null,
           occurredAt: date,
+          ...(walletId ? { walletId } : {}),
         }),
       });
       if (!res.ok) {
@@ -134,7 +149,7 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
       />
 
       {/* sheet */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-slate-900 rounded-t-3xl px-5 pt-4 pb-8 shadow-2xl"
+      <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-slate-900 rounded-t-3xl px-5 pt-4 pb-8 shadow-2xl"
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
         {/* drag handle */}
@@ -180,6 +195,23 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
             }`}
           />
         </div>
+
+        {/* Account */}
+        {wallets.length > 1 && (
+          <div className="mb-4">
+            <label className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Account")}</label>
+            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 no-scrollbar">
+              {wallets.map((w) => (
+                <button key={w.id} type="button" onClick={() => setWalletId(w.id)}
+                  className={`shrink-0 flex items-center gap-2 min-h-12 px-4 rounded-xl text-base font-semibold transition-colors ${
+                    walletId === w.id ? "bg-slate-100 text-slate-900" : "bg-slate-800 text-slate-400"
+                  }`}>
+                  <span className="text-lg">{w.icon}</span>{w.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Category */}
         <div className="mb-3">
@@ -309,19 +341,38 @@ export default function MobilePage() {
   const [page, setPage]                 = useState(1);
   const [totalPages, setTotalPages]     = useState(1);
   const [loadingMore, setLoadingMore]   = useState(false);
+  const [wallets, setWallets]           = useState<Wallet[]>([]);
+  // "" = all accounts; remembered on this device
+  const [walletFilter, setWalletFilter] = useState(() => { try { return localStorage.getItem(WALLET_FILTER_KEY) ?? ""; } catch { return ""; } });
+  const [accountSheet, setAccountSheet] = useState(false);
   const swipe = useMonthSwipe(month, changeMonth);
+
+  function chooseWallet(id: string) {
+    setWalletFilter(id);
+    setAccountSheet(false);
+    setDeleteId(null);
+    try { localStorage.setItem(WALLET_FILTER_KEY, id); } catch { /* private mode */ }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   const PAGE_SIZE = 100;
   const fetchPage = useCallback(async (m: string, p: number) => {
-    const res = await fetch(`/api/transactions?month=${m}&limit=${PAGE_SIZE}&page=${p}`);
+    const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
+    const res = await fetch(`/api/transactions?month=${m}&limit=${PAGE_SIZE}&page=${p}${wq}`);
     if (!res.ok) return null;
     return res.json() as Promise<{ transactions: Transaction[]; totalPages: number; summary: { income: number; expenses: number } }>;
-  }, []);
+  }, [walletFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [data, catRes] = await Promise.all([fetchPage(month, 1), fetch("/api/category")]);
+      const [data, catRes, walletRes] = await Promise.all([fetchPage(month, 1), fetch("/api/category"), fetch("/api/wallets")]);
+      if (walletRes.ok) {
+        const list: Wallet[] = (await walletRes.json()).wallets ?? [];
+        setWallets(list);
+        // A remembered account that no longer exists → back to all accounts
+        if (walletFilter && !list.some((w) => w.id === walletFilter)) chooseWallet("");
+      }
       if (data) {
         setTransactions(data.transactions ?? []);
         setSummary(data.summary ?? { income: 0, expenses: 0 });
@@ -332,7 +383,7 @@ export default function MobilePage() {
     } finally {
       setLoading(false);
     }
-  }, [month, fetchPage]);
+  }, [month, fetchPage, walletFilter]);
 
   async function loadMore() {
     setLoadingMore(true);
@@ -417,6 +468,11 @@ export default function MobilePage() {
     ? new Date().toISOString().slice(0, 10)
     : (() => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; })();
 
+  const activeWallet = wallets.find((w) => w.id === walletFilter) ?? null;
+  const totalBalance = wallets.reduce((s, w) => s + w.balance, 0);
+  const defaultWallet = wallets.find((w) => w.isDefault) ?? wallets[0];
+  const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+
   const grouped = groupByDate(transactions);
   const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
 
@@ -447,6 +503,21 @@ export default function MobilePage() {
             </Link>
           </div>
         </div>
+
+        {/* Account switcher */}
+        <button onClick={() => setAccountSheet(true)}
+          className="w-full flex items-center gap-3 mb-3 px-4 py-3 rounded-2xl bg-slate-800 active:bg-slate-700 text-left">
+          <span className="w-11 h-11 rounded-xl bg-slate-700 flex items-center justify-center text-2xl shrink-0">{activeWallet?.icon ?? "🏦"}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-xs text-slate-400">{t("Account")}</span>
+            <span className="block text-base font-bold text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
+          </span>
+          <span className="text-right shrink-0">
+            <span className="block text-xs text-slate-400">{t("Balance")}</span>
+            <span className={`block text-base font-bold tabular-nums ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-100" : "text-red-400"}`}>{eur(activeWallet?.balance ?? totalBalance)}</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
+        </button>
 
         {/* Month navigation */}
         <div className="mb-3">
@@ -491,6 +562,7 @@ export default function MobilePage() {
             <p className="text-slate-500 text-base">
               {isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
+            {activeWallet && <p className="text-slate-500 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
             <p className="text-slate-600 text-sm mt-1">{t("Tap the buttons below to add one")}</p>
           </div>
         ) : (
@@ -507,20 +579,18 @@ export default function MobilePage() {
                       <div
                         className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-800 transition-colors"
                         onClick={() => {
-                          if (deleteId === tx.id) {
-                            setDeleteId(null);
-                          } else {
-                            setSheet({ type: "edit", tx });
-                          }
+                          if (deleteId === tx.id) setDeleteId(null);
+                          else if (!tx.isTransfer) setSheet({ type: "edit", tx });
                         }}
                       >
                         {/* Icon */}
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
-                          tx.direction === "INCOME"
+                          tx.isTransfer ? "bg-indigo-950/60 text-indigo-300"
+                          : tx.direction === "INCOME"
                             ? "bg-emerald-950/60 text-emerald-400"
                             : "bg-red-950/60 text-red-400"
                         }`}>
-                          {tx.direction === "INCOME" ? "+" : "−"}
+                          {tx.isTransfer ? "⇄" : tx.direction === "INCOME" ? "+" : "−"}
                         </div>
 
                         {/* Info */}
@@ -528,12 +598,23 @@ export default function MobilePage() {
                           <p className="text-base font-medium text-slate-200 truncate">
                             {tx.description ?? tx.category.name}
                           </p>
-                          <p className="text-sm text-slate-500">{tx.category.name}</p>
+                          <p className="text-sm text-slate-500 truncate">
+                            {(() => {
+                              const own = tx.wallet ?? defaultWallet ?? null;
+                              if (tx.isTransfer) {
+                                const from = tx.direction === "EXPENSE" ? own : tx.transferPeer;
+                                const to = tx.direction === "EXPENSE" ? tx.transferPeer : own;
+                                return `${t("Transfer")} · ${from?.icon ?? ""} ${from?.name ?? "?"} → ${to?.icon ?? ""} ${to?.name ?? "?"}`;
+                              }
+                              // With one account selected the account is obvious; otherwise show it
+                              return !walletFilter && own && wallets.length > 1 ? `${tx.category.name} · ${own.icon} ${own.name}` : tx.category.name;
+                            })()}
+                          </p>
                         </div>
 
                         {/* Amount */}
                         <p className={`text-base font-bold tabular-nums shrink-0 ${
-                          tx.direction === "INCOME" ? "text-emerald-400" : "text-red-400"
+                          tx.isTransfer ? "text-slate-300" : tx.direction === "INCOME" ? "text-emerald-400" : "text-red-400"
                         }`}>
                           {tx.direction === "INCOME" ? "+" : "−"}€{tx.amount.toFixed(2)}
                         </p>
@@ -610,9 +691,41 @@ export default function MobilePage() {
           mode={sheet}
           defaultDate={defaultDate}
           categories={categories}
+          wallets={wallets}
+          defaultWalletId={walletFilter || defaultWallet?.id || ""}
           onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); load(); loadChart(); }}
         />
+      )}
+
+      {/* ── Account picker ── */}
+      {accountSheet && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setAccountSheet(false)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] overflow-y-auto bg-slate-900 rounded-t-3xl px-5 pt-4 shadow-2xl"
+            style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+            <div className="w-12 h-1.5 bg-slate-700 rounded-full mx-auto mb-4" />
+            <p className="text-lg font-bold text-slate-100 mb-3">{t("Show transactions from")}</p>
+            <div className="space-y-2">
+              {[{ id: "", icon: "🏦", name: t("All accounts"), balance: totalBalance }, ...wallets].map((w) => {
+                const active = walletFilter === w.id;
+                return (
+                  <button key={w.id || "all"} onClick={() => chooseWallet(w.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors ${active ? "border-emerald-500 bg-emerald-950/30" : "border-transparent bg-slate-800 active:bg-slate-700"}`}>
+                    <span className="w-11 h-11 rounded-xl bg-slate-700 flex items-center justify-center text-2xl shrink-0">{w.icon}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-base font-bold text-slate-100 truncate">{w.name}</span>
+                      {"isDefault" in w && w.isDefault && <span className="block text-xs text-slate-400">{t("Default account")}</span>}
+                    </span>
+                    <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-200" : "text-red-400"}`}>{eur(w.balance)}</span>
+                    {active && <span className="text-emerald-400 text-xl shrink-0">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <Link href="/wallets" className="mt-4 block text-center text-sm font-semibold text-slate-400 py-3">{t("Manage accounts")} ›</Link>
+          </div>
+        </>
       )}
     </div>
   );

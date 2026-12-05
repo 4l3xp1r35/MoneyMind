@@ -881,4 +881,8 @@ export const ptPhrases: Record<string, string> = {
   "{n} transaction left for later still has no category.": "{n} transação deixada para depois ainda não tem categoria.",
   "{n} transactions left for later still have no category.": "{n} transações deixadas para depois ainda não têm categoria.",
   "Settings": "Definições",
+  "Show transactions from": "Mostrar transações de",
+  "Default account": "Conta predefinida",
+  "Manage accounts": "Gerir contas",
+  "Balance": "Saldo",
 };

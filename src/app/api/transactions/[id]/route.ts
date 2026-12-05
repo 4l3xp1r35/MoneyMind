@@ -12,7 +12,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   const { id } = await params;
   const body = await request.json();
-  const { amount, direction, categoryId, typeId, description, occurredAt } = body;
+  const { amount, direction, categoryId, typeId, description, occurredAt, walletId } = body;
 
   // Ensure the transaction belongs to this user
   const existing = await prisma.transaction.findUnique({ where: { id } });
@@ -27,6 +27,18 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId);
   if (ownershipError) return ownershipError;
 
+  // Optional account change: the wallet must be the user's; transfer legs keep their account
+  let walletData: { walletId: string } | Record<string, never> = {};
+  if (walletId !== undefined && walletId !== existing.walletId) {
+    if (existing.isTransfer)
+      return NextResponse.json({ error: "Transfers can't be edited — delete and recreate" }, { status: 400 });
+    if (typeof walletId !== "string" || !walletId)
+      return NextResponse.json({ error: "Invalid walletId" }, { status: 400 });
+    const wallet = await prisma.wallet.findFirst({ where: { id: walletId, userId: session.user.id }, select: { id: true } });
+    if (!wallet) return NextResponse.json({ error: "Wallet not found" }, { status: 404 });
+    walletData = { walletId: wallet.id };
+  }
+
   const updated = await prisma.transaction.update({
     where: { id },
     data: {
@@ -36,6 +48,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       typeId: typeId || null,
       description: description || null,
       occurredAt: occurredAt ? new Date(occurredAt) : existing.occurredAt,
+      ...walletData,
     },
     include: {
       category: { select: { id: true, name: true } },

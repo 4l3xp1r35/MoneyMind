@@ -23,18 +23,12 @@ export async function getOrCreateDefaultWallet(userId: string): Promise<string> 
   }
 }
 
+/** The "Transfer" category (usable for both legs). Kept as { expense, income } for existing callers. */
 export async function getOrCreateTransferCategories(userId: string) {
-  const [expense, income] = await Promise.all([
-    prisma.category.upsert({
-      where: { userId_name_direction: { userId, name: "Transfer", direction: "EXPENSE" } },
-      create: { userId, name: "Transfer", direction: "EXPENSE" },
-      update: {},
-    }),
-    prisma.category.upsert({
-      where: { userId_name_direction: { userId, name: "Transfer", direction: "INCOME" } },
-      create: { userId, name: "Transfer", direction: "INCOME" },
-      update: {},
-    }),
-  ]);
-  return { expense, income };
+  const category = await prisma.category.upsert({
+    where: { userId_name: { userId, name: "Transfer" } },
+    create: { userId, name: "Transfer", direction: "BOTH" },
+    update: { direction: "BOTH" },
+  });
+  return { expense: category, income: category };
 }

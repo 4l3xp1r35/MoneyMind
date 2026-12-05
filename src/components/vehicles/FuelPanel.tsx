@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useRef, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import {
@@ -113,7 +114,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           if (res.ok && c?.id) { cat = c.id; onCategoryCreated(c); }
           else {
             const all: Category[] = await fetch("/api/category").then((r) => r.json()).catch(() => []);
-            const found = all.find((x) => x.direction === "EXPENSE" && x.name.toLowerCase() === t("Fuel").toLowerCase());
+            const found = all.find((x) => categoryFits(x, "EXPENSE") && x.name.toLowerCase() === t("Fuel").toLowerCase());
             if (!found) { setMsg({ ok: false, text: t("Failed to create category — name may already exist.") }); return; }
             cat = found.id;
           }

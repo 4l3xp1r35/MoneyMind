@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isCategoryScope } from "@/lib/categories";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -19,13 +20,13 @@ export async function POST(request: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { name, direction } = await request.json();
-  if (!name || !direction) {
+  if (typeof name !== "string" || !name.trim() || !isCategoryScope(direction)) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
   }
 
   try {
     const category = await prisma.category.create({
-      data: { userId: session.user.id, name: name.trim(), direction },
+      data: { userId: session.user.id, name: name.trim().slice(0, 100), direction },
     });
     return NextResponse.json(category, { status: 201 });
   } catch {
@@ -37,16 +38,27 @@ export async function PUT(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { id, name } = await request.json();
-  if (!id || !name) return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  const { id, name, direction } = await request.json();
+  if (!id || typeof name !== "string" || !name.trim()) return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  if (direction !== undefined && !isCategoryScope(direction)) return NextResponse.json({ error: "Invalid type" }, { status: 400 });
 
   const existing = await prisma.category.findUnique({ where: { id } });
   if (!existing || existing.userId !== session.user.id) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  // Narrowing to income-only / expense-only must not leave transactions of the other type behind
+  if (direction && direction !== "BOTH" && direction !== existing.direction) {
+    const other = direction === "EXPENSE" ? "INCOME" : "EXPENSE";
+    const clash = await prisma.transaction.count({ where: { userId: session.user.id, categoryId: id, direction: other } });
+    if (clash > 0)
+      return NextResponse.json({ error: other === "INCOME"
+        ? "Income transactions use this category — keep it as “Both”."
+        : "Expense transactions use this category — keep it as “Both”." }, { status: 409 });
+  }
+
   try {
-    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim() } });
+    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim().slice(0, 100), ...(direction ? { direction } : {}) } });
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Category name already exists" }, { status: 409 });

@@ -24,7 +24,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Invalid direction" }, { status: 400 });
 
   // Category / type must belong to this user
-  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId);
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId, direction ?? existing.direction);
   if (ownershipError) return ownershipError;
 
   // Optional account change: the wallet must be the user's; transfer legs keep their account

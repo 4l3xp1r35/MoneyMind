@@ -96,10 +96,10 @@ export default function CategoriesStep({
   onDone, existing = [],
 }: {
   onDone: () => void;
-  existing?: { name: string; direction: Direction }[];
+  existing?: { name: string; direction: Direction | "BOTH" }[];
 }) {
   const { t } = useI18n();
-  const existingOf = (d: Direction) => existing.filter((c) => c.direction === d).map((c) => c.name);
+  const existingOf = (d: Direction) => existing.filter((c) => c.direction === d || c.direction === "BOTH").map((c) => c.name);
   const hasExisting = existing.length > 0;
   const [expense, setExpense] = useState<string[]>([]);
   const [income, setIncome] = useState<string[]>([]);

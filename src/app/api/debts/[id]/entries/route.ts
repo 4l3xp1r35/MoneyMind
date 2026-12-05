@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { directionFor, isDebtRole } from "@/lib/debts";
+import { categoryFits } from "@/lib/categories";
 
 /**
  * Records a payment / new borrowing on a debt: creates the transaction and links it.
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Category: the user's, and of the right direction
   const category = typeof body?.categoryId === "string" ? await prisma.category.findFirst({ where: { id: body.categoryId, userId } }) : null;
-  if (!category || category.direction !== direction)
+  if (!category || !categoryFits(category, direction))
     return NextResponse.json({ error: direction === "EXPENSE" ? "Select an expense category." : "Select an income category." }, { status: 400 });
 
   let walletId: string;

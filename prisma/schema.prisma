@@ -170,8 +170,9 @@ model Category {
   /// Human label (e.g., "Salary", "Rent", "Groceries", "Dividends", "Broker Deposit")
   name String
 
-  /// Whether this category is for INCOME or EXPENSE flows
-  direction Direction
+  /// Which transactions can use it: INCOME, EXPENSE or BOTH. The transaction's own
+  /// `direction` says whether money came in or went out.
+  direction Flow
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -181,7 +182,7 @@ model Category {
   budgets      Budget[]
   rules        CategoryRule[]
 
-  @@unique([userId, name, direction])
+  @@unique([userId, name])
   @@index([userId, direction, name])
 }
 

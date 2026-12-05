@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { categoryFits } from "@/lib/categories";
 import { rateLimit } from "@/lib/rateLimit";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { validateFuel, validateFuelPatch } from "@/lib/vehicles/validate";
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const exp = body?.expense as { categoryId?: unknown; walletId?: unknown } | undefined;
   if (exp && typeof exp === "object") {
     const category = typeof exp.categoryId === "string" ? await prisma.category.findUnique({ where: { id: exp.categoryId } }) : null;
-    if (!category || category.userId !== userId || category.direction !== "EXPENSE")
+    if (!category || category.userId !== userId || !categoryFits(category, "EXPENSE"))
       return NextResponse.json({ error: "Select an expense category." }, { status: 400 });
     let walletId: string;
     if (typeof exp.walletId === "string" && exp.walletId) {

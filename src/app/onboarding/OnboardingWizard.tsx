@@ -20,7 +20,7 @@ export default function OnboardingWizard({
 }: {
   initialStep: Exclude<Step, "import">;
   restart?: boolean;
-  existingCategories?: { name: string; direction: "INCOME" | "EXPENSE" }[];
+  existingCategories?: { name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }[];
   existingAccounts?: { name: string; icon: string }[];
 }) {
   const router = useRouter();

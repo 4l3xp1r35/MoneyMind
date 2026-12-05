@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { categoryFits } from "@/lib/categories";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { BarChart, Bar, Cell, XAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -14,7 +15,7 @@ import { tr } from "@/lib/i18n/dictionaries";
 interface Category {
   id: string;
   name: string;
-  direction: "INCOME" | "EXPENSE";
+  direction: "INCOME" | "EXPENSE" | "BOTH";
 }
 
 interface WalletRef { id: string; name: string; icon: string }
@@ -97,7 +98,7 @@ function EntrySheet({ mode, defaultDate, categories, wallets, defaultWalletId, o
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
 
-  const filteredCats = categories.filter((c) => c.direction === direction);
+  const filteredCats = categories.filter((c) => categoryFits(c, direction));
 
   // reset category when direction changes
   useEffect(() => {

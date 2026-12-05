@@ -16,7 +16,7 @@ import { intlLocale } from "@/lib/i18n/dictionaries";
 interface Category {
   id: string;
   name: string;
-  direction: "INCOME" | "EXPENSE";
+  direction: "INCOME" | "EXPENSE" | "BOTH";
 }
 
 interface Wallet {

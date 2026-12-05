@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   // All expense categories for the user
   const categories = await prisma.category.findMany({
-    where: { userId: session.user.id, direction: "EXPENSE" },
+    where: { userId: session.user.id, direction: { in: ["EXPENSE", "BOTH"] } },
     orderBy: { name: "asc" },
   });
 

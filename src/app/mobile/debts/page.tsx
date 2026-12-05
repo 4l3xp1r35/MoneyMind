@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
 
-interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
+interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
   id: string; date: string; description: string | null; amount: number; direction: "INCOME" | "EXPENSE";
@@ -94,7 +95,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
 }) {
   const { t } = useI18n();
   const direction = directionFor(debt.kind, role);
-  const cats = categories.filter((c) => c.direction === direction && c.name !== "Transfer");
+  const cats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
   const guess = cats.find((c) => /d[ií]vid|debt|empr[eé]st|loan|cr[eé]dit|presta/i.test(c.name));
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today());

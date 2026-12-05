@@ -18,19 +18,20 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const raw: unknown[] = Array.isArray(body?.categories) ? body.categories : [];
 
-  const seen = new Set<string>();
-  const categories: { userId: string; name: string; direction: "INCOME" | "EXPENSE" }[] = [];
+  // One category per name: picked for income and expense → "BOTH"
+  const byName = new Map<string, { userId: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }>();
   for (const c of raw) {
     if (!c || typeof c !== "object") continue;
     const { name, direction } = c as { name?: unknown; direction?: unknown };
-    if (typeof name !== "string" || (direction !== "INCOME" && direction !== "EXPENSE")) continue;
+    if (typeof name !== "string" || (direction !== "INCOME" && direction !== "EXPENSE" && direction !== "BOTH")) continue;
     const trimmed = name.trim().slice(0, 100);
     if (!trimmed) continue;
-    const key = `${direction}:${trimmed.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    categories.push({ userId, name: trimmed, direction });
+    const key = trimmed.toLowerCase();
+    const prev = byName.get(key);
+    if (!prev) byName.set(key, { userId, name: trimmed, direction });
+    else if (prev.direction !== direction) prev.direction = "BOTH";
   }
+  const categories = [...byName.values()];
 
   if (categories.length > 200) {
     return NextResponse.json({ error: "Too many categories" }, { status: 400 });
@@ -40,12 +41,20 @@ export async function POST(request: NextRequest) {
     // Re-running the setup: skipping keeps the current categories
     const existing = await prisma.category.count({ where: { userId } });
     if (existing > 0) return NextResponse.json({ created: 0 });
-    categories.push(
-      { userId, name: UNKNOWN_CATEGORY, direction: "EXPENSE" },
-      { userId, name: UNKNOWN_CATEGORY, direction: "INCOME" },
-    );
+    categories.push({ userId, name: UNKNOWN_CATEGORY, direction: "BOTH" });
   }
 
   const result = await prisma.category.createMany({ data: categories, skipDuplicates: true });
+
+  // A name that already existed for the other type is now wanted for both → widen it to "BOTH"
+  const existing = await prisma.category.findMany({
+    where: { userId, name: { in: categories.map((c) => c.name) } },
+    select: { id: true, name: true, direction: true },
+  });
+  const widen = existing.filter((e) => {
+    const want = categories.find((c) => c.name === e.name)?.direction;
+    return want && e.direction !== "BOTH" && want !== e.direction;
+  });
+  if (widen.length) await prisma.category.updateMany({ where: { id: { in: widen.map((e) => e.id) } }, data: { direction: "BOTH" } });
   return NextResponse.json({ created: result.count }, { status: 201 });
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import { useI18n } from "@/components/I18nProvider";
+import { categoryFits } from "@/lib/categories";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { tr } from "@/lib/i18n/dictionaries";
 interface Category {
   id: string;
   name: string;
-  direction: "INCOME" | "EXPENSE";
+  direction: "INCOME" | "EXPENSE" | "BOTH";
 }
 
 export type Period = "month" | "30d" | "3m" | "12m" | "ytd" | "lastYear" | "custom" | "all";
@@ -116,7 +117,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
 
   const visibleCategories =
     filters.direction
-      ? categories.filter((c) => c.direction === filters.direction)
+      ? categories.filter((c) => categoryFits(c, filters.direction as "INCOME" | "EXPENSE"))
       : categories;
 
   const hasActiveFilters =

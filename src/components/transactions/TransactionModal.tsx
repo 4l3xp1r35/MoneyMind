@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 
 import { useI18n } from "@/components/I18nProvider";
 interface Category {
   id: string;
   name: string;
-  direction: "INCOME" | "EXPENSE";
+  direction: "INCOME" | "EXPENSE" | "BOTH";
 }
 
 interface TxType {
@@ -107,7 +108,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setAddingCat(false);
   }
 
-  const filteredCategories = categories.filter((c) => c.direction === form.direction);
+  const filteredCategories = categories.filter((c) => categoryFits(c, form.direction));
   const filteredTypes = types.filter(
     (t) => t.appliesTo === "BOTH" || t.appliesTo === form.direction
   );
@@ -117,7 +118,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
       const next = { ...prev, [field]: value };
       // Reset categoryId when direction changes if it no longer matches
       if (field === "direction") {
-        const valid = categories.some((c) => c.id === prev.categoryId && c.direction === value);
+        const valid = categories.some((c) => c.id === prev.categoryId && categoryFits(c, value as "INCOME" | "EXPENSE"));
         if (!valid) next.categoryId = "";
       }
       return next;

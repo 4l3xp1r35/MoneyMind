@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid recurrence" }, { status: 400 });
 
   // Category / type must belong to this user
-  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId);
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId, direction);
   if (ownershipError) return ownershipError;
 
   // Validate walletId belongs to the user

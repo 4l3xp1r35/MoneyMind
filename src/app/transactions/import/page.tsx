@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 import Papa from "papaparse";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,10 +10,12 @@ import { useI18n } from "@/components/I18nProvider";
 import { collectFromEntries, collectFromFileList, entriesFromDrop, STATEMENT_LIMITS, type CollectResult } from "@/lib/statementFiles";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import {
-  hasCategory, isLinked, isManualTransfer, isTransferRow, syncPairs, TRANSFER_OPT,
+  findRule, hasCategory, isLinked, isManualTransfer, isTransferRow, matchesAny, normalizePattern, splitPatterns, suggestRulePattern, syncPairs, TRANSFER_OPT,
   type Category, type CategoryRule, type DuplicateMatch, type ReviewRow, type TransferLink, type Wallet,
 } from "@/lib/importReview";
 import MobileReview from "@/components/transactions/MobileReview";
+import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
+import CategoryManager from "@/components/settings/CategoryManager";
 
 /** One statement in a multi-file import, with the account it belongs to. */
 interface QueueItem {
@@ -83,25 +86,6 @@ function csvParseDate(raw: string): string {
   return "";
 }
 
-function normalizePattern(p: string): string {
-  return p.toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-/** Longest matching rule wins (more specific). */
-/** "continente, pingo doce; lidl" → three patterns, so one category can get several descriptions at once. */
-function splitPatterns(input: string): string[] {
-  return input.split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean);
-}
-
-function findRule(description: string, rules: CategoryRule[]): CategoryRule | undefined {
-  const desc = normalizePattern(description);
-  let best: CategoryRule | undefined;
-  for (const r of rules) {
-    if (r.pattern && desc.includes(r.pattern) && (!best || r.pattern.length > best.pattern.length)) best = r;
-  }
-  return best;
-}
-
 function guessColumn(columns: string[], patterns: RegExp[]): string {
   for (const pat of patterns) { const f = columns.find((c) => pat.test(c)); if (f) return f; }
   return columns[0] ?? "";
@@ -168,6 +152,8 @@ export default function ImportPage() {
   const [newCatName,    setNewCatName]    = useState("");
   const [newCatDir,     setNewCatDir]     = useState<"INCOME" | "EXPENSE">("EXPENSE");
   const [savingCat,     setSavingCat]     = useState(false);
+  const [showCatManager, setShowCatManager] = useState(false);
+  const [showAllPreview, setShowAllPreview] = useState(false);
 
   // import result
   const [importing,      setImporting]      = useState(false);
@@ -179,6 +165,8 @@ export default function ImportPage() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const currentItem = queue.find((q) => q.status === "current");
   const nextItem    = queue.find((q) => q.status === "pending");
+  // The statement before the current one (to go back and review it again)
+  const prevItem    = currentItem ? queue[queue.indexOf(currentItem) - 1] : undefined;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
@@ -208,8 +196,9 @@ export default function ImportPage() {
       }
       const cat  = rule && categories.find((c) => c.id === rule.categoryId);
       // The statement's own debit/credit wins over a rule pointing to the other direction
-      if (cat && r.detectedDirection && cat.direction !== r.detectedDirection) return r;
-      return cat ? { ...r, categoryId: cat.id, direction: cat.direction, rule: rule.pattern, transferTo: undefined } : r;
+      if (cat && r.detectedDirection && !categoryFits(cat, r.detectedDirection)) return r;
+      // An income/expense-only category sets the direction; a "both" category keeps the row's own
+      return cat ? { ...r, categoryId: cat.id, direction: cat.direction === "BOTH" ? r.direction : cat.direction, rule: rule.pattern, transferTo: undefined } : r;
     });
   }
 
@@ -224,13 +213,36 @@ export default function ImportPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ patterns: norms, ...target }),
       });
-      if (!res.ok) { alert(t("Failed to save rule.")); return; }
+      if (!res.ok) { alert(t("Failed to save rule.")); return false; }
       const saved: CategoryRule[] = await res.json();
       const savedPatterns = new Set(saved.map((r) => r.pattern));
       const next = [...rules.filter((r) => !savedPatterns.has(r.pattern)), ...saved];
       setRules(next);
       setReviewRows((rows) => applyRules(rows, next));
+      return true;
     } finally { setSavingRule(false); }
+  }
+
+  // A category deleted in "Manage categories" is removed from the rows that had it
+  useEffect(() => {
+    if (categories.length === 0) return;
+    const ids = new Set(categories.map((c) => c.id));
+    setReviewRows((rows) => rows.some((r) => r.categoryId && !ids.has(r.categoryId))
+      ? rows.map((r) => (r.categoryId && !ids.has(r.categoryId) ? { ...r, categoryId: "", rule: undefined } : r))
+      : rows);
+  }, [categories]);
+
+  /** Rule dialog (create a rule with a live preview) + the confirmation shown after saving. */
+  const [ruleDialog, setRuleDialog] = useState<RuleSeed | null>(null);
+  const [ruleNotice, setRuleNotice] = useState<string | null>(null);
+  async function saveFromDialog(patterns: string[], target: RuleTarget) {
+    const applied = reviewRows.filter((r) => !r.imported && !r.pairId && matchesAny(r.description, patterns) &&
+      ("transferWalletId" in target || categoryFits(categories.find((c) => c.id === target.categoryId) ?? { direction: "" }, r.direction))).length;
+    if (!(await saveRules(patterns, target))) return;
+    const name = "categoryId" in target ? categories.find((c) => c.id === target.categoryId)?.name : `⇄ ${wallets.find((w) => w.id === target.transferWalletId)?.name ?? "?"}`;
+    setRuleNotice(t(applied === 1 ? "Rule saved: \"{pattern}\" → {target} · applied to {n} row" : "Rule saved: \"{pattern}\" → {target} · applied to {n} rows", { pattern: patterns.join(", "), target: name ?? "?", n: applied }));
+    setRuleDialog(null);
+    setShowRules(true);
   }
 
   // Single pattern (from a row's description, which may itself contain commas)
@@ -310,7 +322,7 @@ export default function ImportPage() {
         }));
   }
 
-  const catsFor = (d: "INCOME" | "EXPENSE") => categories.filter((c) => c.direction === d);
+  const catsFor = (d: "INCOME" | "EXPENSE") => categories.filter((c) => categoryFits(c, d));
   // The "Transfer" categories belong to real transfers (created with both legs); picking them as a plain
   // category would count as income/expense, so the select offers "⇄ account" options instead.
   // Rules grouped by target, so one category shows all its descriptions together
@@ -327,7 +339,7 @@ export default function ImportPage() {
           label: r.transferWalletId ? `⇄ ${w?.name ?? "?"}` : cat?.name ?? "?",
           categoryId: r.categoryId,
           transferWalletId: r.transferWalletId ?? undefined,
-          direction: cat?.direction ?? "EXPENSE",
+          direction: cat?.direction === "INCOME" ? "INCOME" : "EXPENSE",
           rules: [],
         };
         groups.set(key, g);
@@ -491,6 +503,7 @@ export default function ImportPage() {
     setQueue((q) => q.map((x) =>
       x.id === item.id ? { ...x, status: "current" } : x.status === "current" ? { ...x, status: "done" } : x));
     setDone(false);
+    setShowAllPreview(false);
     setWalletId(item.walletId);
     await handleFile(item.file, item.walletId);
   }
@@ -525,7 +538,7 @@ export default function ImportPage() {
   }
 
   // Build preview rows for CSV mapping step
-  const csvPreview: ReviewRow[] = csvRaw.slice(0, 5).map(csvRow);
+  const csvPreview: ReviewRow[] = (showAllPreview ? csvRaw.slice(0, 2000) : csvRaw.slice(0, 5)).map(csvRow);
 
   function buildCsvReviewRows(): ReviewRow[] {
     return csvRaw.map(csvRow);
@@ -598,8 +611,9 @@ export default function ImportPage() {
   }
 
   const selectedRows  = reviewRows.filter((r) => r.selected && !r.imported);
-  const bulkDir       = categories.find((c) => c.id === categoryId)?.direction;
-  const bulkTargets   = bulkDir ? selectedRows.filter((r) => r.direction === bulkDir && !isTransferRow(r)).length : 0;
+  const bulkCat       = categories.find((c) => c.id === categoryId);
+  const bulkDir       = bulkCat?.direction;   // "BOTH" fits every row
+  const bulkTargets   = bulkCat ? selectedRows.filter((r) => categoryFits(bulkCat, r.direction) && !isTransferRow(r)).length : 0;
   const remainingRows = reviewRows.filter((r) => !r.imported);
   const pendingDups   = remainingRows.filter((r) => r.duplicate);
   const replacingDups = pendingDups.filter((r) => r.replace);
@@ -868,6 +882,11 @@ export default function ImportPage() {
             {t("Statement {i} of {n}:", { i: queue.indexOf(currentItem) + 1, n: queue.length })}{" "}<span className="font-medium">{currentItem.path}</span>
           </span>
           <span className="flex items-center gap-3 text-xs">
+            {prevItem && (
+              <button onClick={() => startItem(prevItem)} disabled={checkingDups || importing} className="text-slate-500 hover:underline disabled:opacity-50">
+                {t("← Previous statement")}
+              </button>
+            )}
             <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">{t("All statements")}</button>
             {nextItem && (
               <button onClick={() => startItem(nextItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
@@ -962,6 +981,19 @@ export default function ImportPage() {
                             {(() => { const w = wallets.find((x) => x.id === q.walletId); return w ? `${w.icon} ${w.name}` : "—"; })()}
                           </p>}
                     </div>
+                    {q.status === "done" && (
+                      <button onClick={() => startItem(q)} disabled={checkingDups || importing}
+                        title={t("Open this statement again — rows already imported show up as duplicates")}
+                        className="self-end sm:self-center px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
+                        ↺ {t("Review again")}
+                      </button>
+                    )}
+                    {q.status === "pending" && q.walletId && (
+                      <button onClick={() => startItem(q)} disabled={checkingDups || importing}
+                        className="self-end sm:self-center px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-50">
+                        {t("Open")} →
+                      </button>
+                    )}
                     {q.status === "pending" && (
                       <button onClick={() => removeItem(q.id)} title={t("Remove statement")}
                         className="self-end sm:self-center p-1 text-slate-400 hover:text-red-500 transition-colors">
@@ -1043,14 +1075,15 @@ export default function ImportPage() {
           {/* Preview first 3 rows */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              {t("Preview — first {n} rows", { n: Math.min(3, reviewRows.length) })}
+              {showAllPreview ? t("All {n} rows", { n: reviewRows.length }) : t("Preview — first {n} rows", { n: Math.min(3, reviewRows.length) })}
             </p>
+            <div className={showAllPreview ? "max-h-[60vh] overflow-y-auto" : ""}>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
                 <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>)}</tr>
               </thead>
               <tbody>
-                {reviewRows.slice(0, 3).map((r, i) => (
+                {(showAllPreview ? reviewRows : reviewRows.slice(0, 3)).map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleDateString(intlLocale()) : <span className="text-red-400">—</span>}</td>
                     <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{parseFloat(r.amount || "0").toFixed(2)}</td>
@@ -1059,6 +1092,12 @@ export default function ImportPage() {
                 ))}
               </tbody>
             </table>
+            </div>
+            {reviewRows.length > 3 && (
+              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                {showAllPreview ? t("See less") : t("See all {n} transactions", { n: reviewRows.length })}
+              </button>
+            )}
           </div>
 
           <div className="flex justify-between gap-2">
@@ -1110,7 +1149,8 @@ export default function ImportPage() {
 
           {/* Preview */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("Preview (first 5 rows)")}</p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{showAllPreview ? t("All {n} rows", { n: csvRaw.length }) : t("Preview (first 5 rows)")}</p>
+            <div className={showAllPreview ? "max-h-[60vh] overflow-y-auto" : ""}>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
                 <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>)}</tr>
@@ -1125,6 +1165,12 @@ export default function ImportPage() {
                 ))}
               </tbody>
             </table>
+            </div>
+            {csvRaw.length > 5 && (
+              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                {showAllPreview ? t("See less") : t("See all {n} transactions", { n: csvRaw.length })}
+              </button>
+            )}
           </div>
 
           <div className="flex justify-between gap-2">
@@ -1178,6 +1224,128 @@ export default function ImportPage() {
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
             {accountPicker}
           </div>
+          {/* Auto-category rules */}
+          <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-white dark:bg-slate-900 shadow-sm">
+            <div className="flex items-center gap-3 px-4 py-3 flex-wrap">
+              <span className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center text-lg shrink-0">⚡</span>
+              <div className="flex-1 min-w-48">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{t("Automatic rules")}</p>
+                <p className="text-xs text-slate-500">
+                  {rules.length === 0
+                    ? t("Teach the app once: \"description contains X → category Y\". Next imports are categorized by themselves.")
+                    : t("{rules} rules · categorized {rows} rows of this statement", { rules: rules.length, rows: reviewRows.filter((r) => !r.imported && !!r.rule).length })}
+                </p>
+              </div>
+              <button onClick={() => setRuleDialog({ pattern: search.trim() })}
+                className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white">+ {t("New rule")}</button>
+              {rules.length > 0 && (
+                <button onClick={() => setShowRules((v) => !v)}
+                  className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  {showRules ? t("Hide rules") : t("See rules ({n})", { n: rules.length })}
+                </button>
+              )}
+            </div>
+            {ruleNotice && (
+              <div className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
+                <span className="flex-1">✓ {ruleNotice}</span>
+                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-600">✕</button>
+              </div>
+            )}
+            {showRules && (
+              <div className="px-3 pb-3 space-y-2 border-t border-slate-100 dark:border-slate-800 pt-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    value={newRulePattern}
+                    onChange={(e) => setNewRulePattern(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") addPanelRule(); }}
+                    placeholder={t("Description contains… (several: continente, pingo doce, lidl)")}
+                    className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <select value={newRuleCat} onChange={(e) => setNewRuleCat(e.target.value)}
+                    className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
+                    <option value="">{t("Category…")}</option>
+                    {(["EXPENSE", "INCOME", "BOTH"] as const).map((d) => (
+                      <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : d === "INCOME" ? t("Income") : t("Income & expense")}>
+                        {categories.filter((c) => c.direction === d && !transferCatIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </optgroup>
+                    ))}
+                    {wallets.length > 0 && (
+                      <optgroup label={t("⇄ Transfer with account")}>
+                        {wallets.map((w) => <option key={w.id} value={TRANSFER_OPT + w.id}>⇄ {w.icon} {w.name}</option>)}
+                      </optgroup>
+                    )}
+                  </select>
+                  <button
+                    onClick={addPanelRule}
+                    disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
+                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
+                  >
+                    {t("Add rule")}
+                  </button>
+                  <button
+                    onClick={() => setReviewRows((rows) => applyRules(rows))}
+                    disabled={rules.length === 0}
+                    className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
+                  >
+                    {t("Re-apply rules")}
+                  </button>
+                </div>
+                {rules.length === 0 ? (
+                  <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row. Pick an account (⇄) to always import matching rows as a transfer with it.")}</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                    {ruleGroups.map((g) => (
+                      <div key={g.key} className="flex items-start gap-2 text-xs">
+                        <span className={`shrink-0 w-32 truncate pt-0.5 font-medium ${
+                          g.transferWalletId ? "text-indigo-600 dark:text-indigo-400"
+                          : g.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"
+                        }`} title={g.label}>
+                          {g.label}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
+                          {g.rules.map((r) => (
+                            <span key={r.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              <span className="font-mono">{r.pattern}</span>
+                              <button onClick={() => deleteRule(r.id)} title={t("Delete rule")} className="text-slate-400 hover:text-red-500 px-0.5">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                              </button>
+                            </span>
+                          ))}
+                          {addRuleTo === g.key ? (
+                            <input
+                              autoFocus
+                              value={addRuleText}
+                              onChange={(e) => setAddRuleText(e.target.value)}
+                              onBlur={() => { if (!addRuleText.trim()) setAddRuleTo(null); }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") { setAddRuleTo(null); setAddRuleText(""); }
+                                if (e.key === "Enter" && addRuleText.trim()) {
+                                  saveRules(splitPatterns(addRuleText), g.transferWalletId
+                                    ? { transferWalletId: g.transferWalletId, direction: g.direction }
+                                    : { categoryId: g.categoryId });
+                                  setAddRuleText(""); setAddRuleTo(null);
+                                }
+                              }}
+                              placeholder={t("lidl, pingo doce… ↵")}
+                              className="w-44 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                          ) : (
+                            <button onClick={() => { setAddRuleTo(g.key); setAddRuleText(""); }}
+                              title={t("Add more descriptions to {0} (separate with commas)", { 0: g.label })}
+                              className="px-2 py-0.5 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-400 hover:border-emerald-400 hover:text-emerald-600">
+                              +
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Success banner after each batch */}
           {lastBatch !== null && (
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3">
@@ -1273,26 +1441,30 @@ export default function ImportPage() {
                 <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
                   className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
                   <option value="">{t("Category…")}</option>
-                  {(["EXPENSE", "INCOME"] as const).map((d) => (
-                    <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : t("Income")}>
-                      {catsFor(d).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {(["EXPENSE", "INCOME", "BOTH"] as const).map((d) => (
+                    <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : d === "INCOME" ? t("Income") : t("Income & expense")}>
+                      {categories.filter((c) => c.direction === d && !transferCatIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </optgroup>
                   ))}
                 </select>
                 {/* Add new category */}
                 <button
-                  onClick={() => { setShowNewCat((v) => !v); setNewCatDir(bulkDir ?? "EXPENSE"); }}
+                  onClick={() => { setShowNewCat((v) => !v); setNewCatDir(bulkDir === "INCOME" ? "INCOME" : "EXPENSE"); }}
                   className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   {t("New")}
+                </button>
+                <button onClick={() => setShowCatManager(true)}
+                  className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:border-emerald-400 hover:text-emerald-600 transition-colors">
+                  ✎ {t("Manage categories")}
                 </button>
                 <button
                   onClick={() => {
                     if (!categoryId || !bulkDir) return;
                     // Only rows of the category's direction — an expense category never turns income into expense
                     setReviewRows((rows) => rows.map((r) =>
-                      r.selected && !r.imported && !isTransferRow(r) && r.direction === bulkDir ? { ...r, categoryId, rule: undefined } : r
+                      r.selected && !r.imported && !isTransferRow(r) && bulkCat && categoryFits(bulkCat, r.direction) ? { ...r, categoryId, rule: undefined } : r
                     ));
                   }}
                   disabled={!categoryId || bulkTargets === 0}
@@ -1300,7 +1472,7 @@ export default function ImportPage() {
                 >
                   {bulkDir === "INCOME" ? t(bulkTargets === 1 ? "Apply to {n} income row" : "Apply to {n} income rows", { n: bulkTargets }) : bulkDir === "EXPENSE" ? t(bulkTargets === 1 ? "Apply to {n} expense row" : "Apply to {n} expense rows", { n: bulkTargets }) : t(bulkTargets === 1 ? "Apply to {n} row" : "Apply to {n} rows", { n: bulkTargets })}
                 </button>
-                {bulkDir && selectedRows.length > bulkTargets && (
+                {bulkDir && bulkDir !== "BOTH" && selectedRows.length > bulkTargets && (
                   <span className="text-xs text-slate-400">({bulkDir === "INCOME" ? t(selectedRows.length - bulkTargets === 1 ? "{n} expense row skipped" : "{n} expense rows skipped", { n: selectedRows.length - bulkTargets }) : t(selectedRows.length - bulkTargets === 1 ? "{n} income row skipped" : "{n} income rows skipped", { n: selectedRows.length - bulkTargets })})</span>
                 )}
                 {selectedRows.some((r) => r.categoryId) && (
@@ -1320,7 +1492,7 @@ export default function ImportPage() {
                   <>
                     <span className="text-slate-300 text-xs">·</span>
                     <button
-                      onClick={() => saveRule(search, categoryId)}
+                      onClick={() => setRuleDialog({ pattern: search.trim(), target: categoryId })}
                       disabled={savingRule}
                       title={t("Every future import whose description contains this text gets this category automatically")}
                       className="px-2 py-1 text-xs rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 disabled:opacity-40 transition-colors"
@@ -1360,112 +1532,6 @@ export default function ImportPage() {
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Auto-category rules */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-            <button
-              onClick={() => setShowRules((v) => !v)}
-              className="w-full flex items-center justify-between px-3 py-2.5 text-left"
-            >
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                {t("Auto-category rules")}{" "}<span className="text-slate-400 font-normal">({rules.length}{t(") · description contains → category")}</span>
-              </span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-400 transition-transform ${showRules ? "rotate-180" : ""}`}><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            {showRules && (
-              <div className="px-3 pb-3 space-y-2 border-t border-slate-100 dark:border-slate-800 pt-2.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <input
-                    type="text"
-                    value={newRulePattern}
-                    onChange={(e) => setNewRulePattern(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") addPanelRule(); }}
-                    placeholder={t("Description contains… (several: continente, pingo doce, lidl)")}
-                    className="flex-1 min-w-40 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                  <select value={newRuleCat} onChange={(e) => setNewRuleCat(e.target.value)}
-                    className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-36">
-                    <option value="">{t("Category…")}</option>
-                    {(["EXPENSE", "INCOME"] as const).map((d) => (
-                      <optgroup key={d} label={d === "EXPENSE" ? t("Expense") : t("Income")}>
-                        {categories.filter((c) => c.direction === d && !transferCatIds.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                      </optgroup>
-                    ))}
-                    {wallets.length > 0 && (
-                      <optgroup label={t("⇄ Transfer with account")}>
-                        {wallets.map((w) => <option key={w.id} value={TRANSFER_OPT + w.id}>⇄ {w.icon} {w.name}</option>)}
-                      </optgroup>
-                    )}
-                  </select>
-                  <button
-                    onClick={addPanelRule}
-                    disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
-                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
-                  >
-                    {t("Add rule")}
-                  </button>
-                  <button
-                    onClick={() => setReviewRows((rows) => applyRules(rows))}
-                    disabled={rules.length === 0}
-                    className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
-                  >
-                    {t("Re-apply rules")}
-                  </button>
-                </div>
-                {rules.length === 0 ? (
-                  <p className="text-xs text-slate-400">{t("No rules yet. Tip: search for a description, pick a category and click “Always”, or use the pin icon on a row. Pick an account (⇄) to always import matching rows as a transfer with it.")}</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                    {ruleGroups.map((g) => (
-                      <div key={g.key} className="flex items-start gap-2 text-xs">
-                        <span className={`shrink-0 w-32 truncate pt-0.5 font-medium ${
-                          g.transferWalletId ? "text-indigo-600 dark:text-indigo-400"
-                          : g.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"
-                        }`} title={g.label}>
-                          {g.label}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
-                          {g.rules.map((r) => (
-                            <span key={r.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              <span className="font-mono">{r.pattern}</span>
-                              <button onClick={() => deleteRule(r.id)} title={t("Delete rule")} className="text-slate-400 hover:text-red-500 px-0.5">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                              </button>
-                            </span>
-                          ))}
-                          {addRuleTo === g.key ? (
-                            <input
-                              autoFocus
-                              value={addRuleText}
-                              onChange={(e) => setAddRuleText(e.target.value)}
-                              onBlur={() => { if (!addRuleText.trim()) setAddRuleTo(null); }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Escape") { setAddRuleTo(null); setAddRuleText(""); }
-                                if (e.key === "Enter" && addRuleText.trim()) {
-                                  saveRules(splitPatterns(addRuleText), g.transferWalletId
-                                    ? { transferWalletId: g.transferWalletId, direction: g.direction }
-                                    : { categoryId: g.categoryId });
-                                  setAddRuleText(""); setAddRuleTo(null);
-                                }
-                              }}
-                              placeholder={t("lidl, pingo doce… ↵")}
-                              className="w-44 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                          ) : (
-                            <button onClick={() => { setAddRuleTo(g.key); setAddRuleText(""); }}
-                              title={t("Add more descriptions to {0} (separate with commas)", { 0: g.label })}
-                              className="px-2 py-0.5 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-400 hover:border-emerald-400 hover:text-emerald-600">
-                              +
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Search bar + category filter */}
@@ -1658,14 +1724,11 @@ export default function ImportPage() {
                               </span>
                               {!r.imported && !r.rule && (
                                 <button
-                                  onClick={() => {
-                                    const p = window.prompt(t("Always treat as a transfer with \"{0}\" when the description contains:", { 0: other?.name ?? "?" }), r.description);
-                                    if (p && p.trim()) saveTransferRule(p, r.transferTo!, r.direction);
-                                  }}
+                                  onClick={() => setRuleDialog({ pattern: suggestRulePattern(r.description), target: TRANSFER_OPT + r.transferTo, direction: r.direction })}
                                   title={t("Create a rule from this description")}
-                                  className="shrink-0 text-slate-300 hover:text-indigo-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
+                                  className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40"
                                 >
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                                  ⚡ {t("Rule")}
                                 </button>
                               )}
                               {!r.imported && (
@@ -1721,14 +1784,11 @@ export default function ImportPage() {
                             const cat = categories.find((c) => c.id === r.categoryId);
                             return cat && !r.imported && !r.rule ? (
                               <button
-                                onClick={() => {
-                                  const p = window.prompt(t("Always categorize as \"{0}\" when the description contains:", { 0: cat.name }), r.description);
-                                  if (p && p.trim()) saveRule(p, cat.id);
-                                }}
+                                onClick={() => setRuleDialog({ pattern: suggestRulePattern(r.description), target: cat.id, direction: r.direction })}
                                 title={t("Create a rule from this description")}
-                                className="shrink-0 text-slate-300 hover:text-emerald-600 md:opacity-0 md:group-hover:opacity-100 transition-all"
+                                className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40"
                               >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                                ⚡ {t("Rule")}
                               </button>
                             ) : null;
                           })()}
@@ -1784,6 +1844,26 @@ export default function ImportPage() {
             </p>
           )}
         </div>
+      )}
+
+      {showCatManager && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setShowCatManager(false)} />
+          <div role="dialog" aria-modal="true" aria-label={t("Manage categories")}
+            className="relative w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Manage categories")}</h2>
+              <button onClick={() => setShowCatManager(false)} aria-label={t("Close")} className="w-10 h-10 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+            <CategoryManager categories={categories} onChange={(list) => setCategories(list as Category[])} hideNames={["Transfer"]} />
+            <p className="text-xs text-slate-400">{t("A category already used by saved transactions can't be deleted — rename it or change its type instead.")}</p>
+          </div>
+        </div>
+      )}
+
+      {ruleDialog && (
+        <RuleDialog seed={ruleDialog} rows={reviewRows} rules={rules} categories={categories} wallets={wallets} transferCatIds={transferCatIds}
+          saving={savingRule} onSave={saveFromDialog} onClose={() => setRuleDialog(null)} />
       )}
 
       {/* ── Done ── */}

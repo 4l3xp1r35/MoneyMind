@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { readXlsxGrid, XlsxError } from "@/lib/xlsx/readXlsx";
@@ -98,7 +99,7 @@ export default function VehiclesPage() {
 
   useEffect(() => { void loadVehicles(); }, [loadVehicles]);
   useEffect(() => {
-    fetch("/api/category").then((r) => (r.ok ? r.json() : [])).then((c: Category[]) => setCategories(c.filter((x) => x.direction === "EXPENSE"))).catch(() => {});
+    fetch("/api/category").then((r) => (r.ok ? r.json() : [])).then((c: Category[]) => setCategories(c.filter((x) => categoryFits(x, "EXPENSE")))).catch(() => {});
     fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d: { wallets: Wallet[] }) => setWallets(d.wallets ?? [])).catch(() => {});
   }, []);
   useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setTab("overview"); }, [activeId, loadDetails]);
@@ -218,7 +219,7 @@ export default function VehiclesPage() {
     const cat = await res.json().catch(() => null);
     if (res.ok && cat?.id) { setCategories((c) => [...c, cat]); return cat.id; }
     const all: Category[] = await fetch("/api/category").then((r) => r.json()).catch(() => []);
-    return all.find((c) => c.direction === "EXPENSE" && c.name.toLowerCase() === name.toLowerCase())?.id ?? null;
+    return all.find((c) => categoryFits(c, "EXPENSE") && c.name.toLowerCase() === name.toLowerCase())?.id ?? null;
   }
 
   async function submitPost() {

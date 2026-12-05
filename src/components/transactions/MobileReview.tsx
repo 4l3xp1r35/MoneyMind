@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import {
-  hasCategory, isLinked, isManualTransfer, isTransferRow, syncPairs,
+  hasCategory, isLinked, isManualTransfer, isTransferRow, suggestRulePattern, syncPairs,
   type Category, type ReviewRow, type Wallet,
 } from "@/lib/importReview";
 
@@ -28,8 +29,8 @@ export interface MobileReviewProps {
   transferCatIds: Set<string>;
   updateRow: (i: number, field: keyof ReviewRow, value: string | boolean) => void;
   toggleDirection: (i: number) => void;
-  saveRule: (pattern: string, categoryId: string) => Promise<void> | void;
-  saveTransferRule: (pattern: string, walletId: string, direction: Dir) => Promise<void> | void;
+  saveRule: (pattern: string, categoryId: string) => Promise<unknown> | void;
+  saveTransferRule: (pattern: string, walletId: string, direction: Dir) => Promise<unknown> | void;
   onDuplicateAction: (action: "skip" | "replace" | "remove") => void;
   importing: boolean;
   onImport: () => void;
@@ -60,9 +61,7 @@ const AVATAR_COLORS = [
 ];
 const colorFor = (id: string) => AVATAR_COLORS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % AVATAR_COLORS.length];
 
-/** A rule pattern suggestion from a bank description: drop reference numbers and dates. */
-const suggestPattern = (desc: string) =>
-  desc.toLowerCase().replace(/\d[\d\s./:-]*/g, " ").replace(/[*#]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+const suggestPattern = suggestRulePattern;
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
 const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : 0; };
@@ -199,7 +198,7 @@ export default function MobileReview(p: MobileReviewProps) {
     setPicked(new Set());
   }
   function bulkApplyCategory(c: Category) {
-    setRows((rs) => rs.map((x, i) => picked.has(i) && !x.imported && !isTransferRow(x) && x.direction === c.direction
+    setRows((rs) => rs.map((x, i) => picked.has(i) && !x.imported && !isTransferRow(x) && categoryFits(c, x.direction)
       ? { ...x, categoryId: c.id, rule: undefined, selected: x.duplicate && !x.replace ? x.selected : true } : x));
     setPicked(new Set()); setBulkCat(false);
   }
@@ -402,7 +401,7 @@ export default function MobileReview(p: MobileReviewProps) {
           {(["EXPENSE", "INCOME"] as Dir[]).filter((d) => pickedDirs.has(d)).map((d) => (
             <div key={d} className="mb-4">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{d === "EXPENSE" ? t("For the expenses") : t("For the income")}</p>
-              <CategoryGrid categories={categories.filter((c) => c.direction === d && !p.transferCatIds.has(c.id))} onPick={bulkApplyCategory} />
+              <CategoryGrid categories={categories.filter((c) => categoryFits(c, d) && !p.transferCatIds.has(c.id))} onPick={bulkApplyCategory} />
             </div>
           ))}
           <p className="text-xs text-slate-500">{t("Each transaction only gets a category of its own type (expense or income). Transfers are left as they are.")}</p>
@@ -557,7 +556,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
   const [ruleOn, setRuleOn] = useState(false);
   const [pattern, setPattern] = useState(() => suggestPattern(r.description));
   const [moreDetails, setMoreDetails] = useState(false);
-  const cats = p.categories.filter((c) => c.direction === r.direction && !p.transferCatIds.has(c.id));
+  const cats = p.categories.filter((c) => categoryFits(c, r.direction) && !p.transferCatIds.has(c.id));
   const otherWallets = p.wallets.filter((w) => w.id !== p.walletOf(r));
   const locked = r.imported;
   const transfer = isTransferRow(r);
@@ -748,7 +747,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
     if (!r) return [] as Category[];
     const freq = new Map<string, number>();
     rows.forEach((x) => { if (x.categoryId && x.direction === r.direction) freq.set(x.categoryId, (freq.get(x.categoryId) ?? 0) + 1); });
-    return p.categories.filter((c) => c.direction === r.direction && !p.transferCatIds.has(c.id))
+    return p.categories.filter((c) => categoryFits(c, r.direction) && !p.transferCatIds.has(c.id))
       .sort((a, b) => (freq.get(b.id) ?? 0) - (freq.get(a.id) ?? 0) || a.name.localeCompare(b.name));
   }, [r, rows, p.categories, p.transferCatIds]);
   const topIds = new Set(suggestions.slice(0, 6).map((c) => c.id));

@@ -2,7 +2,7 @@
  * Shared model of the statement-import review step (desktop table and mobile feed).
  */
 
-export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
+export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 export interface CategoryRule { id: string; pattern: string; categoryId: string; transferWalletId?: string | null }
 export interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 
@@ -71,3 +71,38 @@ export interface DuplicateMatch {
   direction: "INCOME" | "EXPENSE";
   replaceable: boolean;
 }
+
+// ── auto-category rules ─────────────────────────────────────────────────────
+
+export function normalizePattern(p: string): string {
+  return p.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** "continente, pingo doce; lidl" → three patterns, so one category can get several descriptions at once. */
+export function splitPatterns(input: string): string[] {
+  return input.split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean);
+}
+
+/** Longest matching rule wins (more specific). */
+export function findRule(description: string, rules: CategoryRule[]): CategoryRule | undefined {
+  const desc = normalizePattern(description);
+  let best: CategoryRule | undefined;
+  for (const r of rules) {
+    if (r.pattern && desc.includes(r.pattern) && (!best || r.pattern.length > best.pattern.length)) best = r;
+  }
+  return best;
+}
+
+/**
+ * A rule pattern suggestion from a bank description: drops reference numbers, dates and card
+ * masks so the rule also matches next month's statement ("COMPRA 4532 CONTINENTE 03/12" → "compra continente").
+ */
+export function suggestRulePattern(desc: string): string {
+  return desc.toLowerCase().replace(/\d[\d\s./:-]*/g, " ").replace(/[*#]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
+/** Does any of the patterns match this description? */
+export const matchesAny = (description: string, patterns: string[]) => {
+  const d = normalizePattern(description);
+  return patterns.some((p) => p && d.includes(normalizePattern(p)));
+};

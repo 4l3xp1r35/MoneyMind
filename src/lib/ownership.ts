@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { categoryFits } from "@/lib/categories";
 
 const DIRECTIONS = ["INCOME", "EXPENSE"] as const;
 const RECURRENCES = ["WEEKLY", "MONTHLY", "YEARLY"] as const;
@@ -21,12 +22,16 @@ export async function checkCategoryAndType(
   userId: string,
   categoryId?: unknown,
   typeId?: unknown,
+  /** When given, the category must be usable for this direction (its own, or "BOTH"). */
+  direction?: "INCOME" | "EXPENSE",
 ): Promise<NextResponse | null> {
   if (categoryId !== undefined && categoryId !== null) {
     if (typeof categoryId !== "string")
       return NextResponse.json({ error: "Invalid categoryId" }, { status: 400 });
-    const category = await prisma.category.findFirst({ where: { id: categoryId, userId }, select: { id: true } });
+    const category = await prisma.category.findFirst({ where: { id: categoryId, userId }, select: { id: true, direction: true } });
     if (!category) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+    if (direction && !categoryFits(category, direction))
+      return NextResponse.json({ error: direction === "EXPENSE" ? "This category is only for income." : "This category is only for expenses." }, { status: 400 });
   }
 
   if (typeId) {

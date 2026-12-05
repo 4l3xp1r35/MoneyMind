@@ -12,7 +12,7 @@ export interface Session { id: string; startAt: string; endAt: string | null; du
 /** `liters` is null on refuels linked from Transactions until filled in. */
 export interface FuelEntry { id: string; date: string; liters: number | null; totalCost: number; description: string | null; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }
 export interface Reading { id: string; date: string; km: number }
-export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
+export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 export interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 
 export const ENERGY_META: Record<Energy, { label: string; icon: string; charging: boolean; fuel: boolean }> = {

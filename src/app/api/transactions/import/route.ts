@@ -105,7 +105,8 @@ export async function POST(request: NextRequest) {
       replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
       userId,
       categoryId:  r.categoryId as string,
-      direction:   (validCatMap.get(r.categoryId as string) ?? r.direction) as "INCOME" | "EXPENSE",
+      // An income/expense-only category decides the direction; a "both" category keeps the row's own
+      direction:   (() => { const scope = validCatMap.get(r.categoryId as string); return scope && scope !== "BOTH" ? scope : r.direction === "INCOME" ? "INCOME" : "EXPENSE"; })() as "INCOME" | "EXPENSE",
       amount:      r.amount as number,
       description: r.description?.slice(0, 500) || null,
       occurredAt:  new Date(r.date as string),

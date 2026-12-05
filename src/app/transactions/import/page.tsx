@@ -1539,8 +1539,8 @@ export default function ImportPage() {
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="overflow-x-auto max-h-[58vh] overflow-y-auto">
-              <table className="w-full min-w-[680px] table-fixed">
+            <div className="m-scroll overflow-x-auto max-h-[58vh] overflow-y-auto">
+              <table className="m-cards w-full min-w-[680px] table-fixed">
                 <colgroup>
                   <col className="w-8" />
                   <col className="w-28" />
@@ -1577,7 +1577,7 @@ export default function ImportPage() {
                       }`}
                     >
                       {/* Checkbox */}
-                      <td className="px-3 py-1.5 align-middle">
+                      <td className="m-select px-3 py-1.5 align-middle">
                         {r.imported ? (
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg>
                         ) : (
@@ -1591,7 +1591,7 @@ export default function ImportPage() {
                       </td>
 
                       {/* Date */}
-                      <td className="px-2 py-1.5 align-middle">
+                      <td data-label={t("Date")} className="px-2 py-1.5 align-middle">
                         <input
                           type="date"
                           value={r.date}
@@ -1601,13 +1601,13 @@ export default function ImportPage() {
                       </td>
 
                       {/* Amount */}
-                      <td className="px-2 py-1.5 align-middle">
+                      <td data-label={t("Amount (€)")} className="px-2 py-1.5 align-middle">
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => !r.imported && !isTransferRow(r) && toggleRowDirection(i)}
                             disabled={r.imported || isTransferRow(r)}
                             title={t("{0}{1} — click to switch", { 0: r.direction === "EXPENSE" ? "Expense" : "Income", 1: r.detectedDirection ? " (read from the statement)" : "" })}
-                            className={`shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
+                            className={`m-dir shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
                               r.direction === "EXPENSE"
                                 ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100"
                                 : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100"
@@ -1630,7 +1630,7 @@ export default function ImportPage() {
                       </td>
 
                       {/* Description */}
-                      <td className="px-2 py-1.5 align-middle">
+                      <td data-label={t("Description")} className="m-full px-2 py-1.5 align-middle">
                         <input
                           type="text"
                           value={r.description}
@@ -1661,7 +1661,7 @@ export default function ImportPage() {
                       </td>
 
                       {/* Category — only categories of this row's direction; transfer legs need none */}
-                      <td className="px-2 py-1.5 align-middle overflow-hidden">
+                      <td data-label={t("Category")} className="m-full px-2 py-1.5 align-middle overflow-hidden">
                         {isLinked(r) ? (
                           <div className="flex items-center gap-1 min-w-0">
                             <span title={t("Matches \"{desc}\" on {date} in {account} — both become one transfer between your accounts, not income/expense", { desc: r.link!.description ?? r.link!.categoryName, date: r.link!.date, account: r.link!.walletName })}
@@ -1763,11 +1763,12 @@ export default function ImportPage() {
                       </td>
 
                       {/* Delete */}
-                      <td className="px-2 py-1.5 align-middle">
+                      <td className="m-row-del px-2 py-1.5 align-middle">
                         <button
                           onClick={() => deleteRow(i)}
                           className="p-1 -m-1 text-slate-400 md:text-slate-300 hover:text-red-500 md:opacity-0 md:group-hover:opacity-100 transition-all"
                           title={t("Remove row")}
+                          aria-label={t("Remove row")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>

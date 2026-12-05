@@ -147,7 +147,7 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
               <button
                 key={d}
                 onClick={() => setDirection(d)}
-                className={`flex-1 py-3 text-sm font-bold transition-colors ${
+                className={`flex-1 py-3 text-base font-bold transition-colors ${
                   direction === d
                     ? d === "EXPENSE"
                       ? "bg-red-500 text-white"
@@ -183,13 +183,13 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
 
         {/* Category */}
         <div className="mb-3">
-          <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Category")}</label>
+          <label className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Category")}</label>
           <div className="flex flex-wrap gap-2">
             {filteredCats.map((c) => (
               <button
                 key={c.id}
                 onClick={() => setCatId(c.id)}
-                className={`px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${
+                className={`px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
                   categoryId === c.id
                     ? isExpense
                       ? "bg-red-500 text-white"
@@ -206,28 +206,28 @@ function EntrySheet({ mode, defaultDate, categories, onClose, onSaved }: SheetPr
         {/* Note + Date */}
         <div className="grid grid-cols-2 gap-3 mb-5">
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Note")}</label>
+            <label className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Note")}</label>
             <input
               type="text"
               placeholder={t("Optional")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Date")}</label>
+            <label className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Date")}</label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
         </div>
 
         {error && (
-          <p className="text-red-400 text-sm text-center mb-3">{error}</p>
+          <p className="text-red-400 text-base text-center mb-3">{error}</p>
         )}
 
         {/* Save */}
@@ -252,16 +252,16 @@ function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; 
   return (
     <div className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
-        <div className="flex gap-3 text-[10px] text-slate-500">
+        <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
+        <div className="flex gap-3 text-xs text-slate-500">
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />{t("Income")}</span>
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />{t("Expenses")}</span>
         </div>
       </div>
       {loading ? (
-        <div className="h-36 rounded-xl bg-slate-800 animate-pulse mb-2" />
+        <div className="h-44 rounded-xl bg-slate-800 animate-pulse mb-2" />
       ) : isEmpty ? (
-        <div className="h-36 flex items-center justify-center text-xs text-slate-600">{t("No data yet")}</div>
+        <div className="h-44 flex items-center justify-center text-sm text-slate-600">{t("No data yet")}</div>
       ) : (
         <ResponsiveContainer width="100%" height={144}>
           <BarChart
@@ -271,11 +271,11 @@ function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; 
             onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onSelect(data[i].key); }}
             className="cursor-pointer"
           >
-            <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
+            <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
             <Tooltip
               cursor={{ fill: "rgba(148,163,184,0.08)" }}
               formatter={(value, name) => [`€${Number(value).toFixed(2)}`, name === "income" ? tr("Income") : tr("Expenses")]}
-              contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 12 }}
+              contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 14 }}
               labelStyle={{ color: "#94a3b8" }}
             />
             <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14}>
@@ -287,7 +287,7 @@ function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; 
           </BarChart>
         </ResponsiveContainer>
       )}
-      {!loading && !isEmpty && <p className="text-[10px] text-slate-600 text-center pb-1">{t("Tap a month to see it")}</p>}
+      {!loading && !isEmpty && <p className="text-xs text-slate-600 text-center pb-1">{t("Tap a month to see it")}</p>}
     </div>
   );
 }
@@ -388,7 +388,7 @@ export default function MobilePage() {
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-6 px-6">
         <div className="text-5xl">💰</div>
         <h1 className="text-2xl font-bold text-white">{t("MoneyMind")}</h1>
-        <p className="text-slate-400 text-sm text-center">{t("Sign in to track your finances")}</p>
+        <p className="text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
         <button
           onClick={() => signIn(undefined, { callbackUrl: "/mobile" })}
           className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600"
@@ -402,7 +402,7 @@ export default function MobilePage() {
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-500 text-sm">{t("Loading…")}</div>
+        <div className="text-slate-500 text-base">{t("Loading…")}</div>
       </div>
     );
   }
@@ -432,15 +432,15 @@ export default function MobilePage() {
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <span className="text-xl">💰</span>
+            <span className="text-2xl">💰</span>
             <span className="font-bold text-slate-100">{t("MoneyMind")}</span>
           </div>
           <div className="flex items-center gap-3">
             <Link
               href="/mobile/import"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold active:bg-slate-700"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold active:bg-slate-700"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
               {t("Import")}
@@ -455,7 +455,7 @@ export default function MobilePage() {
 
         {/* Balance card (swipe to change month) */}
         <div className="bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
-          <p className="text-xs text-slate-400 mb-1">
+          <p className="text-sm text-slate-400 mb-1">
             {isCurrentMonth ? t("Balance this month") : t("Balance in {month}", { month: formatMonth(month) })}
           </p>
           <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-400" : "text-red-400"}`}>
@@ -463,12 +463,12 @@ export default function MobilePage() {
           </p>
           <div className="flex gap-4 mt-3">
             <div>
-              <p className="text-[10px] text-slate-500 mb-0.5">{t("Income")}</p>
-              <p className="text-sm font-semibold text-emerald-400 tabular-nums">+€{income.toFixed(2)}</p>
+              <p className="text-xs text-slate-500 mb-0.5">{t("Income")}</p>
+              <p className="text-base font-semibold text-emerald-400 tabular-nums">+€{income.toFixed(2)}</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-500 mb-0.5">{t("Expenses")}</p>
-              <p className="text-sm font-semibold text-red-400 tabular-nums">−€{expense.toFixed(2)}</p>
+              <p className="text-xs text-slate-500 mb-0.5">{t("Expenses")}</p>
+              <p className="text-base font-semibold text-red-400 tabular-nums">−€{expense.toFixed(2)}</p>
             </div>
           </div>
         </div>
@@ -488,16 +488,16 @@ export default function MobilePage() {
         ) : transactions.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-4xl mb-3">💸</div>
-            <p className="text-slate-500 text-sm">
+            <p className="text-slate-500 text-base">
               {isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
-            <p className="text-slate-600 text-xs mt-1">{t("Tap the buttons below to add one")}</p>
+            <p className="text-slate-600 text-sm mt-1">{t("Tap the buttons below to add one")}</p>
           </div>
         ) : (
           <div className="space-y-5">
             {sortedDates.map((date) => (
               <div key={date}>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 px-1">
+                <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2 px-1">
                   {formatDateLabel(date)}
                 </p>
                 <div className="space-y-2">
@@ -505,7 +505,7 @@ export default function MobilePage() {
                     <div key={tx.id}>
                       {/* Transaction row */}
                       <div
-                        className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-3 active:bg-slate-800 transition-colors"
+                        className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-800 transition-colors"
                         onClick={() => {
                           if (deleteId === tx.id) {
                             setDeleteId(null);
@@ -515,7 +515,7 @@ export default function MobilePage() {
                         }}
                       >
                         {/* Icon */}
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold ${
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
                           tx.direction === "INCOME"
                             ? "bg-emerald-950/60 text-emerald-400"
                             : "bg-red-950/60 text-red-400"
@@ -525,14 +525,14 @@ export default function MobilePage() {
 
                         {/* Info */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-200 truncate">
+                          <p className="text-base font-medium text-slate-200 truncate">
                             {tx.description ?? tx.category.name}
                           </p>
-                          <p className="text-xs text-slate-500">{tx.category.name}</p>
+                          <p className="text-sm text-slate-500">{tx.category.name}</p>
                         </div>
 
                         {/* Amount */}
-                        <p className={`text-sm font-bold tabular-nums shrink-0 ${
+                        <p className={`text-base font-bold tabular-nums shrink-0 ${
                           tx.direction === "INCOME" ? "text-emerald-400" : "text-red-400"
                         }`}>
                           {tx.direction === "INCOME" ? "+" : "−"}€{tx.amount.toFixed(2)}
@@ -544,9 +544,9 @@ export default function MobilePage() {
                             e.stopPropagation();
                             setDeleteId(deleteId === tx.id ? null : tx.id);
                           }}
-                          className="ml-1 p-1.5 rounded-lg text-slate-600 active:text-red-400"
+                          className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-400 active:bg-red-950/50 active:text-red-400"
                         >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
                           </svg>
                         </button>
@@ -558,13 +558,13 @@ export default function MobilePage() {
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting}
-                            className="flex-1 py-2.5 rounded-xl bg-red-500 text-white text-sm font-bold active:bg-red-600 disabled:opacity-50"
+                            className="flex-1 min-h-12 py-3 rounded-xl bg-red-500 text-white text-base font-bold active:bg-red-600 disabled:opacity-50"
                           >
                             {deleting ? t("Deleting…") : t("Delete")}
                           </button>
                           <button
                             onClick={() => setDeleteId(null)}
-                            className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium active:bg-slate-700"
+                            className="flex-1 min-h-12 py-3 rounded-xl bg-slate-800 text-slate-300 text-base font-medium active:bg-slate-700"
                           >
                             {t("Cancel")}
                           </button>
@@ -579,7 +579,7 @@ export default function MobilePage() {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="w-full py-3 rounded-2xl bg-slate-900 text-slate-300 text-sm font-semibold active:bg-slate-800 disabled:opacity-50"
+                className="w-full py-3 rounded-2xl bg-slate-900 text-slate-300 text-base font-semibold active:bg-slate-800 disabled:opacity-50"
               >
                 {loadingMore ? t("Loading…") : t("Load more")}
               </button>
@@ -592,13 +592,13 @@ export default function MobilePage() {
       <MobileNav>
         <button
           onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white font-bold text-base active:bg-red-600 transition-colors"
+          className="flex-1 py-4 rounded-2xl bg-red-500 text-white font-bold text-lg active:bg-red-600 transition-colors"
         >
           {t("− Expense")}
         </button>
         <button
           onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-3.5 rounded-2xl bg-emerald-500 text-white font-bold text-base active:bg-emerald-600 transition-colors"
+          className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 transition-colors"
         >
           {t("+ Income")}
         </button>

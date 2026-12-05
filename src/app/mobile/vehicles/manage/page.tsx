@@ -9,7 +9,7 @@ export default function MobileManageVehiclesPage() {
   const { t } = useI18n();
   return (
     <div
-      className="min-h-screen bg-slate-50 dark:bg-slate-950"
+      className="mobile-shell min-h-screen bg-slate-50 dark:bg-slate-950"
       style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="px-4 pt-4">

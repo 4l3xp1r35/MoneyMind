@@ -25,3 +25,81 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Mobile shell — desktop pages reused inside /mobile (import, manage vehicles).
+ * Only applies under `.mobile-shell`, so the desktop app is unchanged.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/* Readable type: every small size one step up */
+.mobile-shell .text-\[10px\],
+.mobile-shell .text-\[11px\] { font-size: 0.8125rem; line-height: 1.15rem; }
+.mobile-shell .text-xs { font-size: 0.875rem; line-height: 1.25rem; }
+.mobile-shell .text-sm { font-size: 1rem; line-height: 1.5rem; }
+
+/* Touch-sized form controls; 16px text also stops iOS from zooming on focus */
+.mobile-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.mobile-shell select,
+.mobile-shell textarea { font-size: 1rem; min-height: 2.75rem; }
+.mobile-shell input[type="checkbox"],
+.mobile-shell input[type="radio"] { width: 1.375rem; height: 1.375rem; flex-shrink: 0; }
+
+/* Section tabs → full-width segmented control that stays on top while scrolling */
+.mobile-shell .m-tabs {
+  position: sticky; top: 0; z-index: 20;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.25rem;
+  padding: 0.25rem; border: 0; border-radius: 1rem;
+  background: var(--color-slate-100, #f1f5f9); box-shadow: 0 6px 12px -10px rgb(0 0 0 / 0.4);
+}
+.dark .mobile-shell .m-tabs { background: var(--color-slate-800, #1e293b); }
+.mobile-shell .m-tabs > button {
+  margin: 0; padding: 0.625rem 0.25rem; min-height: 3rem; border: 0; border-radius: 0.75rem;
+  white-space: normal; text-align: center; line-height: 1.15rem; font-size: 0.875rem; font-weight: 600;
+}
+.mobile-shell .m-tabs > button[aria-selected="true"] { background: var(--color-white, #fff); color: var(--color-slate-900, #0f172a); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+.dark .mobile-shell .m-tabs > button[aria-selected="true"] { background: var(--color-slate-950, #020617); color: var(--color-white, #fff); }
+
+/* Tables → cards. Mark the table with .m-cards and give cells:
+ *   data-label="…"  label shown above the value
+ *   .m-select       the row checkbox (pinned top-left)
+ *   .m-full         spans the whole card width
+ *   .m-actions      row buttons (bottom, right-aligned)
+ *   .m-hide         not shown on mobile                                    */
+.mobile-shell table.m-cards { display: block; width: 100%; min-width: 0 !important; table-layout: auto; }
+.mobile-shell table.m-cards colgroup,
+.mobile-shell table.m-cards thead { display: none; }
+.mobile-shell table.m-cards tbody { display: block; }
+.mobile-shell table.m-cards tbody > tr {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem 1rem;
+  position: relative; padding: 1rem;
+}
+.mobile-shell table.m-cards tbody > tr:has(> td.m-select) { padding-left: 3.25rem; }
+.mobile-shell table.m-cards tbody > tr:has(> td[colspan]) { display: block; padding: 0.75rem 1rem; }
+.mobile-shell table.m-cards tbody > tr > td {
+  display: block; min-width: 0; max-width: none; padding: 0 !important;
+  text-align: left !important; white-space: normal; font-size: 1rem;
+}
+.mobile-shell table.m-cards td[data-label]::before {
+  content: attr(data-label); display: block; margin-bottom: 0.125rem;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-slate-400, #94a3b8);
+}
+.mobile-shell table.m-cards td.m-full { grid-column: 1 / -1; }
+.mobile-shell table.m-cards td.m-select { position: absolute; top: 1rem; left: 1rem; }
+.mobile-shell table.m-cards td.m-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: -0.25rem; }
+.mobile-shell table.m-cards td.m-actions:empty { display: none; }
+.mobile-shell table.m-cards td.m-hide { display: none; }
+.mobile-shell table.m-cards td input:not([type="checkbox"]),
+.mobile-shell table.m-cards td select { width: 100%; }
+/* Long lists scroll with the page instead of inside a small box */
+.mobile-shell .m-scroll { max-height: none !important; overflow: visible !important; }
+/* Cells that exist only for the card layout (hidden in the desktop table) */
+.m-only { display: none; }
+.mobile-shell table.m-cards td.m-only { display: block; }
+.mobile-shell table.m-cards td.m-only[data-label] { text-align: right !important; }
+.mobile-shell table.m-cards td.m-title { font-weight: 700; font-size: 1.0625rem; }
+/* Import review cards: big direction toggle (− / +) and remove button pinned top-right */
+.mobile-shell .m-dir { width: 2.75rem !important; height: 2.75rem !important; font-size: 1.25rem !important; border-radius: 0.75rem !important; }
+.mobile-shell table.m-cards td.m-row-del { position: absolute; top: 0.5rem; right: 0.5rem; }
+.mobile-shell table.m-cards td.m-row-del > button { width: 2.75rem; height: 2.75rem; margin: 0; display: flex; align-items: center; justify-content: center; opacity: 1; }
+.mobile-shell table.m-cards td.m-row-del svg { width: 18px; height: 18px; }
+.mobile-shell table.m-cards tbody > tr:has(> td.m-row-del) { padding-right: 3.5rem; }

@@ -390,7 +390,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No refuels yet.")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="m-cards w-full text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
                 <tr>
                   <th className="pl-4 pr-1 py-2 w-8">
@@ -410,26 +410,29 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                 {entries.map((f) => (
                   <Fragment key={f.id}>
                   <tr className={`border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${sel.selected.has(f.id) ? "bg-emerald-50/60 dark:bg-emerald-950/20" : ""}`}>
-                    <td className="pl-4 pr-1 py-1">
+                    <td className="m-select pl-4 pr-1 py-1">
                       <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sel.selected.has(f.id)} onChange={() => sel.toggle(f.id)} />
                     </td>
-                    <td className="px-4 py-2.5 whitespace-nowrap">
+                    <td className="m-title px-4 py-2.5 whitespace-nowrap">
                       {dateOnly(f.date)}
                       {f.source === "receipt" && <span title={t("Read from a receipt")} className="ml-1">📷</span>}
                       {f.source === "transaction" && <span title={t("Linked from Transactions")} className="ml-1">🔗</span>}
                     </td>
-                    <td className="px-4 py-2.5 text-slate-500 max-w-48 truncate" title={f.description ?? undefined}>{f.station ?? f.description ?? "—"}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
+                    <td data-label={t("Total")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">
+                      {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-600">✓</span>}
+                    </td>
+                    <td className="m-full px-4 py-2.5 text-slate-500 max-w-48 truncate" title={f.description ?? undefined}>{f.station ?? f.description ?? "—"}</td>
+                    <td data-label={t("Liters")} className="px-4 py-2.5 text-right tabular-nums">
                       {f.liters !== null ? liters(f.liters) : (
                         <button onClick={() => openComplete(f)} className="text-xs font-medium text-amber-600 hover:underline">{t("Add liters")}</button>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.liters ? eur(f.totalCost / f.liters) : "—"}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-medium">
+                    <td data-label="€/L" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.liters ? eur(f.totalCost / f.liters) : "—"}</td>
+                    <td className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">
                       {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-600">✓</span>}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
-                    <td className="px-2 py-1 text-right whitespace-nowrap">
+                    <td data-label="km" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
+                    <td className="m-actions px-2 py-1 text-right whitespace-nowrap">
                       <IconButton kind="edit" label={t("Edit")} onClick={() => openComplete(f)} />
                       <IconButton kind="delete" label={t("Delete")} onClick={() => void remove(f)} />
                     </td>

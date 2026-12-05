@@ -11,13 +11,13 @@ export default function Sheet({ onClose, title, children }: { onClose: () => voi
         className="fixed bottom-0 left-0 right-0 z-50 max-h-[90vh] overflow-y-auto bg-slate-900 rounded-t-3xl px-5 pt-4 shadow-2xl text-white"
         style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
       >
-        <div className="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4" />
-        {title && <p className="text-base font-bold text-slate-100 mb-4">{title}</p>}
+        <div className="w-12 h-1.5 bg-slate-700 rounded-full mx-auto mb-4" />
+        {title && <p className="text-lg font-bold text-slate-100 mb-4">{title}</p>}
         {children}
       </div>
     </>
   );
 }
 
-export const sheetLabelCls = "text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block";
-export const sheetInputCls = "w-full px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-sm placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500";
+export const sheetLabelCls = "text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block";
+export const sheetInputCls = "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500";

@@ -39,11 +39,11 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
             key={tab.href}
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
-            className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-colors ${
+            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold transition-colors ${
               tab.active ? "text-emerald-400" : "text-slate-500 active:text-slate-300"
             }`}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               {tab.icon}
             </svg>
             {tab.label}
@@ -55,4 +55,4 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
 }
 
 /** Space to leave at the bottom of a mobile screen so content isn't hidden by <MobileNav> (with actions). */
-export const MOBILE_NAV_PADDING = "calc(8.5rem + env(safe-area-inset-bottom))";
+export const MOBILE_NAV_PADDING = "calc(10rem + env(safe-area-inset-bottom))";

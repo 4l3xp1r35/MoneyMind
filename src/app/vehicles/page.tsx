@@ -355,9 +355,9 @@ export default function VehiclesPage() {
           )}
 
           {/* Section tabs */}
-          <div className="flex gap-4 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+          <div role="tablist" className="m-tabs flex gap-4 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
             {tabs.map((tb) => (
-              <button key={tb.id} onClick={() => setTab(tb.id)}
+              <button key={tb.id} role="tab" aria-selected={tab === tb.id} onClick={() => setTab(tb.id)}
                 className={`pb-2 -mb-px text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab === tb.id ? "border-emerald-500 text-slate-800 dark:text-slate-100" : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
                 {tb.label}
               </button>
@@ -432,7 +432,7 @@ export default function VehiclesPage() {
                 <div className={`${cardCls} overflow-hidden`}>
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("By month")}</p>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="m-cards w-full text-sm">
                       <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
                         <tr>
                           <th className="px-4 py-2 text-left font-semibold">{t("Month")}</th>
@@ -452,15 +452,16 @@ export default function VehiclesPage() {
                           const kmM = kmMonths.get(k) ?? 0;
                           return (
                             <tr key={k} className="border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                              <td className="px-4 py-2.5 capitalize">{monthLabel(k)}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums">{kmM ? num(kmM, 0) : "—"}</td>
-                              {meta.charging && <td className="px-4 py-2.5 text-right tabular-nums">{m.kwh ? kwh(m.kwh) : "—"}</td>}
-                              {meta.charging && <td className="px-4 py-2.5 text-right tabular-nums">{charge ? eur(charge) : "—"}</td>}
-                              {meta.fuel && <td className="px-4 py-2.5 text-right tabular-nums">{m.fuelCost ? eur(m.fuelCost) : "—"}</td>}
-                              <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
-                              <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{kmM && tot ? eur(tot / kmM) : "—"}</td>
+                              <td className="m-full m-title px-4 py-2.5 capitalize">{monthLabel(k)}</td>
+                              <td data-label={t("Total")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
+                              <td data-label="km" className="px-4 py-2.5 text-right tabular-nums">{kmM ? num(kmM, 0) : "—"}</td>
+                              {meta.charging && <td data-label={t("Energy")} className="px-4 py-2.5 text-right tabular-nums">{m.kwh ? kwh(m.kwh) : "—"}</td>}
+                              {meta.charging && <td data-label={t("Charging")} className="px-4 py-2.5 text-right tabular-nums">{charge ? eur(charge) : "—"}</td>}
+                              {meta.fuel && <td data-label={t("Fuel")} className="px-4 py-2.5 text-right tabular-nums">{m.fuelCost ? eur(m.fuelCost) : "—"}</td>}
+                              <td data-label={t("Total")} className="m-hide px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
+                              <td data-label="€/km" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{kmM && tot ? eur(tot / kmM) : "—"}</td>
                               {meta.charging && (
-                                <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                <td data-label={t("Expense")} className="m-full px-4 py-2.5 text-right whitespace-nowrap">
                                   {posted[k] ? (
                                     <span className="inline-flex items-center gap-2">
                                       <span className="text-xs text-emerald-600 dark:text-emerald-400" title={t("Already in your transactions")}>✓ {eur(posted[k].amount)}</span>
@@ -556,7 +557,7 @@ export default function VehiclesPage() {
                   <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No charging sessions yet — import your charger's .xlsx export.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="m-cards w-full text-sm">
                       <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
                         <tr>
                           <th className="pl-4 pr-1 py-2 w-8">
@@ -574,15 +575,16 @@ export default function VehiclesPage() {
                       <tbody>
                         {sessions.map((s) => (
                           <tr key={s.id} className={`border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${sessionSel.selected.has(s.id) ? "bg-emerald-50/60 dark:bg-emerald-950/20" : ""}`}>
-                            <td className="pl-4 pr-1 py-1">
+                            <td className="m-select pl-4 pr-1 py-1">
                               <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sessionSel.selected.has(s.id)} onChange={() => sessionSel.toggle(s.id)} />
                             </td>
-                            <td className="px-4 py-2.5 whitespace-nowrap">{dateTime(s.startAt)}</td>
-                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-500">{s.endAt ? dateTime(s.endAt) : "—"}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums">{hm(s.durationMin)}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums">{kwh(s.energyKwh)}</td>
-                            <td className="px-4 py-2.5 text-right tabular-nums font-medium">{eur(s.energyKwh * unitPrice)}</td>
-                            <td className="px-2 py-1 text-right">
+                            <td data-label={t("Start")} className="px-4 py-2.5 whitespace-nowrap">{dateTime(s.startAt)}</td>
+                            <td data-label={t("Cost")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(s.energyKwh * unitPrice)}</td>
+                            <td data-label={t("End")} className="m-hide px-4 py-2.5 whitespace-nowrap text-slate-500">{s.endAt ? dateTime(s.endAt) : "—"}</td>
+                            <td data-label={t("Duration")} className="px-4 py-2.5 text-right tabular-nums">{hm(s.durationMin)}</td>
+                            <td data-label={t("Energy")} className="px-4 py-2.5 text-right tabular-nums">{kwh(s.energyKwh)}</td>
+                            <td data-label={t("Cost")} className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">{eur(s.energyKwh * unitPrice)}</td>
+                            <td className="m-actions px-2 py-1 text-right">
                               <IconButton kind="delete" label={t("Delete")} onClick={() => void deleteSession(s.id)} />
                             </td>
                           </tr>

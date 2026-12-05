@@ -103,3 +103,6 @@ body {
 .mobile-shell table.m-cards td.m-row-del > button { width: 2.75rem; height: 2.75rem; margin: 0; display: flex; align-items: center; justify-content: center; opacity: 1; }
 .mobile-shell table.m-cards td.m-row-del svg { width: 18px; height: 18px; }
 .mobile-shell table.m-cards tbody > tr:has(> td.m-row-del) { padding-right: 3.5rem; }
+/* Horizontal chip rows that scroll without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

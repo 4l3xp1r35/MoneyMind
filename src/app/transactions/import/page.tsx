@@ -8,58 +8,11 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
 import { collectFromEntries, collectFromFileList, entriesFromDrop, STATEMENT_LIMITS, type CollectResult } from "@/lib/statementFiles";
 import { intlLocale } from "@/lib/i18n/dictionaries";
-interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" }
-interface CategoryRule { id: string; pattern: string; categoryId: string; transferWalletId?: string | null }
-interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
-
-interface ReviewRow {
-  date: string;              // YYYY-MM-DD
-  amount: string;            // editable string
-  description: string;
-  categoryId: string;        // per-row category
-  direction: "INCOME" | "EXPENSE"; // per-row direction
-  detectedDirection?: "INCOME" | "EXPENSE"; // debit/credit read from the statement itself (PDF sign/balance, CSV sign)
-  selected: boolean;
-  imported?: boolean;        // already imported in a previous batch
-  rule?: string;             // pattern of the auto-category rule that matched
-  duplicate?: DuplicateMatch; // an existing transaction with the same day + amount
-  replace?: boolean;         // import by overwriting `duplicate` instead of adding a new one
-  sourceAccount?: string;    // statement section, for statements covering several accounts (e.g. "Conta Pessoal (USD)")
-  pairId?: string;           // both legs of an internal movement (currency exchange) → imported as one transfer
-  link?: TransferLink;       // existing transaction in another account that looks like the other leg of a transfer
-  linkOn?: boolean;          // import as a transfer linked to `link` (the user can decline)
-  transferTo?: string;       // transfer with this account (no statement of its own): its leg is created on import
-}
-
-/** Option value prefix in the category select for "transfer with account X". */
-const TRANSFER_OPT = "__transfer:";
-
-/** Imported as a transfer whose other leg already exists in another account. */
-const isLinked = (r: ReviewRow) => !r.pairId && !!r.link && !!r.linkOn;
-/** Transfer to/from an account picked by hand (or by a transfer rule); both legs are created. */
-const isManualTransfer = (r: ReviewRow) => !r.pairId && !isLinked(r) && !!r.transferTo;
-/** Any kind of transfer: no category, fixed direction, excluded from bulk category apply. */
-const isTransferRow = (r: ReviewRow) => !!r.pairId || isLinked(r) || !!r.transferTo;
-/** A row can be imported: transfer legs need no category, everything else does. */
-const hasCategory = (r: ReviewRow) => isTransferRow(r) || !!r.categoryId;
-
-/**
- * Keeps transfer pairs consistent: a leg whose partner is gone becomes a normal row,
- * and both legs share one selected state (unselected if either side is a duplicate).
- */
-function syncPairs(rows: ReviewRow[]): ReviewRow[] {
-  const legs = new Map<string, number[]>();
-  rows.forEach((r, i) => { if (r.pairId) legs.set(r.pairId, [...(legs.get(r.pairId) ?? []), i]); });
-  return rows.map((r) => {
-    if (!r.pairId) return r;
-    const idx = legs.get(r.pairId)!;
-    if (idx.length !== 2) return { ...r, pairId: undefined, selected: false };
-    const [a, b] = idx.map((k) => rows[k]);
-    if (a.imported || b.imported) return r;
-    const selected = a.selected && b.selected && !a.duplicate && !b.duplicate;
-    return r.selected === selected ? r : { ...r, selected };
-  });
-}
+import {
+  hasCategory, isLinked, isManualTransfer, isTransferRow, syncPairs, TRANSFER_OPT,
+  type Category, type CategoryRule, type DuplicateMatch, type ReviewRow, type TransferLink, type Wallet,
+} from "@/lib/importReview";
+import MobileReview from "@/components/transactions/MobileReview";
 
 /** One statement in a multi-file import, with the account it belongs to. */
 interface QueueItem {
@@ -76,23 +29,6 @@ function guessWalletFor(fileName: string, wallets: Wallet[], fallback: string): 
   const name = fileName.toLowerCase();
   const hit = wallets.find((w) => w.name.toLowerCase().split(/[^a-z0-9]+/).some((t) => t.length >= 3 && name.includes(t)));
   return hit?.id ?? fallback;
-}
-
-interface TransferLink {
-  id: string;
-  description: string | null;
-  categoryName: string;
-  walletId: string;
-  walletName: string;
-  date: string;
-}
-
-interface DuplicateMatch {
-  id: string;
-  description: string | null;
-  categoryName: string;
-  direction: "INCOME" | "EXPENSE";
-  replaceable: boolean;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -877,9 +813,14 @@ export default function ImportPage() {
     { label: "Review & Edit" },
   ];
 
+  // On phones the review step is a full-screen feed (MobileReview) instead of the table
+  const mobileReview = isMobile && step === 3 && !done;
+  const mainWallet = wallets.find((w) => w.id === walletId);
+
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
       {/* Header */}
+      {!mobileReview && (
       <div className="flex items-center gap-3 mb-6">
         <Link href={backHref} className="text-slate-400 hover:text-slate-600 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -889,9 +830,10 @@ export default function ImportPage() {
           <p className="text-sm text-slate-500 mt-0.5">{t("Upload a bank statement (CSV or PDF) to bulk-import transactions")}</p>
         </div>
       </div>
+      )}
 
       {/* Step indicator */}
-      {!done && (
+      {!done && !mobileReview && (
         <div className="flex items-center gap-2 mb-8">
           {stepDefs.map(({ label }, i) => {
             const n       = i + 1;
@@ -920,7 +862,7 @@ export default function ImportPage() {
       )}
 
       {/* Current statement (multi-file import) */}
-      {step > 1 && currentItem && queue.length > 1 && (
+      {step > 1 && currentItem && queue.length > 1 && !mobileReview && (
         <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 mb-4 text-sm">
           <span className="text-slate-600 dark:text-slate-300 min-w-0 truncate">
             {t("Statement {i} of {n}:", { i: queue.indexOf(currentItem) + 1, n: queue.length })}{" "}<span className="font-medium">{currentItem.path}</span>
@@ -1199,7 +1141,39 @@ export default function ImportPage() {
       )}
 
       {/* ── Step 3: Review & Edit ── */}
-      {step === 3 && !done && (
+      {mobileReview && (
+        <MobileReview
+          rows={reviewRows}
+          setRows={setReviewRows}
+          categories={categories}
+          onCategoryCreated={(c) => setCategories((prev) => [...prev, c])}
+          wallets={wallets}
+          walletOf={(r) => walletOf(r)}
+          transferCatIds={transferCatIds}
+          updateRow={updateRow}
+          toggleDirection={toggleRowDirection}
+          saveRule={saveRule}
+          saveTransferRule={saveTransferRule}
+          onDuplicateAction={setDuplicateAction}
+          importing={importing}
+          onImport={handleImport}
+          lastBatch={lastBatch}
+          totalImported={totalImported}
+          onDismissBatch={() => setLastBatch(null)}
+          onFinish={() => setDone(true)}
+          finishLabel={nextItem ? t("Done with this statement") : t("Finish")}
+          onBack={() => setStep(2)}
+          settings={accountPicker}
+          accountLabel={sections.length > 1 ? t("{n} accounts", { n: sections.length }) : mainWallet ? `${mainWallet.icon} ${mainWallet.name}` : t("Account")}
+          statement={currentItem && queue.length > 1 ? {
+            label: `${t("Statement {i} of {n}:", { i: queue.indexOf(currentItem) + 1, n: queue.length })} ${currentItem.path}`,
+            nextLabel: nextItem ? (currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")) : undefined,
+            onNext: nextItem ? () => void startItem(nextItem) : undefined,
+          } : undefined}
+        />
+      )}
+
+      {step === 3 && !done && !mobileReview && (
         <div className="space-y-4">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
             {accountPicker}

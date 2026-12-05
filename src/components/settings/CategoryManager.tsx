@@ -10,6 +10,9 @@ export interface CategoryGroup { id: string; name: string; color: string; catego
 
 const GROUP_COLORS = ["#6366f1", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#a855f7", "#ec4899", "#64748b"];
 const NEW_GROUP = "__new_group__";
+/** Rows shown before "See all" — the search finds the rest */
+const LIST_LIMIT = 10;
+const PICK_LIMIT = 12;
 
 /**
  * List of categories with search, type filter, rename, "expense / income / both" switch, delete and add.
@@ -24,6 +27,9 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
 }) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [pickSearch, setPickSearch] = useState("");
+  const [showAllPick, setShowAllPick] = useState(false);
   const [scopeFilter, setScopeFilter] = useState<"ALL" | CategoryScope>("ALL");
   const [newScope, setNewScope] = useState<CategoryScope>("EXPENSE");
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
@@ -217,10 +223,18 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                 {t("Categories in “{name}”", { name: editingGroup.name || "…" })}
                 <span className="ml-2 text-xs font-normal text-slate-400">{t("tick to add, untick to remove")}</span>
               </p>
+              {(() => {
+                const pq = pickSearch.trim().toLocaleLowerCase();
+                const all = categories.filter((c) => !hideNames.includes(c.name));
+                const members = all.filter((c) => c.groupId === editingGroup.id);
+                const others = all.filter((c) => c.groupId !== editingGroup.id && (!pq || c.name.toLocaleLowerCase().includes(pq)))
+                  .sort((a, b) => Number(!!a.groupId) - Number(!!b.groupId) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+                const visibleOthers = pq || showAllPick ? others : others.slice(0, PICK_LIMIT);
+                return (<>
+              <input type="search" value={pickSearch} onChange={(e) => setPickSearch(e.target.value)} placeholder={t("Search categories to add…")} aria-label={t("Search categories to add…")}
+                className="w-full mb-2 px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
               <div className="flex flex-wrap gap-1.5">
-                {categories
-                  .filter((c) => !hideNames.includes(c.name))
-                  .sort((a, b) => Number(b.groupId === editingGroup.id) - Number(a.groupId === editingGroup.id) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+                {[...members, ...visibleOthers]
                   .map((c) => {
                     const member = c.groupId === editingGroup.id;
                     const other = !member && c.groupId ? groups.find((g) => g.id === c.groupId) : undefined;
@@ -237,7 +251,15 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                       </button>
                     );
                   })}
+                {!pq && others.length > PICK_LIMIT && (
+                  <button type="button" onClick={() => setShowAllPick((v) => !v)} className="px-3 py-1.5 rounded-full text-sm font-medium text-emerald-600 hover:underline">
+                    {showAllPick ? t("See less") : t("See all ({n})", { n: others.length })}
+                  </button>
+                )}
+                {pq && others.length === 0 && <span className="text-sm text-slate-400 py-1.5">{t("No matching categories.")}</span>}
               </div>
+                </>);
+              })()}
               {/* Create a brand-new category directly in this group */}
               <form onSubmit={(e) => { e.preventDefault(); void addCategoryToGroup(editingGroup); }} className="flex flex-wrap items-center gap-2 mt-3">
                 <input value={groupCatName} onChange={(e) => setGroupCatName(e.target.value)} maxLength={100}
@@ -267,7 +289,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
       <p className="text-xs text-slate-400">{t("Choose where each category can be used. “Both” works for money in and out (e.g. Refunds, Other).")}</p>
       <div className="divide-y divide-slate-50 dark:divide-slate-800">
         {shown.length === 0 && <p className="text-sm text-slate-400 py-3">{q ? t("No matching categories.") : t("No categories yet.")}</p>}
-        {shown.map((c) => (
+        {(q || showAll ? shown : shown.slice(0, LIST_LIMIT)).map((c) => (
           <EditableRow key={c.id} label={c.name}
             extra={
               <span className="flex flex-wrap items-center justify-end gap-1.5">
@@ -287,6 +309,11 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
           />
         ))}
       </div>
+      {!q && shown.length > LIST_LIMIT && (
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full py-2 text-sm font-medium text-emerald-600 hover:underline">
+          {showAll ? t("See less") : t("See all ({n})", { n: shown.length })}
+        </button>
+      )}
       <div className="flex items-center gap-2 flex-wrap pt-1">
         <span className="text-xs text-slate-500">{t("New category for:")}</span>
         {scopeSwitch(newScope, setNewScope, t("New category for:"))}

@@ -1090,4 +1090,6 @@ export const ptPhrases: Record<string, string> = {
   "Automatic colours": "Cores automáticas",
   "Click a category to set its budget.": "Clica numa categoria para definir o orçamento.",
   "Click a group (inner ring) to expand it, or a category (outer ring) to set its budget.": "Clica num grupo (anel interior) para o expandir, ou numa categoria (anel exterior) para definir o orçamento.",
+  "Search categories to add…": "Pesquisar categorias para juntar…",
+  "See all ({n})": "Ver todas ({n})",
 };

@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
       price: data.price ?? null,
       quantity: data.quantity ?? 1,
       notes: data.notes ?? null,
+      store: data.store ?? null,
     },
   });
   return NextResponse.json(toJson(row), { status: 201 });

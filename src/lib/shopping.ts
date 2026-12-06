@@ -9,6 +9,8 @@ export interface ShoppingItem {
   price: number | null;   // estimated unit price (EUR)
   quantity: number;
   notes: string | null;
+  /** Store or list it belongs to */
+  store: string | null;
   bought: boolean;
   boughtAt: string | null;
   createdAt: string;
@@ -20,6 +22,7 @@ export interface ShoppingInput {
   price?: number | null;
   quantity?: number;
   notes?: string | null;
+  store?: string | null;
   bought?: boolean;
 }
 
@@ -77,6 +80,10 @@ export function validateShopping(body: unknown, all: boolean): ShoppingInput | s
     if (b.notes !== null && typeof b.notes !== "string") return "Invalid notes";
     out.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, MAX_NOTES) : null;
   }
+  if (b.store !== undefined) {
+    if (b.store !== null && typeof b.store !== "string") return "Invalid store";
+    out.store = typeof b.store === "string" && b.store.trim() ? b.store.trim().slice(0, 60) : null;
+  }
   if (b.bought !== undefined) {
     if (typeof b.bought !== "boolean") return "Invalid bought flag";
     out.bought = b.bought;
@@ -94,10 +101,10 @@ export const itemTotal = (i: Pick<ShoppingItem, "price" | "quantity">) => (i.pri
 /** Database row → API JSON (Decimal → number, dates → ISO). */
 export function shoppingToJson(r: {
   id: string; name: string; url: string | null; price: unknown; quantity: number; notes: string | null;
-  bought: boolean; boughtAt: Date | null; createdAt: Date;
+  store: string | null; bought: boolean; boughtAt: Date | null; createdAt: Date;
 }): ShoppingItem {
   return {
     id: r.id, name: r.name, url: r.url, price: r.price === null || r.price === undefined ? null : Number(r.price), quantity: r.quantity,
-    notes: r.notes, bought: r.bought, boughtAt: r.boughtAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
+    notes: r.notes, store: r.store, bought: r.bought, boughtAt: r.boughtAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
   };
 }

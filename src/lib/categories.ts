@@ -10,3 +10,8 @@ export const isCategoryScope = (v: unknown): v is CategoryScope => v === "INCOME
 /** Can a transaction of `direction` use this category? */
 export const categoryFits = (c: { direction: string }, direction: FlowDirection) =>
   c.direction === "BOTH" || c.direction === direction;
+
+/** Category names that mean "money moved between my own accounts" (the internal one is "Transfer"). */
+export const TRANSFER_CATEGORY_NAMES = ["Transfer", "Transfers", "Transferência", "Transferências", "Transferencia", "Transferencias"];
+export const isTransferCategoryName = (name: string) =>
+  TRANSFER_CATEGORY_NAMES.some((n) => n.toLowerCase() === name.trim().toLowerCase());

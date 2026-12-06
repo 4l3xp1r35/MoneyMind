@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
         asset: { select: { id: true, name: true, symbol: true } },
         wallet: { select: { id: true, name: true, icon: true, color: true } },
         debt: { select: { id: true, name: true } },
+        _count: { select: { attachments: true } },
       },
     }),
     prisma.transaction.count({ where }),

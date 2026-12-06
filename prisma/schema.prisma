@@ -98,6 +98,8 @@ model User {
   shoppingItems    ShoppingItem[]
   debts            Debt[]
   categoryGroups   CategoryGroup[]
+  integrations     Integration[]
+  attachments      Attachment[]
 
   @@map("users")
 }
@@ -329,6 +331,9 @@ model Transaction {
   debtId   String?
   debt     Debt?     @relation(fields: [debtId], references: [id], onDelete: SetNull)
   debtRole DebtRole?
+
+  /// Files kept in the user's own cloud (e.g. the invoice PDF in Google Drive)
+  attachments Attachment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -603,6 +608,8 @@ model ShoppingItem {
   price    Decimal? @db.Decimal(19, 4)
   quantity Int      @default(1)
   notes    String?
+  /// Store or list the item belongs to (e.g. "Continente", "IKEA", "New house")
+  store    String?
 
   bought   Boolean   @default(false)
   boughtAt DateTime?
@@ -611,6 +618,7 @@ model ShoppingItem {
   updatedAt DateTime @updatedAt
 
   @@index([userId, bought])
+  @@index([userId, store])
   @@map("shopping_items")
 }
 
@@ -653,4 +661,50 @@ model CategoryGroup {
 
   @@unique([userId, name])
   @@map("category_groups")
+}
+
+/// A connection to an external service in the user's name (e.g. their Google Drive).
+model Integration {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// "google_drive"
+  provider     String
+  accountEmail String?
+  /// OAuth refresh token, encrypted with lib/crypto (never sent to the browser)
+  refreshToken String
+  /// Folder created by the app where files are uploaded
+  folderId     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, provider])
+  @@map("integrations")
+}
+
+/// A file attached to a transaction. The file itself lives in the user's cloud; only its reference is kept here.
+model Attachment {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  /// "google_drive"
+  provider    String
+  /// File id in the provider
+  externalId  String
+  fileName    String
+  mimeType    String
+  size        Int
+  /// Link to open it in the provider's viewer
+  webViewLink String?
+
+  createdAt DateTime @default(now())
+
+  @@index([transactionId])
+  @@index([userId])
+  @@map("attachments")
 }

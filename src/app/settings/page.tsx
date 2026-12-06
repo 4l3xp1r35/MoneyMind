@@ -10,6 +10,7 @@ import ProfileSettings from "@/components/settings/ProfileSettings";
 import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import CategoryManager from "@/components/settings/CategoryManager";
 import RulesManager from "@/components/settings/RulesManager";
+import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { useI18n } from "@/components/I18nProvider";
 
 interface ConnectedPlatform {
@@ -49,7 +50,7 @@ function SettingsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [types, setTypes] = useState<TxType[]>([]);
   const [platforms, setPlatforms] = useState<ConnectedPlatform[]>([]);
-  const TABS = ["setup", "categories", "rules", "types", "platforms", "account"] as const;
+  const TABS = ["setup", "categories", "rules", "types", "platforms", "integrations", "account"] as const;
   type Tab = (typeof TABS)[number];
   const { t } = useI18n();
   const tabParam = searchParams.get("tab");
@@ -169,6 +170,8 @@ function SettingsContent() {
       )}
 
       {tab === "rules" && <RulesManager />}
+
+      {tab === "integrations" && <IntegrationsSettings />}
 
       {tab === "types" && (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">

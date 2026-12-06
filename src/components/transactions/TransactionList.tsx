@@ -19,6 +19,7 @@ export interface Transaction {
   /** Debt this transaction is linked to, and whether it increases or pays it down */
   debt?: { id: string; name: string } | null;
   debtRole?: "INCREASE" | "DECREASE" | null;
+  _count?: { attachments: number };
 }
 
 interface Props {
@@ -259,6 +260,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                         </span>
                       )}
                       <span className="truncate">{tx.description ?? tx.category.name}</span>
+                      {(tx._count?.attachments ?? 0) > 0 && <span title={t("Has an invoice attached")} className="shrink-0 text-slate-400">📎</span>}
                     </div>
                   </td>
                   <td className="py-3 pr-4">

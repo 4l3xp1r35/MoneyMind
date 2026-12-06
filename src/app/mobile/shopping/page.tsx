@@ -11,9 +11,9 @@ import { itemTotal, storeName, type ShoppingItem } from "@/lib/shopping";
 const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
 
 /** Add (item = null) or edit an item in a bottom sheet. */
-function ItemSheet({ item, onClose, onSave, onDelete }: {
-  item: ShoppingItem | null; onClose: () => void;
-  onSave: (input: { name: string; url: string | null; price: number | null; quantity: number; notes: string | null }) => Promise<string | null>;
+function ItemSheet({ item, onClose, onSave, onDelete, stores, defaultStore }: {
+  item: ShoppingItem | null; onClose: () => void; stores: string[]; defaultStore: string;
+  onSave: (input: { name: string; url: string | null; price: number | null; quantity: number; notes: string | null; store: string | null }) => Promise<string | null>;
   onDelete?: () => void;
 }) {
   const { t } = useI18n();
@@ -22,6 +22,7 @@ function ItemSheet({ item, onClose, onSave, onDelete }: {
   const [price, setPrice] = useState(item?.price != null ? String(item.price).replace(".", ",") : "");
   const [qty, setQty] = useState(item?.quantity ?? 1);
   const [notes, setNotes] = useState(item?.notes ?? "");
+  const [store, setStore] = useState(item?.store ?? defaultStore);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +31,7 @@ function ItemSheet({ item, onClose, onSave, onDelete }: {
     setSaving(true); setError(null);
     try {
       const err = await onSave({
-        name, url: url.trim() || null, price: price.trim() ? Number(price.replace(",", ".")) : null, quantity: qty, notes: notes.trim() || null,
+        name, url: url.trim() || null, price: price.trim() ? Number(price.replace(",", ".")) : null, quantity: qty, notes: notes.trim() || null, store: store.trim() || null,
       });
       if (err) setError(t(err)); else onClose();
     } finally { setSaving(false); }
@@ -47,6 +48,18 @@ function ItemSheet({ item, onClose, onSave, onDelete }: {
           <label htmlFor="m-sh-name" className={sheetLabelCls}>{t("What do you want to buy?")}</label>
           <input id="m-sh-name" required maxLength={120} autoFocus={!item} value={name} onChange={(e) => setName(e.target.value)}
             placeholder={t("e.g. Running shoes")} className={`${sheetInputCls} text-lg`} />
+        </div>
+        <div>
+          <label htmlFor="m-sh-store" className={sheetLabelCls}>{t("Store or list (optional)")}</label>
+          <input id="m-sh-store" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)} placeholder={t("e.g. Continente, IKEA, New house")} className={sheetInputCls} />
+          {stores.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pt-2 no-scrollbar">
+              {stores.map((st) => (
+                <button key={st} type="button" onClick={() => setStore(store === st ? "" : st)}
+                  className={`shrink-0 h-10 px-4 rounded-xl text-sm font-semibold ${store === st ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-300 active:bg-slate-700"}`}>🏪 {st}</button>
+              ))}
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="m-sh-url" className={sheetLabelCls}>{t("Store or cart link (optional)")}</label>
@@ -91,8 +104,14 @@ export default function MobileShoppingPage() {
   const { items, pending, bought, add, update, remove, clearBought } = useShoppingList();
   const [sheet, setSheet] = useState<null | "new" | ShoppingItem>(null);
   const [showBought, setShowBought] = useState(false);
+  const [storeFilter, setStoreFilter] = useState<string | null>(null); // null = all, "" = without store
+  const stores = [...new Set((items ?? []).map((i) => i.store).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+  const shown = pending.filter((i) => storeFilter === null || (i.store ?? "") === storeFilter);
+  const groupsByStore = [...new Set(shown.map((i) => i.store ?? ""))]
+    .sort((a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b))
+    .map((st) => ({ store: st, items: shown.filter((i) => (i.store ?? "") === st) }));
 
-  const total = pending.reduce((s, i) => s + itemTotal(i), 0);
+  const total = pending.filter((i) => storeFilter === null || (i.store ?? "") === storeFilter).reduce((s, i) => s + itemTotal(i), 0);
 
   function row(i: ShoppingItem) {
     return (
@@ -153,7 +172,31 @@ export default function MobileShoppingPage() {
           </div>
         ) : (
           <>
-            {pending.map(row)}
+            {stores.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-2 no-scrollbar">
+                {[{ id: null as string | null, label: t("All") }, ...stores.map((st) => ({ id: st as string | null, label: `🏪 ${st}` })), { id: "", label: t("No store") }].map((f) => {
+                  const n = f.id === null ? pending.length : pending.filter((i) => (i.store ?? "") === f.id).length;
+                  if (f.id === "" && n === 0) return null;
+                  return (
+                    <button key={f.id ?? "all"} onClick={() => setStoreFilter(f.id)}
+                      className={`shrink-0 h-10 px-4 rounded-full text-sm font-semibold ${storeFilter === f.id ? "bg-slate-100 text-slate-900" : "bg-slate-800 text-slate-400 active:bg-slate-700"}`}>
+                      {f.label} <span className="opacity-60">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {groupsByStore.length === 1 && !groupsByStore[0].store
+              ? shown.map(row)
+              : groupsByStore.map((g) => (
+                <div key={g.store || "none"} className="space-y-2">
+                  <p className="pt-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500 flex justify-between">
+                    <span>{g.store ? `🏪 ${g.store}` : t("No store")}</span>
+                    {g.items.some((i) => i.price !== null) && <span className="tabular-nums">{eur(g.items.reduce((s, i) => s + itemTotal(i), 0))}</span>}
+                  </p>
+                  {g.items.map(row)}
+                </div>
+              ))}
             {pending.length === 0 && <p className="text-center text-base text-slate-500 py-6">🎉 {t("Everything bought!")}</p>}
             {bought.length > 0 && (
               <div className="pt-4">
@@ -181,6 +224,8 @@ export default function MobileShoppingPage() {
 
       {sheet && (
         <ItemSheet
+          stores={stores}
+          defaultStore={storeFilter ?? ""}
           item={sheet === "new" ? null : sheet}
           onClose={() => setSheet(null)}
           onSave={(input) => (sheet === "new" ? add(input) : update(sheet.id, input))}

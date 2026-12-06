@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 
 import { useI18n } from "@/components/I18nProvider";
@@ -108,7 +109,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setAddingCat(false);
   }
 
-  const filteredCategories = categories.filter((c) => categoryFits(c, form.direction));
+  const filteredCategories = categories.filter((c) => categoryFits(c, form.direction) && c.name !== "Transfer");
   const filteredTypes = types.filter(
     (t) => t.appliesTo === "BOTH" || t.appliesTo === form.direction
   );
@@ -378,6 +379,11 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               {error}
             </p>
           )}
+
+          {/* Invoice PDFs (kept in the user's Google Drive) — needs a saved transaction */}
+          {form.id
+            ? <AttachmentsPanel transactionId={form.id} />
+            : <p className="text-xs text-slate-400">📎 {t("Save the transaction first to attach its invoice.")}</p>}
 
           {/* Actions */}
           <div className="flex gap-2 pt-1">

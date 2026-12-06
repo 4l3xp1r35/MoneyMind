@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { TRANSFER_CATEGORY_NAMES } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -66,7 +67,8 @@ export async function buildTransactionWhere(
       ...(search ? { description: { contains: search, mode: "insensitive" as const } } : {}),
       ...(dateFilter ? { occurredAt: dateFilter } : {}),
       ...walletWhere,
-      ...(excludeTransfers ? { isTransfer: false } : {}),
+      // Real transfers, and rows put in a transfer category by hand (e.g. "Transferências")
+      ...(excludeTransfers ? { isTransfer: false, NOT: { category: { name: { in: TRANSFER_CATEGORY_NAMES, mode: "insensitive" as const } } } } : {}),
     },
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ interface Transaction {
   transferPeer?: WalletRef | null;
   debt?: { id: string; name: string } | null;
   debtRole?: "INCREASE" | "DECREASE" | null;
+  _count?: { attachments: number };
 }
 
 const WALLET_FILTER_KEY = "mm.mobile.wallet";
@@ -99,7 +101,7 @@ function EntrySheet({ mode, defaultDate, categories, wallets, defaultWalletId, o
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
 
-  const filteredCats = categories.filter((c) => categoryFits(c, direction));
+  const filteredCats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
 
   // reset category when direction changes
   useEffect(() => {
@@ -261,6 +263,9 @@ function EntrySheet({ mode, defaultDate, categories, wallets, defaultWalletId, o
             />
           </div>
         </div>
+
+        {/* Invoice PDFs in the user's Google Drive (existing transactions only) */}
+        {isEdit && tx && <div className="mb-4"><AttachmentsPanel transactionId={tx.id} variant="sheet" /></div>}
 
         {error && (
           <p className="text-red-400 text-base text-center mb-3">{error}</p>
@@ -638,6 +643,7 @@ export default function MobilePage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-base font-medium text-slate-200 truncate">
                             {tx.description ?? tx.category.name}
+                            {(tx._count?.attachments ?? 0) > 0 && <span className="ml-1 text-slate-500">📎</span>}
                           </p>
                           <p className="text-sm text-slate-500 truncate">
                             {(() => {

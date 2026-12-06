@@ -37,8 +37,12 @@ export interface MobileReviewProps {
   onDuplicateAction: (action: "skip" | "replace" | "remove") => void;
   importing: boolean;
   onImport: () => void;
-  /** Import now; rows without a category go to "To categorize" for later */
+  /** Import now; rows without a category go to the default ("Unknown") category for later */
   onImportLater: () => void;
+  /** Name of that default category */
+  defaultCategoryName: string;
+  /** Banner on top of the feed (e.g. "you have no categories yet") */
+  notice?: React.ReactNode;
   lastBatch: number | null;
   totalImported: number;
   onDismissBatch: () => void;
@@ -284,7 +288,8 @@ export default function MobileReview(p: MobileReviewProps) {
         </div>
       </div>
 
-      <div className="px-4 pt-4 space-y-4" style={{ paddingBottom: "calc(9rem + env(safe-area-inset-bottom))" }}>
+      <div className="px-4 pt-4 space-y-4" style={{ paddingBottom: `calc(${p.statement?.onNext ? 12 : 9}rem + env(safe-area-inset-bottom))` }}>
+        {p.notice}
         {/* Batch result */}
         {p.lastBatch !== null && (
           <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-4 py-3">
@@ -380,7 +385,7 @@ export default function MobileReview(p: MobileReviewProps) {
                   className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 disabled:opacity-50">
                   ⏭ {t("Import all now, categorize later ({n})", { n: counts.todo + counts.ready })}
                 </button>
-                <p className="text-xs text-slate-400 mt-1 px-2">{t("Rows without a category go to “To categorize”. You can sort them out later in Transactions and create rules in Settings, when you have more time.")}</p>
+                <p className="text-xs text-slate-400 mt-1 px-2">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: p.defaultCategoryName })}</p>
               </div>
             )}
             <div className="flex gap-2">
@@ -399,6 +404,12 @@ export default function MobileReview(p: MobileReviewProps) {
                 )}
               </button>
             </div>
+            {p.statement?.onNext && (
+              <button onClick={p.statement.onNext} disabled={p.importing}
+                className="w-full h-11 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 active:bg-slate-100 dark:active:bg-slate-800 disabled:opacity-50">
+                ⏭ {p.statement.nextLabel}
+              </button>
+            )}
           </div>
         )}
       </div>

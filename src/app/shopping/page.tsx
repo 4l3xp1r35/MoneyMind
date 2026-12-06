@@ -1,31 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { IconButton } from "@/components/vehicles/shared";
-import { useShoppingList } from "@/components/shopping/useShoppingList";
-import { itemTotal, storeName, type ShoppingInput, type ShoppingItem } from "@/lib/shopping";
+import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
+import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 
 const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
 
-/** Add / edit form. `onSubmit` returns an error message or null. */
-function ItemForm({ initial, submitLabel, onSubmit, onCancel, stores = [], defaultStore = "" }: {
-  initial?: ShoppingItem; submitLabel: string; stores?: string[]; defaultStore?: string;
-  onSubmit: (input: ShoppingInput) => Promise<string | null>; onCancel?: () => void;
+/** The open list lives in the address (?list=…) so a refresh or a shared link keeps it. */
+function listFromUrl() {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("list");
+}
+
+/** Edit form for an item's details (name, link, price, quantity, notes, list). */
+function ItemForm({ initial, lists, onSubmit, onCancel }: {
+  initial: ShoppingItem; lists: ShoppingList[];
+  onSubmit: (input: ShoppingInput) => Promise<string | null>; onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [url, setUrl] = useState(initial?.url ?? "");
-  const [price, setPrice] = useState(initial?.price != null ? String(initial.price) : "");
-  const [qty, setQty] = useState(String(initial?.quantity ?? 1));
-  const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [store, setStore] = useState(initial?.store ?? defaultStore);
+  const [name, setName] = useState(initial.name);
+  const [url, setUrl] = useState(initial.url ?? "");
+  const [price, setPrice] = useState(initial.price != null ? String(initial.price) : "");
+  const [qty, setQty] = useState(String(initial.quantity));
+  const [notes, setNotes] = useState(initial.notes ?? "");
+  const [listId, setListId] = useState(initial.listId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const id = initial.id;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,11 +40,9 @@ function ItemForm({ initial, submitLabel, onSubmit, onCancel, stores = [], defau
     try {
       const err = await onSubmit({
         name, url: url.trim() || null, price: price.trim() ? Number(price.replace(",", ".")) : null,
-        quantity: Math.max(1, Number(qty) || 1), notes: notes.trim() || null, store: store.trim() || null,
+        quantity: Math.max(1, Number(qty) || 1), notes: notes.trim() || null, listId,
       });
-      if (err) { setError(t(err)); return; }
-      // Keep the store: several items in a row usually go to the same one
-      if (!initial) { setName(""); setUrl(""); setPrice(""); setQty("1"); setNotes(""); }
+      if (err) setError(t(err));
     } finally { setSaving(false); }
   }
 
@@ -45,42 +50,41 @@ function ItemForm({ initial, submitLabel, onSubmit, onCancel, stores = [], defau
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-[2fr_3fr] gap-3">
         <div>
-          <label htmlFor={`sh-name-${initial?.id ?? "new"}`} className={labelCls}>{t("What do you want to buy?")}</label>
-          <input id={`sh-name-${initial?.id ?? "new"}`} required maxLength={120} value={name} onChange={(e) => setName(e.target.value)}
-            placeholder={t("e.g. Running shoes")} className={inputCls} autoFocus={!!initial} />
+          <label htmlFor={`sh-name-${id}`} className={labelCls}>{t("Item")}</label>
+          <input id={`sh-name-${id}`} required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} autoFocus />
         </div>
         <div>
-          <label htmlFor={`sh-url-${initial?.id ?? "new"}`} className={labelCls}>{t("Store or cart link (optional)")}</label>
-          <input id={`sh-url-${initial?.id ?? "new"}`} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={2048} value={url} onChange={(e) => setUrl(e.target.value)}
+          <label htmlFor={`sh-url-${id}`} className={labelCls}>{t("Store or cart link (optional)")}</label>
+          <input id={`sh-url-${id}`} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={2048} value={url} onChange={(e) => setUrl(e.target.value)}
             placeholder="https://…" className={inputCls} />
         </div>
       </div>
-      <div>
-        <label htmlFor={`sh-store-${initial?.id ?? "new"}`} className={labelCls}>{t("Store or list (optional)")}</label>
-        <input id={`sh-store-${initial?.id ?? "new"}`} list="shopping-stores" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)}
-          placeholder={t("e.g. Continente, IKEA, New house")} className={inputCls} />
-        <datalist id="shopping-stores">{stores.map((st) => <option key={st} value={st} />)}</datalist>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-[8rem_6rem_1fr] gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-[8rem_6rem_1fr_12rem] gap-3">
         <div>
-          <label htmlFor={`sh-price-${initial?.id ?? "new"}`} className={labelCls}>{t("Price (€, optional)")}</label>
-          <input id={`sh-price-${initial?.id ?? "new"}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="49,99" className={inputCls} />
+          <label htmlFor={`sh-price-${id}`} className={labelCls}>{t("Price (€, optional)")}</label>
+          <input id={`sh-price-${id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="49,99" className={inputCls} />
         </div>
         <div>
-          <label htmlFor={`sh-qty-${initial?.id ?? "new"}`} className={labelCls}>{t("Quantity")}</label>
-          <input id={`sh-qty-${initial?.id ?? "new"}`} type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} className={inputCls} />
+          <label htmlFor={`sh-qty-${id}`} className={labelCls}>{t("Quantity")}</label>
+          <input id={`sh-qty-${id}`} type="number" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} className={inputCls} />
         </div>
         <div className="col-span-2 sm:col-span-1">
-          <label htmlFor={`sh-notes-${initial?.id ?? "new"}`} className={labelCls}>{t("Notes (optional)")}</label>
-          <input id={`sh-notes-${initial?.id ?? "new"}`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model…")} className={inputCls} />
+          <label htmlFor={`sh-notes-${id}`} className={labelCls}>{t("Notes (optional)")}</label>
+          <input id={`sh-notes-${id}`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model…")} className={inputCls} />
+        </div>
+        <div className="col-span-2 sm:col-span-1">
+          <label htmlFor={`sh-list-${id}`} className={labelCls}>{t("List")}</label>
+          <select id={`sh-list-${id}`} value={listId} onChange={(e) => setListId(e.target.value)} className={inputCls}>
+            {lists.map((l) => <option key={l.id} value={l.id}>{l.icon} {l.name}</option>)}
+          </select>
         </div>
       </div>
       {error && <p className="text-sm text-red-500">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !name.trim()} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
-          {saving ? t("Saving…") : submitLabel}
+          {saving ? t("Saving…") : t("Save")}
         </button>
-        {onCancel && <button type="button" onClick={onCancel} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>}
+        <button type="button" onClick={onCancel} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>
       </div>
     </form>
   );
@@ -95,130 +99,276 @@ function StoreLink({ url }: { url: string }) {
   );
 }
 
-export default function ShoppingPage() {
+/** Name + icon of a new list (also used to rename one). */
+function ListNameForm({ initial, submitLabel, onSubmit, onCancel, big }: {
+  initial?: { name: string; icon: string }; submitLabel: string; big?: boolean;
+  onSubmit: (name: string, icon: string) => Promise<string | null>; onCancel?: () => void;
+}) {
   const { t } = useI18n();
-  const { items, pending, bought, error, add, update, remove, clearBought } = useShoppingList();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [showBought, setShowBought] = useState(false);
-  const [storeFilter, setStoreFilter] = useState<string | null>(null); // null = all, "" = without store
+  const [name, setName] = useState(initial?.name ?? "");
+  const [icon, setIcon] = useState(initial?.icon ?? LIST_ICONS[0]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const stores = [...new Set((items ?? []).map((i) => i.store).filter((s): s is string => !!s))].sort((a, b) => a.localeCompare(b));
-  const inFilter = (i: ShoppingItem) => storeFilter === null || (i.store ?? "") === storeFilter;
-  const shownPending = pending.filter(inFilter);
-  // Group the list by store (items without one last)
-  const storeGroups = [...new Set(shownPending.map((i) => i.store ?? ""))]
-    .sort((a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b))
-    .map((st) => ({ store: st, items: shownPending.filter((i) => (i.store ?? "") === st) }));
-  const pendingTotal = shownPending.reduce((s, i) => s + itemTotal(i), 0);
-  const withoutPrice = shownPending.filter((i) => i.price === null).length;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true); setError(null);
+    try {
+      const err = await onSubmit(name.trim(), icon);
+      if (err) setError(t(err)); else if (!initial) setName("");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <div className="flex flex-wrap gap-1">
+        {LIST_ICONS.map((ic) => (
+          <button key={ic} type="button" onClick={() => setIcon(ic)} aria-label={ic} aria-pressed={icon === ic}
+            className={`w-9 h-9 rounded-lg text-lg ${icon === ic ? "bg-emerald-100 dark:bg-emerald-900/50 ring-2 ring-emerald-500" : "hover:bg-slate-100 dark:hover:bg-slate-800"}`}>{ic}</button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!!initial || big}
+          aria-label={t("List name")} placeholder={t("e.g. Continente, New house, Christmas presents")} className={`${inputCls} ${big ? "text-base py-2.5" : ""}`} />
+        <button type="submit" disabled={saving || !name.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
+          {submitLabel}
+        </button>
+        {onCancel && <button type="button" onClick={onCancel} className="shrink-0 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>}
+      </div>
+      {error && <p className="text-sm text-red-500">{error}</p>}
+    </form>
+  );
+}
+
+/** One list opened: quick add on top, items to buy, bought ones folded at the bottom. */
+function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
+  list: ShoppingList; lists: ShoppingList[];
+  onRename: (name: string, icon: string) => Promise<string | null>; onDelete: () => void; onItemsChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const { items, pending, bought, error, add, update, remove, clearBought } = useShoppingList(list.id, onItemsChanged);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [showBought, setShowBought] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const quickRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { setEditing(null); setRenaming(false); setDraft(""); setAddError(null); quickRef.current?.focus(); }, [list.id]);
+
+  async function quickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const { name, quantity } = parseQuickItem(draft);
+    if (!name) return;
+    setDraft(""); setAddError(null);
+    const err = await add({ name, quantity });
+    if (err) { setAddError(t(err)); setDraft(draft); }
+    quickRef.current?.focus();
+  }
+
+  const pendingTotal = pending.reduce((s, i) => s + itemTotal(i), 0);
+  const withoutPrice = pending.filter((i) => i.price === null).length;
 
   function row(i: ShoppingItem) {
     if (editing === i.id) return (
       <li key={i.id} className="px-4 py-4 bg-slate-50 dark:bg-slate-800/40">
-        <ItemForm initial={i} stores={stores} submitLabel={t("Save")} onCancel={() => setEditing(null)}
+        <ItemForm initial={i} lists={lists} onCancel={() => setEditing(null)}
           onSubmit={async (input) => { const err = await update(i.id, input); if (!err) setEditing(null); return err; }} />
       </li>
     );
     return (
-      <li key={i.id} className="flex items-start gap-3 px-4 py-3">
+      <li key={i.id} className="group flex items-start gap-3 px-4 py-3">
         <input type="checkbox" checked={i.bought} onChange={(e) => void update(i.id, { bought: e.target.checked })}
           aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
           className="mt-1 w-5 h-5 rounded accent-emerald-500 cursor-pointer shrink-0" />
-        <div className="flex-1 min-w-0">
+        <button type="button" onClick={() => !i.bought && setEditing(i.id)} className="flex-1 min-w-0 text-left" disabled={i.bought}>
           <p className={`text-sm font-semibold ${i.bought ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>
             {i.name}{i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-400">×{i.quantity}</span>}
           </p>
           {i.notes && <p className="text-xs text-slate-500 mt-0.5">{i.notes}</p>}
-          {i.bought && i.store && <p className="text-xs text-slate-400 mt-0.5">🏪 {i.store}</p>}
-          {i.url && <div className="mt-1.5"><StoreLink url={i.url} /></div>}
-        </div>
-        <div className="text-right shrink-0">
+        </button>
+        {i.url && <div className="shrink-0"><StoreLink url={i.url} /></div>}
+        <div className="text-right shrink-0 min-w-[4.5rem]">
           {i.price !== null ? (
             <>
               <p className={`text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>{eur(itemTotal(i))}</p>
               {i.quantity > 1 && <p className="text-xs text-slate-400 tabular-nums">{i.quantity} × {eur(i.price)}</p>}
             </>
-          ) : <p className="text-xs text-slate-400">—</p>}
+          ) : !i.bought && (
+            <button type="button" onClick={() => setEditing(i.id)} className="text-xs text-slate-400 hover:text-emerald-600">+ {t("price")}</button>
+          )}
         </div>
         <div className="flex shrink-0 -my-1">
           {!i.bought && <IconButton kind="edit" label={t("Edit")} onClick={() => setEditing(i.id)} />}
-          <IconButton kind="delete" label={t("Delete")} onClick={() => { if (confirm(t("Delete \"{name}\" from the list?", { name: i.name }))) void remove(i.id); }} />
+          <IconButton kind="delete" label={t("Delete")} onClick={() => void remove(i.id)} />
         </div>
       </li>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("nav.shopping")}</h1>
-        <p className="text-sm text-slate-500 mt-0.5">{t("Things you plan to buy — with the store or cart link, if you have one.")}</p>
-      </div>
-
+    <div className="space-y-4 min-w-0">
       <div className={`${cardCls} p-5`}>
-        <ItemForm stores={stores} defaultStore={storeFilter ?? ""} submitLabel={`+ ${t("Add to list")}`} onSubmit={add} />
+        {renaming ? (
+          <ListNameForm initial={list} submitLabel={t("Save")} onCancel={() => setRenaming(false)}
+            onSubmit={async (name, icon) => { const err = await onRename(name, icon); if (!err) setRenaming(false); return err; }} />
+        ) : (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h2>
+              <p className="text-sm text-slate-500 mt-0.5">
+                {t("{n} to buy", { n: pending.length })}
+                {pendingTotal > 0 && <> · {t("Estimated")}: <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{eur(pendingTotal)}</span></>}
+                {pendingTotal > 0 && withoutPrice > 0 && <span className="text-xs text-slate-400"> · {t("{n} without price", { n: withoutPrice })}</span>}
+              </p>
+            </div>
+            <div className="flex shrink-0">
+              <IconButton kind="edit" label={t("Rename list")} onClick={() => setRenaming(true)} />
+              <IconButton kind="delete" label={t("Delete list")} onClick={onDelete} />
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={quickAdd} className="mt-4 flex gap-2">
+          <input ref={quickRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130}
+            aria-label={t("Add an item")} placeholder={t("Type an item and press Enter…")}
+            className={`${inputCls} text-base py-2.5`} />
+          <button type="submit" disabled={!draft.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
+            + {t("Add")}
+          </button>
+        </form>
+        <p className="text-xs text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click an item to add price, link or notes.")}</p>
+        {addError && <p className="text-sm text-red-500 mt-1">{addError}</p>}
       </div>
 
       {error && <p className="text-sm text-red-500">{t(error)}</p>}
 
-      {items === null ? (
+      <div className={`${cardCls} overflow-hidden`}>
+        {items === null ? (
+          <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("Loading…")}</p>
+        ) : pending.length === 0 ? (
+          <p className="px-4 py-10 text-sm text-slate-400 text-center">
+            {bought.length > 0 ? `🎉 ${t("Everything bought!")}` : t("The list is empty. Type the first item above.")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">{pending.map(row)}</ul>
+        )}
+      </div>
+
+      {bought.length > 0 && (
+        <div className={`${cardCls} overflow-hidden`}>
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <button onClick={() => setShowBought((v) => !v)} className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+              {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-400 font-normal">({bought.length})</span>
+            </button>
+            <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
+              className="text-sm text-red-500 hover:underline">{t("Clear bought")}</button>
+          </div>
+          {showBought && <ul className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">{bought.map(row)}</ul>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ListsPage() {
+  const { t } = useI18n();
+  const { lists, create, rename, remove, reload } = useShoppingLists();
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  // Open the list from the address, else the most recent one
+  useEffect(() => {
+    if (!lists) return;
+    setCurrentId((cur) => {
+      const wanted = cur ?? listFromUrl();
+      return wanted && lists.some((l) => l.id === wanted) ? wanted : lists[0]?.id ?? null;
+    });
+  }, [lists]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (currentId) url.searchParams.set("list", currentId); else url.searchParams.delete("list");
+    window.history.replaceState(null, "", url);
+  }, [currentId]);
+
+  const current = lists?.find((l) => l.id === currentId) ?? null;
+
+  async function createList(name: string, icon: string) {
+    const res = await create(name, icon);
+    if (typeof res === "string") return res;
+    setCurrentId(res.id);
+    setCreating(false);
+    return null;
+  }
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("nav.shopping")}</h1>
+        <p className="text-sm text-slate-500 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
+      </div>
+
+      {lists === null ? (
         <p className="text-sm text-slate-400">{t("Loading…")}</p>
+      ) : lists.length === 0 ? (
+        <div className={`${cardCls} p-8 max-w-xl mx-auto text-center space-y-4`}>
+          <p className="text-5xl">📝</p>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Create your first list")}</h2>
+            <p className="text-sm text-slate-500">{t("Give it a name — then you add the items one by one.")}</p>
+          </div>
+          <div className="text-left"><ListNameForm big submitLabel={t("Create list")} onSubmit={createList} /></div>
+        </div>
       ) : (
-        <>
-          <div className={`${cardCls} overflow-hidden`}>
-            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("To buy")} <span className="text-slate-400 font-normal">({shownPending.length})</span></p>
-              {pendingTotal > 0 && (
-                <p className="text-sm text-slate-500">
-                  {t("Estimated")}: <span className="font-semibold text-slate-800 dark:text-slate-100 tabular-nums">{eur(pendingTotal)}</span>
-                  {withoutPrice > 0 && <span className="text-xs text-slate-400"> · {t("{n} without price", { n: withoutPrice })}</span>}
-                </p>
+        <div className="grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)] gap-6 items-start">
+          <aside className={`${cardCls} p-2 md:sticky md:top-6`}>
+            <ul className="space-y-0.5">
+              {lists.map((l) => (
+                <li key={l.id}>
+                  <button onClick={() => setCurrentId(l.id)} aria-current={l.id === currentId}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${l.id === currentId ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"}`}>
+                    <span className="text-xl">{l.icon}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className={`block text-sm font-semibold truncate ${l.id === currentId ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"}`}>{l.name}</span>
+                      <span className="block text-xs text-slate-400 tabular-nums">
+                        {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
+                        {l.estimate > 0 && ` · ${eur(l.estimate)}`}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-slate-100 dark:border-slate-800 mt-2 pt-2 px-1">
+              {creating ? (
+                <div className="p-1"><ListNameForm submitLabel={t("Create")} onSubmit={createList} onCancel={() => setCreating(false)} initial={undefined} big /></div>
+              ) : (
+                <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
+                  + {t("New list")}
+                </button>
               )}
             </div>
-            {stores.length > 0 && (
-              <div className="flex gap-1.5 flex-wrap px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
-                {[{ id: null as string | null, label: t("All") }, ...stores.map((st) => ({ id: st as string | null, label: `🏪 ${st}` })), { id: "", label: t("No store") }].map((f) => {
-                  const n = f.id === null ? pending.length : pending.filter((i) => (i.store ?? "") === f.id).length;
-                  if (f.id === "" && n === 0) return null;
-                  return (
-                    <button key={f.id ?? "all"} onClick={() => setStoreFilter(f.id)}
-                      className={`px-3 py-1 text-xs font-medium rounded-full border transition-colors ${storeFilter === f.id ? "bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
-                      {f.label} <span className="opacity-60">{n}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {shownPending.length === 0 ? (
-              <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("Nothing on the list. Add the first item above.")}</p>
-            ) : storeGroups.length === 1 && !storeGroups[0].store ? (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">{shownPending.map(row)}</ul>
-            ) : (
-              storeGroups.map((g) => (
-                <div key={g.store || "none"}>
-                  <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-slate-800/50 border-y border-slate-100 dark:border-slate-800">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{g.store ? `🏪 ${g.store}` : t("No store")}</p>
-                    {g.items.some((i) => i.price !== null) && <p className="text-xs text-slate-500 tabular-nums">{eur(g.items.reduce((s, i) => s + itemTotal(i), 0))}</p>}
-                  </div>
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">{g.items.map(row)}</ul>
-                </div>
-              ))
-            )}
-          </div>
+          </aside>
 
-          {bought.length > 0 && (
-            <div className={`${cardCls} overflow-hidden`}>
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <button onClick={() => setShowBought((v) => !v)} className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-                  {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-400 font-normal">({bought.length})</span>
-                </button>
-                <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
-                  className="text-sm text-red-500 hover:underline">{t("Clear bought")}</button>
-              </div>
-              {showBought && <ul className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">{bought.map(row)}</ul>}
-            </div>
+          {current && (
+            <ListDetail
+              key={current.id}
+              list={current}
+              lists={lists}
+              onItemsChanged={() => void reload()}
+              onRename={(name, icon) => rename(current.id, { name, icon })}
+              onDelete={() => {
+                const msg = current.total > 0
+                  ? t("Delete the list “{name}” and its {n} items?", { name: current.name, n: current.total })
+                  : t("Delete the list “{name}”?", { name: current.name });
+                if (confirm(msg)) { setCurrentId(null); void remove(current.id); }
+              }}
+            />
           )}
-        </>
+        </div>
       )}
     </div>
   );

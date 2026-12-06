@@ -1,28 +1,76 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
-import { useShoppingList } from "@/components/shopping/useShoppingList";
-import { itemTotal, storeName, type ShoppingItem } from "@/lib/shopping";
+import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
+import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 
 const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
 
-/** Add (item = null) or edit an item in a bottom sheet. */
-function ItemSheet({ item, onClose, onSave, onDelete, stores, defaultStore }: {
-  item: ShoppingItem | null; onClose: () => void; stores: string[]; defaultStore: string;
-  onSave: (input: { name: string; url: string | null; price: number | null; quantity: number; notes: string | null; store: string | null }) => Promise<string | null>;
-  onDelete?: () => void;
+const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
+
+/** New list, or rename / delete one (list given). */
+function ListSheet({ list, onClose, onSave, onDelete }: {
+  list: ShoppingList | null; onClose: () => void;
+  onSave: (name: string, icon: string) => Promise<string | null>; onDelete?: () => void;
 }) {
   const { t } = useI18n();
-  const [name, setName] = useState(item?.name ?? "");
-  const [url, setUrl] = useState(item?.url ?? "");
-  const [price, setPrice] = useState(item?.price != null ? String(item.price).replace(".", ",") : "");
-  const [qty, setQty] = useState(item?.quantity ?? 1);
-  const [notes, setNotes] = useState(item?.notes ?? "");
-  const [store, setStore] = useState(item?.store ?? defaultStore);
+  const [name, setName] = useState(list?.name ?? "");
+  const [icon, setIcon] = useState(list?.icon ?? LIST_ICONS[0]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError(null);
+    try { const err = await onSave(name.trim(), icon); if (err) setError(t(err)); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <Sheet onClose={onClose} title={list ? t("Edit list") : `📝 ${t("New list")}`}>
+      <form onSubmit={save} className="space-y-4">
+        <div>
+          <label htmlFor="m-list-name" className={sheetLabelCls}>{t("List name")}</label>
+          <input id="m-list-name" required maxLength={60} autoFocus={!list} value={name} onChange={(e) => setName(e.target.value)}
+            placeholder={t("e.g. Continente, New house, Christmas presents")} className={`${sheetInputCls} text-lg`} />
+        </div>
+        <div>
+          <span className={sheetLabelCls}>{t("Icon")}</span>
+          <div className="grid grid-cols-6 gap-2">
+            {LIST_ICONS.map((ic) => (
+              <button key={ic} type="button" onClick={() => setIcon(ic)} aria-label={ic} aria-pressed={icon === ic}
+                className={`h-12 rounded-xl text-2xl ${icon === ic ? "bg-emerald-500/20 ring-2 ring-emerald-500" : "bg-slate-800 active:bg-slate-700"}`}>{ic}</button>
+            ))}
+          </div>
+        </div>
+        {error && <p className="text-base text-center text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+          {saving ? t("Saving…") : list ? t("Save") : t("Create list")}
+        </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete list")}</button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+/** Details of an item: name, link, price, quantity, notes, and which list it is in. */
+function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
+  item: ShoppingItem; lists: ShoppingList[]; onClose: () => void;
+  onSave: (input: ShoppingInput) => Promise<string | null>; onDelete: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(item.name);
+  const [url, setUrl] = useState(item.url ?? "");
+  const [price, setPrice] = useState(item.price != null ? String(item.price).replace(".", ",") : "");
+  const [qty, setQty] = useState(item.quantity);
+  const [notes, setNotes] = useState(item.notes ?? "");
+  const [listId, setListId] = useState(item.listId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +79,7 @@ function ItemSheet({ item, onClose, onSave, onDelete, stores, defaultStore }: {
     setSaving(true); setError(null);
     try {
       const err = await onSave({
-        name, url: url.trim() || null, price: price.trim() ? Number(price.replace(",", ".")) : null, quantity: qty, notes: notes.trim() || null, store: store.trim() || null,
+        name, url: url.trim() || null, price: price.trim() ? Number(price.replace(",", ".")) : null, quantity: qty, notes: notes.trim() || null, listId,
       });
       if (err) setError(t(err)); else onClose();
     } finally { setSaving(false); }
@@ -42,32 +90,11 @@ function ItemSheet({ item, onClose, onSave, onDelete, stores, defaultStore }: {
   }
 
   return (
-    <Sheet onClose={onClose} title={item ? t("Edit item") : `🛒 ${t("Add to list")}`}>
+    <Sheet onClose={onClose} title={t("Edit item")}>
       <form onSubmit={save} className="space-y-4">
         <div>
-          <label htmlFor="m-sh-name" className={sheetLabelCls}>{t("What do you want to buy?")}</label>
-          <input id="m-sh-name" required maxLength={120} autoFocus={!item} value={name} onChange={(e) => setName(e.target.value)}
-            placeholder={t("e.g. Running shoes")} className={`${sheetInputCls} text-lg`} />
-        </div>
-        <div>
-          <label htmlFor="m-sh-store" className={sheetLabelCls}>{t("Store or list (optional)")}</label>
-          <input id="m-sh-store" maxLength={60} value={store} onChange={(e) => setStore(e.target.value)} placeholder={t("e.g. Continente, IKEA, New house")} className={sheetInputCls} />
-          {stores.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pt-2 no-scrollbar">
-              {stores.map((st) => (
-                <button key={st} type="button" onClick={() => setStore(store === st ? "" : st)}
-                  className={`shrink-0 h-10 px-4 rounded-xl text-sm font-semibold ${store === st ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-300 active:bg-slate-700"}`}>🏪 {st}</button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div>
-          <label htmlFor="m-sh-url" className={sheetLabelCls}>{t("Store or cart link (optional)")}</label>
-          <div className="flex gap-2">
-            <input id="m-sh-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={2048} value={url}
-              onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={sheetInputCls} />
-            <button type="button" onClick={() => void paste()} className="shrink-0 px-4 rounded-xl bg-slate-800 text-slate-300 text-base font-semibold active:bg-slate-700">{t("Paste")}</button>
-          </div>
+          <label htmlFor="m-sh-name" className={sheetLabelCls}>{t("Item")}</label>
+          <input id="m-sh-name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className={`${sheetInputCls} text-lg`} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -84,34 +111,60 @@ function ItemSheet({ item, onClose, onSave, onDelete, stores, defaultStore }: {
           </div>
         </div>
         <div>
+          <label htmlFor="m-sh-url" className={sheetLabelCls}>{t("Store or cart link (optional)")}</label>
+          <div className="flex gap-2">
+            <input id="m-sh-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={2048} value={url}
+              onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={sheetInputCls} />
+            <button type="button" onClick={() => void paste()} className="shrink-0 px-4 rounded-xl bg-slate-800 text-slate-300 text-base font-semibold active:bg-slate-700">{t("Paste")}</button>
+          </div>
+        </div>
+        <div>
           <label htmlFor="m-sh-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
           <input id="m-sh-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model…")} className={sheetInputCls} />
         </div>
+        {lists.length > 1 && (
+          <div>
+            <span className={sheetLabelCls}>{t("List")}</span>
+            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 no-scrollbar">
+              {lists.map((l) => (
+                <button key={l.id} type="button" onClick={() => setListId(l.id)}
+                  className={`shrink-0 h-11 px-4 rounded-xl text-sm font-semibold ${listId === l.id ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-300 active:bg-slate-700"}`}>{l.icon} {l.name}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {error && <p className="text-base text-center text-red-400">{error}</p>}
         <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
-          {saving ? t("Saving…") : item ? t("Save") : t("Add to list")}
+          {saving ? t("Saving…") : t("Save")}
         </button>
-        {onDelete && (
-          <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete from list")}</button>
-        )}
+        <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete from list")}</button>
       </form>
     </Sheet>
   );
 }
 
-export default function MobileShoppingPage() {
+/** One list opened: items to buy, bought ones folded, quick add pinned at the bottom. */
+function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
+  list: ShoppingList; lists: ShoppingList[]; onBack: () => void; onEdit: () => void; onItemsChanged: () => void;
+}) {
   const { t } = useI18n();
-  const { items, pending, bought, add, update, remove, clearBought } = useShoppingList();
-  const [sheet, setSheet] = useState<null | "new" | ShoppingItem>(null);
+  const { items, pending, bought, add, update, remove, clearBought } = useShoppingList(list.id, onItemsChanged);
+  const [editing, setEditing] = useState<ShoppingItem | null>(null);
   const [showBought, setShowBought] = useState(false);
-  const [storeFilter, setStoreFilter] = useState<string | null>(null); // null = all, "" = without store
-  const stores = [...new Set((items ?? []).map((i) => i.store).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
-  const shown = pending.filter((i) => storeFilter === null || (i.store ?? "") === storeFilter);
-  const groupsByStore = [...new Set(shown.map((i) => i.store ?? ""))]
-    .sort((a, b) => Number(a === "") - Number(b === "") || a.localeCompare(b))
-    .map((st) => ({ store: st, items: shown.filter((i) => (i.store ?? "") === st) }));
+  const [draft, setDraft] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const total = pending.reduce((s, i) => s + itemTotal(i), 0);
 
-  const total = pending.filter((i) => storeFilter === null || (i.store ?? "") === storeFilter).reduce((s, i) => s + itemTotal(i), 0);
+  async function quickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const { name, quantity } = parseQuickItem(draft);
+    if (!name) return;
+    setDraft(""); setAddError(null);
+    inputRef.current?.focus(); // keep the keyboard open for the next item
+    const err = await add({ name, quantity });
+    if (err) { setAddError(t(err)); setDraft(draft); }
+  }
 
   function row(i: ShoppingItem) {
     return (
@@ -122,7 +175,7 @@ export default function MobileShoppingPage() {
             {i.bought && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
           </span>
         </button>
-        <button onClick={() => setSheet(i)} className="flex-1 min-w-0 text-left py-1">
+        <button onClick={() => setEditing(i)} className="flex-1 min-w-0 text-left py-1">
           <p className={`text-base font-semibold truncate ${i.bought ? "line-through text-slate-500" : "text-slate-100"}`}>
             {i.name}{i.quantity > 1 && <span className="ml-1.5 text-sm text-slate-500">×{i.quantity}</span>}
           </p>
@@ -143,60 +196,34 @@ export default function MobileShoppingPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
-        <div className="flex items-center gap-2 mb-4">
-          <span className="text-2xl">🛒</span>
-          <h1 className="font-bold text-lg text-slate-100">{t("nav.shopping")}</h1>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <button onClick={onBack} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-400 active:bg-slate-800">‹ {t("nav.shopping")}</button>
+          <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-2xl text-slate-400 active:bg-slate-800">⋯</button>
         </div>
-        <div className="bg-slate-800 rounded-2xl px-4 py-4">
-          <p className="text-sm text-slate-400 mb-1">{t("To buy")}</p>
-          <div className="flex items-end justify-between gap-3">
-            <p className="text-3xl font-bold tabular-nums text-slate-100">{pending.length} <span className="text-base font-semibold text-slate-400">{t(pending.length === 1 ? "item" : "items")}</span></p>
-            {total > 0 && (
-              <p className="text-right">
-                <span className="block text-xs text-slate-500">{t("Estimated")}</span>
-                <span className="block text-xl font-bold tabular-nums text-emerald-400">{eur(total)}</span>
-              </p>
-            )}
-          </div>
+        <div className="flex items-end justify-between gap-3">
+          <h1 className="text-2xl font-bold text-slate-100 min-w-0 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h1>
+          {total > 0 && (
+            <p className="text-right shrink-0">
+              <span className="block text-xs text-slate-500">{t("Estimated")}</span>
+              <span className="block text-xl font-bold tabular-nums text-emerald-400">{eur(total)}</span>
+            </p>
+          )}
         </div>
+        <p className="text-sm text-slate-400 mt-1">{t("{n} to buy", { n: pending.length })}</p>
       </div>
 
       <div className="flex-1 px-4 pt-4 space-y-2">
         {items === null ? (
           Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-[4.5rem] rounded-2xl bg-slate-800 animate-pulse" />)
         ) : pending.length === 0 && bought.length === 0 ? (
-          <div className="text-center py-16">
-            <p className="text-5xl mb-3">🛍️</p>
-            <p className="text-base text-slate-400">{t("Your shopping list is empty")}</p>
-            <p className="text-sm text-slate-600 mt-1">{t("Tap “Add” below to add the first item.")}</p>
+          <div className="text-center py-14">
+            <p className="text-5xl mb-3">✍️</p>
+            <p className="text-base text-slate-400">{t("The list is empty")}</p>
+            <p className="text-sm text-slate-600 mt-1">{t("Type the items in the box below — one after another.")}</p>
           </div>
         ) : (
           <>
-            {stores.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-2 no-scrollbar">
-                {[{ id: null as string | null, label: t("All") }, ...stores.map((st) => ({ id: st as string | null, label: `🏪 ${st}` })), { id: "", label: t("No store") }].map((f) => {
-                  const n = f.id === null ? pending.length : pending.filter((i) => (i.store ?? "") === f.id).length;
-                  if (f.id === "" && n === 0) return null;
-                  return (
-                    <button key={f.id ?? "all"} onClick={() => setStoreFilter(f.id)}
-                      className={`shrink-0 h-10 px-4 rounded-full text-sm font-semibold ${storeFilter === f.id ? "bg-slate-100 text-slate-900" : "bg-slate-800 text-slate-400 active:bg-slate-700"}`}>
-                      {f.label} <span className="opacity-60">{n}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {groupsByStore.length === 1 && !groupsByStore[0].store
-              ? shown.map(row)
-              : groupsByStore.map((g) => (
-                <div key={g.store || "none"} className="space-y-2">
-                  <p className="pt-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500 flex justify-between">
-                    <span>{g.store ? `🏪 ${g.store}` : t("No store")}</span>
-                    {g.items.some((i) => i.price !== null) && <span className="tabular-nums">{eur(g.items.reduce((s, i) => s + itemTotal(i), 0))}</span>}
-                  </p>
-                  {g.items.map(row)}
-                </div>
-              ))}
+            {pending.map(row)}
             {pending.length === 0 && <p className="text-center text-base text-slate-500 py-6">🎉 {t("Everything bought!")}</p>}
             {bought.length > 0 && (
               <div className="pt-4">
@@ -217,21 +244,134 @@ export default function MobileShoppingPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">
-          + {t("Add")}
-        </button>
+        <form onSubmit={quickAdd} className="flex-1 flex gap-2">
+          <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130} enterKeyHint="enter"
+            aria-label={t("Add an item")} placeholder={t("Add an item…")}
+            className="flex-1 min-w-0 h-14 px-4 rounded-2xl bg-slate-800 text-slate-100 text-lg placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="submit" disabled={!draft.trim()} aria-label={t("Add")}
+            className="shrink-0 w-14 h-14 rounded-2xl bg-emerald-500 text-white text-3xl font-bold active:bg-emerald-600 disabled:opacity-40">+</button>
+        </form>
       </MobileNav>
+      {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-400 bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
 
-      {sheet && (
+      {editing && (
         <ItemSheet
-          stores={stores}
-          defaultStore={storeFilter ?? ""}
-          item={sheet === "new" ? null : sheet}
-          onClose={() => setSheet(null)}
-          onSave={(input) => (sheet === "new" ? add(input) : update(sheet.id, input))}
-          onDelete={sheet === "new" ? undefined : () => { if (confirm(t("Delete \"{name}\" from the list?", { name: sheet.name }))) { void remove(sheet.id); setSheet(null); } }}
+          key={editing.id}
+          item={editing}
+          lists={lists}
+          onClose={() => setEditing(null)}
+          onSave={(input) => update(editing.id, input)}
+          onDelete={() => { void remove(editing.id); setEditing(null); }}
         />
       )}
+    </div>
+  );
+}
+
+export default function MobileListsPage() {
+  const { t } = useI18n();
+  const { lists, create, rename, remove, reload } = useShoppingLists();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<null | "new" | ShoppingList>(null);
+
+  // ?list=… opens a list; the phone's back button returns to the overview
+  useEffect(() => {
+    setOpenId(listFromUrl());
+    const onPop = () => setOpenId(listFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function open(id: string) {
+    window.history.pushState(null, "", `?list=${encodeURIComponent(id)}`);
+    setOpenId(id);
+  }
+  function back() {
+    if (listFromUrl()) window.history.back(); else setOpenId(null);
+  }
+
+  const current = lists?.find((l) => l.id === openId) ?? null;
+  const sheetEl = sheet && (
+    <ListSheet
+      key={sheet === "new" ? "new" : sheet.id}
+      list={sheet === "new" ? null : sheet}
+      onClose={() => setSheet(null)}
+      onSave={async (name, icon) => {
+        if (sheet === "new") {
+          const res = await create(name, icon);
+          if (typeof res === "string") return res;
+          setSheet(null); open(res.id);
+          return null;
+        }
+        const err = await rename(sheet.id, { name, icon });
+        if (!err) setSheet(null);
+        return err;
+      }}
+      onDelete={sheet === "new" ? undefined : () => {
+        const msg = sheet.total > 0
+          ? t("Delete the list “{name}” and its {n} items?", { name: sheet.name, n: sheet.total })
+          : t("Delete the list “{name}”?", { name: sheet.name });
+        if (!confirm(msg)) return;
+        void remove(sheet.id); setSheet(null); back();
+      }}
+    />
+  );
+
+  if (current && lists) return (
+    <>
+      <ListScreen key={current.id} list={current} lists={lists} onBack={back} onEdit={() => setSheet(current)} onItemsChanged={() => void reload()} />
+      {sheetEl}
+    </>
+  );
+
+  const pendingAll = (lists ?? []).reduce((s, l) => s + l.pending, 0);
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+      <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">📝</span>
+          <h1 className="font-bold text-lg text-slate-100">{t("nav.shopping")}</h1>
+        </div>
+        {lists && lists.length > 0 && (
+          <p className="text-sm text-slate-400 mt-2">
+            {t(lists.length === 1 ? "{n} list" : "{n} lists", { n: lists.length })} · {t("{n} to buy", { n: pendingAll })}
+          </p>
+        )}
+      </div>
+
+      <div className="flex-1 px-4 pt-4">
+        {lists === null ? (
+          <div className="grid grid-cols-2 gap-3">{Array.from({ length: 4 }).map((_, k) => <div key={k} className="h-32 rounded-2xl bg-slate-800 animate-pulse" />)}</div>
+        ) : lists.length === 0 ? (
+          <div className="text-center py-16">
+            <p className="text-5xl mb-3">📝</p>
+            <p className="text-lg text-slate-300 font-semibold">{t("Create your first list")}</p>
+            <p className="text-base text-slate-500 mt-1">{t("Give it a name — then you add the items one by one.")}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {lists.map((l) => (
+              <button key={l.id} onClick={() => open(l.id)}
+                className="flex flex-col items-start gap-2 p-4 rounded-2xl bg-slate-900 text-left active:bg-slate-800 min-h-32">
+                <span className="text-3xl leading-none">{l.icon}</span>
+                <span className="text-base font-bold text-slate-100 leading-tight line-clamp-2">{l.name}</span>
+                <span className="mt-auto text-sm text-slate-400 tabular-nums">
+                  {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
+                  {l.estimate > 0 && <span className="block text-emerald-400 font-semibold">{eur(l.estimate)}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <MobileNav>
+        <button onClick={() => setSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">
+          + {t("New list")}
+        </button>
+      </MobileNav>
+      {sheetEl}
     </div>
   );
 }

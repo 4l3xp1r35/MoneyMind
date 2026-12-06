@@ -1,27 +1,69 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ShoppingInput, ShoppingItem } from "@/lib/shopping";
+import type { ShoppingInput, ShoppingItem, ShoppingList } from "@/lib/shopping";
 
-/** Loads and edits the shopping list (shared by the desktop page and the mobile screen). */
-export function useShoppingList() {
+const json = { "Content-Type": "application/json" };
+const errOf = (data: unknown) => (data as { error?: string }).error ?? "Unknown error";
+
+/** The user's lists (shared by the desktop page and the mobile screen). */
+export function useShoppingLists() {
+  const [lists, setLists] = useState<ShoppingList[] | null>(null);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/shopping/lists");
+    if (res.ok) setLists(await res.json());
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  /** Returns the new list, or an error message. */
+  async function create(name: string, icon?: string): Promise<ShoppingList | string> {
+    const res = await fetch("/api/shopping/lists", { method: "POST", headers: json, body: JSON.stringify({ name, icon }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return errOf(data);
+    setLists((xs) => [data as ShoppingList, ...(xs ?? [])]);
+    return data as ShoppingList;
+  }
+
+  async function rename(id: string, input: { name?: string; icon?: string }): Promise<string | null> {
+    const res = await fetch(`/api/shopping/lists/${encodeURIComponent(id)}`, { method: "PATCH", headers: json, body: JSON.stringify(input) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return errOf(data);
+    setLists((xs) => xs?.map((l) => (l.id === id ? { ...l, ...(data as Partial<ShoppingList>) } : l)) ?? xs);
+    return null;
+  }
+
+  async function remove(id: string) {
+    setLists((xs) => xs?.filter((l) => l.id !== id) ?? xs);
+    const res = await fetch(`/api/shopping/lists/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) await load();
+  }
+
+  return { lists, create, rename, remove, reload: load };
+}
+
+/** Items of one list. `onChange` runs after every change, so list counters can refresh. */
+export function useShoppingList(listId: string | null, onChange?: () => void) {
   const [items, setItems] = useState<ShoppingItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/shopping");
-    if (res.ok) setItems(await res.json());
+    if (!listId) { setItems(null); return; }
+    const res = await fetch(`/api/shopping?listId=${encodeURIComponent(listId)}`);
+    if (res.ok) { setItems(await res.json()); setError(null); }
     else setError("Could not load the list.");
-  }, []);
+  }, [listId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setItems(null); void load(); }, [load]);
 
   /** Returns the API error message, or null on success. */
   async function add(input: ShoppingInput): Promise<string | null> {
-    const res = await fetch("/api/shopping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    if (!listId) return "Choose a list";
+    const res = await fetch("/api/shopping", { method: "POST", headers: json, body: JSON.stringify({ ...input, listId }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return (data as { error?: string }).error ?? "Unknown error";
+    if (!res.ok) return errOf(data);
     setItems((xs) => [data as ShoppingItem, ...(xs ?? [])]);
+    onChange?.();
     return null;
   }
 
@@ -30,10 +72,13 @@ export function useShoppingList() {
     const prev = items;
     if (input.bought !== undefined)
       setItems((xs) => xs?.map((x) => (x.id === id ? { ...x, bought: input.bought!, boughtAt: input.bought ? new Date().toISOString() : null } : x)) ?? xs);
-    const res = await fetch(`/api/shopping/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    const res = await fetch(`/api/shopping/${encodeURIComponent(id)}`, { method: "PATCH", headers: json, body: JSON.stringify(input) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { setItems(prev); return (data as { error?: string }).error ?? "Unknown error"; }
-    setItems((xs) => xs?.map((x) => (x.id === id ? (data as ShoppingItem) : x)) ?? xs);
+    if (!res.ok) { setItems(prev); return errOf(data); }
+    const row = data as ShoppingItem;
+    // Moved to another list → it leaves this one
+    setItems((xs) => (row.listId !== listId ? xs?.filter((x) => x.id !== id) : xs?.map((x) => (x.id === id ? row : x))) ?? xs);
+    onChange?.();
     return null;
   }
 
@@ -41,12 +86,15 @@ export function useShoppingList() {
     setItems((xs) => xs?.filter((x) => x.id !== id) ?? xs);
     const res = await fetch(`/api/shopping/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) await load();
+    onChange?.();
   }
 
   async function clearBought() {
+    if (!listId) return;
     setItems((xs) => xs?.filter((x) => !x.bought) ?? xs);
-    const res = await fetch("/api/shopping?bought=1", { method: "DELETE" });
+    const res = await fetch(`/api/shopping?bought=1&listId=${encodeURIComponent(listId)}`, { method: "DELETE" });
     if (!res.ok) await load();
+    onChange?.();
   }
 
   const pending = (items ?? []).filter((x) => !x.bought);

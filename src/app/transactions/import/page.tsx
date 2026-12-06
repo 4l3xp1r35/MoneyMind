@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { categoryFits } from "@/lib/categories";
+import { categoryFits, isTransferCategoryName } from "@/lib/categories";
 import Papa from "papaparse";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +14,9 @@ import {
   type Category, type CategoryRule, type DuplicateMatch, type ReviewRow, type TransferLink, type Wallet,
 } from "@/lib/importReview";
 import MobileReview from "@/components/transactions/MobileReview";
+
+/** Names of the default category in any language, plus the older "To categorize". */
+const DEFAULT_CATEGORY_NAMES = ["Unknown", "Desconhecido", "To categorize", "Por categorizar"];
 import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
 import CategoryManager from "@/components/settings/CategoryManager";
 
@@ -129,6 +132,7 @@ export default function ImportPage() {
   const [savingWallet,  setSavingWallet]  = useState(false);
   const [categoryId, setCategoryId] = useState(""); // bulk "apply to selected" category in the review step
   const [categories, setCategories] = useState<Category[]>([]);
+  const [catsLoaded, setCatsLoaded] = useState(false);
   const [rules,      setRules]      = useState<CategoryRule[]>([]);
 
   // rules panel
@@ -156,6 +160,12 @@ export default function ImportPage() {
   const [showAllPreview, setShowAllPreview] = useState(false);
   // Go straight from upload to "Edit" for every statement (remembered on this device)
   const [skipReview, setSkipReviewState] = useState(() => { try { return localStorage.getItem("mm.import.skipReview") === "1"; } catch { return false; } });
+  // "Skip editing": once a statement reaches the Edit step it is imported right away (rows without a category → "Unknown")
+  const [skipEdit, setSkipEditState] = useState(() => { try { return localStorage.getItem("mm.import.skipEdit") === "1"; } catch { return false; } });
+  const setSkipEdit = (v: boolean) => { setSkipEditState(v); try { localStorage.setItem("mm.import.skipEdit", v ? "1" : "0"); } catch { /* private mode */ } };
+  /** Import this one statement without editing (one-shot, not remembered). */
+  const importOnce = useRef<string | null>(null);
+  const autoImported = useRef<string | null>(null);
   const setSkipReview = (v: boolean) => { setSkipReviewState(v); try { localStorage.setItem("mm.import.skipReview", v ? "1" : "0"); } catch { /* private mode */ } };
   const autoReviewed = useRef<string | null>(null);
 
@@ -181,7 +191,7 @@ export default function ImportPage() {
   const [addNotice, setAddNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/category").then((r) => r.json()).then(setCategories).catch(() => {});
+    fetch("/api/category").then((r) => r.json()).then((list: Category[]) => { setCategories(list); setCatsLoaded(true); }).catch(() => {});
     fetch("/api/category-rules").then((r) => r.ok ? r.json() : []).then(setRules).catch(() => {});
     fetch("/api/wallets").then((r) => r.ok ? r.json() : { wallets: [] }).then(({ wallets }: { wallets: Wallet[] }) => {
       setWallets(wallets);
@@ -657,9 +667,9 @@ export default function ImportPage() {
 
   // ── import ────────────────────────────────────────────────────────────────
 
-  async function handleImport(source: ReviewRow[] = reviewRows) {
+  async function handleImport(source: ReviewRow[] = reviewRows): Promise<boolean> {
     const validSelected = source.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
-    if (validSelected.length === 0) return alert(t("No valid rows selected. Make sure each selected row has a category."));
+    if (validSelected.length === 0) { alert(t("No valid rows selected. Make sure each selected row has a category.")); return false; }
 
     // track which original indices are being imported
     const importingIndices = new Set(
@@ -691,7 +701,7 @@ export default function ImportPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { alert(t("Import failed: {0}", { 0: data.error ?? res.status })); return; }
+      if (!res.ok) { alert(t("Import failed: {0}", { 0: data.error ?? res.status })); return false; }
       // Mark imported rows; deselect them so they can't be imported again
       setReviewRows((rows) =>
         rows.map((r, i) =>
@@ -702,31 +712,103 @@ export default function ImportPage() {
       setLastBatch(n);
       setTotalImported((t) => t + n);
       setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
+      return true;
     } finally { setImporting(false); }
   }
 
   /**
-   * "Import without editing": selected rows the rules didn't categorize go to a
-   * "To categorize" category (usable for income and expense), to sort out later.
+   * The default category for rows nobody categorized: "Unknown" (usable for income and expense).
+   * An older "To categorize" category is reused instead of making a second one.
    */
-  async function importWithoutEditing() {
-    let rows = reviewRows;
-    if (rows.some((r) => r.selected && !r.imported && !hasCategory(r))) {
-      const name = t("To categorize");
-      let cat = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  const defaultCatName = t("Unknown");
+  const isDefaultCatName = (name: string) => [defaultCatName, ...DEFAULT_CATEGORY_NAMES].some((n) => n.toLowerCase() === name.trim().toLowerCase());
+  const defaultCatPending = useRef<Promise<Category | null> | null>(null);
+  const defaultCatRef = useRef<Category | null>(null); // the one already found/created (state may lag a render)
+  function ensureDefaultCategory(): Promise<Category | null> {
+    if (defaultCatPending.current) return defaultCatPending.current;
+    const known = defaultCatRef.current;
+    if (known) return Promise.resolve(known);
+    const run = (async () => {
+      let cat = categories.find((c) => isDefaultCatName(c.name));
       if (!cat) {
-        const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, direction: "BOTH" }) });
-        if (res.ok) { cat = await res.json(); setCategories((prev) => [...prev, cat as Category]); }
-      } else if (cat.direction !== "BOTH") {
+        const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: defaultCatName, direction: "BOTH" }) });
+        if (!res.ok) return null;
+        const created: Category = await res.json();
+        setCategories((prev) => [...prev, created]);
+        return created;
+      }
+      if (cat.direction !== "BOTH") {
         await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: cat.id, name: cat.name, direction: "BOTH" }) });
         cat = { ...cat, direction: "BOTH" };
+        const fixed = cat;
+        setCategories((prev) => prev.map((c) => (c.id === fixed.id ? fixed : c)));
       }
-      if (!cat) { alert(t("Failed to create category — name may already exist.")); return; }
-      const id = cat.id;
-      rows = rows.map((r) => (r.selected && !r.imported && !hasCategory(r) ? { ...r, categoryId: id, rule: undefined } : r));
-      setReviewRows(rows);
-    }
-    await handleImport(rows);
+      return cat;
+    })();
+    defaultCatPending.current = run;
+    void run.then((c) => { defaultCatRef.current = c; });
+    void run.finally(() => { defaultCatPending.current = null; });
+    return run;
+  }
+
+  // Deleted in "Manage categories" → find or create it again next time
+  useEffect(() => {
+    const k = defaultCatRef.current;
+    if (k && !categories.some((c) => c.id === k.id)) defaultCatRef.current = null;
+  }, [categories]);
+
+  /** Puts the default category on every row still without one. Returns the updated rows (or null on failure). */
+  async function fillDefaultCategory(rows: ReviewRow[], onlySelected: boolean): Promise<ReviewRow[] | null> {
+    const needs = (r: ReviewRow) => !r.imported && !hasCategory(r) && (!onlySelected || r.selected);
+    if (!rows.some(needs)) return rows;
+    const cat = await ensureDefaultCategory();
+    if (!cat) { alert(t("Failed to create category — name may already exist.")); return null; }
+    return rows.map((r) => (needs(r) ? { ...r, categoryId: cat.id, rule: undefined } : r));
+  }
+
+  /** "Import without editing": selected rows the rules didn't categorize go to "Unknown", to sort out later. */
+  async function importWithoutEditing(): Promise<boolean> {
+    const rows = await fillDefaultCategory(reviewRows, true);
+    if (!rows) return false;
+    if (rows !== reviewRows) setReviewRows(rows);
+    return handleImport(rows);
+  }
+
+  /** Imports the statement as it is and moves on to the next one (or to the summary). */
+  async function importAndContinue() {
+    const toImport = reviewRows.some((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date);
+    if (toImport && !(await importWithoutEditing())) return;
+    const nxt = queue.find((q) => q.status === "pending");
+    if (nxt) await startItem(nxt); else setDone(true);
+  }
+
+  // The user has no categories of their own yet → warn, and every row gets "Unknown"
+  const userCategories = categories.filter((c) => !isTransferCategoryName(c.name) && !isDefaultCatName(c.name));
+  const noCategories = catsLoaded && userCategories.length === 0;
+  useEffect(() => {
+    if (!noCategories || step !== 3 || checkingDups) return;
+    if (!reviewRows.some((r) => !r.imported && !hasCategory(r))) return;
+    void ensureDefaultCategory().then((cat) => {
+      if (!cat) return;
+      setReviewRows((cur) => cur.map((r) => (!r.imported && !hasCategory(r) ? { ...r, categoryId: cat.id, rule: undefined } : r)));
+    });
+  }, [noCategories, step, checkingDups, reviewRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Skip editing" (always, or just for this statement) → import as soon as the Edit step is ready
+  useEffect(() => {
+    if (step !== 3 || checkingDups || importing || done || reviewRows.length === 0) return;
+    const key = `${currentItem?.id ?? "file"}:${reviewRows.length}`;
+    if (!skipEdit && importOnce.current !== key.split(":")[0]) return;
+    if (autoImported.current === key) return;
+    autoImported.current = key;
+    importOnce.current = null;
+    void importAndContinue();
+  }, [skipEdit, step, checkingDups, importing, done, reviewRows.length, currentItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Configure step: go to Edit and import right away, for this statement only. */
+  function importWithoutReviewNow() {
+    importOnce.current = currentItem?.id ?? "file";
+    continueToReview();
   }
 
   async function handleCreateCategory() {
@@ -877,6 +959,36 @@ export default function ImportPage() {
     { label: "Edit" },
   ];
 
+  /** Warning when the user has no categories yet: everything is imported as "Unknown". */
+  const noCategoriesNotice = noCategories ? (
+    <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+      <p className="font-semibold">⚠️ {t("You don't have any categories yet")}</p>
+      <p className="mt-0.5">{t("Every transaction will be imported in the “{name}” category. You can create categories and sort them out later in Settings.", { name: defaultCatName })}</p>
+    </div>
+  ) : null;
+
+  /** Configure step: ways to skip ahead (review, or review and editing). */
+  const skipBar = (
+    <div className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 ${isMobile ? "" : "sm:p-3"}`}>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t("In a hurry?")}</p>
+      <div className={`grid gap-2 ${isMobile ? "grid-cols-1" : "sm:grid-cols-2"}`}>
+        {!skipReview && (
+          <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
+            className={`text-left rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 active:bg-slate-100 dark:active:bg-slate-800 disabled:opacity-50 ${isMobile ? "px-4 py-3.5" : "px-3 py-2.5"}`}>
+            <span className={`block font-semibold text-slate-700 dark:text-slate-200 ${isMobile ? "text-base" : "text-sm"}`}>⏭ {t("Skip the review")}</span>
+            <span className="block text-xs text-slate-400 mt-0.5">{t("Go straight to Edit — also for the next statements.")}</span>
+          </button>
+        )}
+        <button onClick={importWithoutReviewNow} disabled={checkingDups || importing}
+          className={`text-left rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50 ${isMobile ? "px-4 py-3.5" : "px-3 py-2.5"}`}>
+          <span className={`block font-semibold text-emerald-700 dark:text-emerald-300 ${isMobile ? "text-base" : "text-sm"}`}>⏩ {t("Import now, without editing")}</span>
+          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("Rows without a category go to “{name}”.", { name: defaultCatName })}</span>
+        </button>
+      </div>
+      <p className="text-xs text-slate-400">{t("You can check and categorize everything later in Transactions and Settings, when you have more time.")}</p>
+    </div>
+  );
+
   // On phones the review step is a full-screen feed (MobileReview) instead of the table
   const mobileReview = isMobile && step === 3 && !done;
   const mainWallet = wallets.find((w) => w.id === walletId);
@@ -950,6 +1062,7 @@ export default function ImportPage() {
       {/* ── Step 1: Upload ── */}
       {step === 1 && (
         <div className="space-y-4">
+          {noCategoriesNotice}
           <div
             className={`border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl ${queue.length ? "p-8" : "p-16"} text-center cursor-pointer hover:border-emerald-400 transition-colors`}
             onClick={() => !pdfLoading && !scanning && fileRef.current?.click()}
@@ -1060,6 +1173,12 @@ export default function ImportPage() {
                     {t("Continue")}{" "}{currentItem.path} →
                   </button>
                 )}
+                {nextItem && !(skipReview && skipEdit) && (
+                  <button onClick={() => { setSkipReview(true); setSkipEdit(true); void startItem(nextItem); }} disabled={!nextItem.walletId}
+                    className="px-4 py-2 text-sm rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors disabled:opacity-50">
+                    ⏩ {t("Import everything without reviewing")}
+                  </button>
+                )}
                 {nextItem && !skipReview && (
                   <button onClick={() => { setSkipReview(true); void startItem(nextItem); }} disabled={!nextItem.walletId}
                     className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50">
@@ -1075,7 +1194,9 @@ export default function ImportPage() {
               </div>
               {nextItem && (
                 <p className="text-xs text-slate-400 text-right">
-                  {skipReview
+                  {skipReview && skipEdit
+                    ? <>{t("Fast import is on — each statement is imported without review or editing.")}{" "}<button onClick={() => { setSkipReview(false); setSkipEdit(false); }} className="text-emerald-600 hover:underline">{t("Turn off")}</button></>
+                    : skipReview
                     ? <>{t("Review is skipped — each statement opens straight in Edit.")}{" "}<button onClick={() => setSkipReview(false)} className="text-emerald-600 hover:underline">{t("Show it again")}</button></>
                     : t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}
                 </p>
@@ -1171,15 +1292,7 @@ export default function ImportPage() {
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
-          {!skipReview && (
-            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
-              <span className="text-xs text-slate-400">{t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}</span>
-              <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
-                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
-                ⏭ {t("Skip the review for the next statements")}
-              </button>
-            </div>
-          )}
+          {skipBar}
         </div>
       )}
 
@@ -1255,15 +1368,7 @@ export default function ImportPage() {
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
-          {!skipReview && (
-            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
-              <span className="text-xs text-slate-400">{t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}</span>
-              <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
-                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
-                ⏭ {t("Skip the review for the next statements")}
-              </button>
-            </div>
-          )}
+          {skipBar}
         </div>
       )}
 
@@ -1286,6 +1391,8 @@ export default function ImportPage() {
           importing={importing}
           onImport={() => void handleImport()}
           onImportLater={() => void importWithoutEditing()}
+          defaultCategoryName={defaultCatName}
+          notice={noCategoriesNotice}
           lastBatch={lastBatch}
           totalImported={totalImported}
           onDismissBatch={() => setLastBatch(null)}
@@ -1304,6 +1411,7 @@ export default function ImportPage() {
 
       {step === 3 && !done && !mobileReview && (
         <div className="space-y-4">
+          {noCategoriesNotice}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
             {accountPicker}
           </div>
@@ -1923,7 +2031,7 @@ export default function ImportPage() {
           </div>
           {selectedRows.length > 0 && (
             <div className="flex items-center justify-end gap-2 flex-wrap text-right">
-              <span className="text-xs text-slate-400 max-w-md">{t("Rows without a category go to “To categorize”. You can sort them out later in Transactions and create rules in Settings, when you have more time.")}</span>
+              <span className="text-xs text-slate-400 max-w-md">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: defaultCatName })}</span>
               <button onClick={() => void importWithoutEditing()} disabled={importing}
                 className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
                 ⏭ {t("Import without editing ({n})", { n: selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date).length })}

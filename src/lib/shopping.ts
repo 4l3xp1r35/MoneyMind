@@ -1,6 +1,51 @@
 /**
- * Shopping list: shared types, validation (server) and display helpers (client).
+ * Lists (shopping): named lists that hold items to buy.
+ * Shared types, validation (server) and display helpers (client).
  */
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  icon: string;
+  /** Items still to buy / all items */
+  pending: number;
+  total: number;
+  /** Estimated cost of what is still to buy (EUR) */
+  estimate: number;
+  createdAt: string;
+}
+
+export const LIST_ICONS = ["🛒", "🏠", "🎁", "🛠️", "👕", "💻", "🧸", "🌱", "🐾", "✈️", "🚗", "📚"];
+const MAX_LIST_NAME = 60;
+
+/** Body of a list create (all = true) or rename. Returns an error message or the clean data. */
+export function validateList(body: unknown, all: boolean): { name?: string; icon?: string } | string {
+  if (!body || typeof body !== "object") return "Invalid body";
+  const b = body as Record<string, unknown>;
+  const out: { name?: string; icon?: string } = {};
+  if (all || b.name !== undefined) {
+    if (typeof b.name !== "string" || !b.name.trim()) return "The list needs a name";
+    out.name = b.name.trim().replace(/\s+/g, " ").slice(0, MAX_LIST_NAME);
+  }
+  if (b.icon !== undefined) {
+    if (typeof b.icon !== "string" || !LIST_ICONS.includes(b.icon)) return "Invalid icon";
+    out.icon = b.icon;
+  }
+  return out;
+}
+
+/**
+ * Quick add: "Milk x2", "2x milk", "milk ×3" → { name: "Milk", quantity: 2 }.
+ * Lets the user just keep typing item after item.
+ */
+export function parseQuickItem(raw: string): { name: string; quantity: number } {
+  const v = raw.trim().replace(/\s+/g, " ");
+  let m = v.match(/^(.+?)\s*[x×]\s*(\d{1,3})$/i);
+  if (m && Number(m[2]) >= 1) return { name: m[1].trim(), quantity: Number(m[2]) };
+  m = v.match(/^(\d{1,3})\s*[x×]?\s+(.+)$/i);
+  if (m && Number(m[1]) >= 1) return { name: m[2].trim(), quantity: Number(m[1]) };
+  return { name: v, quantity: 1 };
+}
 
 export interface ShoppingItem {
   id: string;
@@ -9,8 +54,7 @@ export interface ShoppingItem {
   price: number | null;   // estimated unit price (EUR)
   quantity: number;
   notes: string | null;
-  /** Store or list it belongs to */
-  store: string | null;
+  listId: string;
   bought: boolean;
   boughtAt: string | null;
   createdAt: string;
@@ -22,7 +66,8 @@ export interface ShoppingInput {
   price?: number | null;
   quantity?: number;
   notes?: string | null;
-  store?: string | null;
+  /** Moves the item to another list (ownership checked by the API) */
+  listId?: string;
   bought?: boolean;
 }
 
@@ -80,9 +125,9 @@ export function validateShopping(body: unknown, all: boolean): ShoppingInput | s
     if (b.notes !== null && typeof b.notes !== "string") return "Invalid notes";
     out.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, MAX_NOTES) : null;
   }
-  if (b.store !== undefined) {
-    if (b.store !== null && typeof b.store !== "string") return "Invalid store";
-    out.store = typeof b.store === "string" && b.store.trim() ? b.store.trim().slice(0, 60) : null;
+  if (all || b.listId !== undefined) {
+    if (typeof b.listId !== "string" || !b.listId || b.listId.length > 64) return "Choose a list";
+    out.listId = b.listId;
   }
   if (b.bought !== undefined) {
     if (typeof b.bought !== "boolean") return "Invalid bought flag";
@@ -101,10 +146,10 @@ export const itemTotal = (i: Pick<ShoppingItem, "price" | "quantity">) => (i.pri
 /** Database row → API JSON (Decimal → number, dates → ISO). */
 export function shoppingToJson(r: {
   id: string; name: string; url: string | null; price: unknown; quantity: number; notes: string | null;
-  store: string | null; bought: boolean; boughtAt: Date | null; createdAt: Date;
+  listId: string; bought: boolean; boughtAt: Date | null; createdAt: Date;
 }): ShoppingItem {
   return {
     id: r.id, name: r.name, url: r.url, price: r.price === null || r.price === undefined ? null : Number(r.price), quantity: r.quantity,
-    notes: r.notes, store: r.store, bought: r.bought, boughtAt: r.boughtAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
+    notes: r.notes, listId: r.listId, bought: r.bought, boughtAt: r.boughtAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
   };
 }

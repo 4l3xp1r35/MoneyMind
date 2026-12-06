@@ -12,10 +12,14 @@ import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMont
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
+import VehicleForm from "@/components/vehicles/VehicleForm";
+import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import {
   dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
-  type Category, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
+  type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
 } from "@/components/vehicles/shared";
+
+const ENERGY_ORDER = Object.keys(ENERGY_META) as Energy[];
 
 interface Posted { month: string; transactionId: string; amount: number; categoryId: string; walletId: string | null; occurredAt: string }
 
@@ -375,6 +379,8 @@ export default function MobileVehiclesPage() {
   const [sheet, setSheet] = useState<SheetMode>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // Garage: new vehicle, or the vehicle whose name/type is being edited
+  const [vehicleSheet, setVehicleSheet] = useState<null | "new" | Vehicle>(null);
   const swipe = useMonthSwipe(month, changeMonth);
 
   const active = vehicles?.find((v) => v.id === activeId) ?? null;
@@ -385,13 +391,47 @@ export default function MobileVehiclesPage() {
     const res = await fetch("/api/vehicles");
     const list: Vehicle[] = res.ok ? await res.json() : [];
     setVehicles(list);
-    setActiveId((cur) => {
-      if (list.some((v) => v.id === cur)) return cur;
-      let saved: string | null = null;
-      try { saved = localStorage.getItem("mm.mobile.vehicle"); } catch { /* storage unavailable */ }
-      return list.find((v) => v.id === saved)?.id ?? list[0]?.id ?? "";
-    });
+    // No vehicle open → the garage (list of vehicles) is shown
+    setActiveId((cur) => (list.some((v) => v.id === cur) ? cur : ""));
   }, []);
+
+  // ?v=… opens a vehicle; the phone's back button returns to the garage
+  useEffect(() => {
+    const fromUrl = () => new URLSearchParams(window.location.search).get("v") ?? "";
+    setActiveId(fromUrl());
+    const onPop = () => setActiveId(fromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function openVehicle(id: string) {
+    window.history.pushState(null, "", `?v=${encodeURIComponent(id)}`);
+    setActiveId(id); setNotice(null);
+  }
+  function backToGarage() {
+    if (new URLSearchParams(window.location.search).get("v")) window.history.back(); else setActiveId("");
+  }
+
+  async function saveVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
+    const editing = vehicleSheet && vehicleSheet !== "new" ? vehicleSheet : null;
+    const res = await fetch(editing ? `/api/vehicles/${encodeURIComponent(editing.id)}` : "/api/vehicles", {
+      method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) return out.error ?? "Unknown error";
+    setVehicleSheet(null);
+    await loadVehicles();
+    if (!editing) openVehicle(out.id);
+    return null;
+  }
+
+  async function deleteVehicle(v: Vehicle) {
+    if (!confirm(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name }))) return;
+    await fetch(`/api/vehicles/${encodeURIComponent(v.id)}`, { method: "DELETE" });
+    setVehicleSheet(null);
+    if (v.id === activeId) backToGarage();
+    await loadVehicles();
+  }
 
   const loadDetails = useCallback(async (id: string) => {
     if (!id) { setSessions([]); setFuel([]); setReadings([]); setPosted({}); return; }
@@ -417,7 +457,6 @@ export default function MobileVehiclesPage() {
   useEffect(() => {
     void loadDetails(activeId);
     setConfirmId(null);
-    if (activeId) try { localStorage.setItem("mm.mobile.vehicle", activeId); } catch { /* storage unavailable */ }
   }, [activeId, loadDetails]);
 
   async function refresh(msg?: string) {
@@ -486,16 +525,68 @@ export default function MobileVehiclesPage() {
 
   const actionBtn = "flex-1 py-4 rounded-2xl text-white font-bold text-lg transition-colors";
 
+  const vehicleSheetEl = vehicleSheet && (
+    <Sheet onClose={() => setVehicleSheet(null)} title={vehicleSheet === "new" ? t("New vehicle") : t("Edit vehicle")}>
+      <VehicleForm variant="sheet" key={vehicleSheet === "new" ? "new" : vehicleSheet.id}
+        initial={vehicleSheet === "new" ? undefined : vehicleSheet}
+        submitLabel={vehicleSheet === "new" ? t("Create") : t("Save")}
+        onSubmit={saveVehicle}
+        onDelete={vehicleSheet === "new" ? undefined : () => void deleteVehicle(vehicleSheet)} />
+    </Sheet>
+  );
+
+  // ── Garage: list of vehicles (shown until one is opened) ──
+  if (!active || !meta) {
+    const sorted = [...(vehicles ?? [])].sort((a, b) => ENERGY_ORDER.indexOf(a.energy) - ENERGY_ORDER.indexOf(b.energy) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+        <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+          <h1 className="text-xl font-bold text-slate-100">{t("nav.vehicles")}</h1>
+          {vehicles && vehicles.length > 0 && <p className="text-sm text-slate-400 mt-1">{t("Tap a vehicle to see its costs, refuels and km.")}</p>}
+        </div>
+        <div className="flex-1 px-4 pt-4 space-y-3">
+          {vehicles === null ? (
+            Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-28 rounded-2xl bg-slate-800 animate-pulse" />)
+          ) : sorted.length === 0 ? (
+            <div className="text-center py-16 space-y-2">
+              <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center bg-slate-800 text-slate-400"><VehicleIcon energy="ELECTRIC" size={36} /></div>
+              <p className="text-lg text-slate-300 font-semibold">{t("Add your first vehicle")}</p>
+              <p className="text-base text-slate-500">{t("Then add refuels, charges and km — and see what it costs you.")}</p>
+            </div>
+          ) : sorted.map((v) => {
+            const m = ENERGY_META[v.energy];
+            const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
+            return (
+              <div key={v.id} className="flex items-stretch bg-slate-900 rounded-2xl overflow-hidden">
+                <button onClick={() => openVehicle(v.id)} className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left active:bg-slate-800">
+                  <span className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={32} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg font-bold text-slate-100 truncate">{v.name}</span>
+                    <span className="block text-sm text-slate-400">{t(m.label)}</span>
+                    <span className="block text-base font-semibold tabular-nums text-emerald-400 mt-0.5">{eur(cost)}</span>
+                  </span>
+                  <span className="text-2xl text-slate-600">›</span>
+                </button>
+                <button onClick={() => setVehicleSheet(v)} aria-label={t("Edit vehicle")} className="w-14 shrink-0 flex items-center justify-center text-2xl text-slate-500 border-l border-slate-800 active:bg-slate-800">⋯</button>
+              </div>
+            );
+          })}
+        </div>
+        <MobileNav>
+          <button onClick={() => setVehicleSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">+ {t("New vehicle")}</button>
+        </MobileNav>
+        {vehicleSheetEl}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       {/* ── Header ── */}
       <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🚗</span>
-            <span className="font-bold text-slate-100">{t("nav.vehicles")}</span>
-          </div>
-          <Link href="/mobile/vehicles/manage" className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold active:bg-slate-700">
+          <button onClick={backToGarage} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-400 active:bg-slate-800">‹ {t("nav.vehicles")}</button>
+          <Link href={`/mobile/vehicles/manage${active ? `?v=${encodeURIComponent(active.id)}` : ""}`} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold active:bg-slate-700">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
             {t("Manage")}
           </Link>
@@ -513,23 +604,20 @@ export default function MobileVehiclesPage() {
           </div>
         ) : (
           <>
-            {/* Vehicle picker */}
-            {vehicles.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-3 mb-1">
-                {vehicles.map((v) => (
-                  <button key={v.id} onClick={() => setActiveId(v.id)}
-                    className={`shrink-0 min-h-11 px-4 py-2.5 rounded-xl text-base font-semibold whitespace-nowrap transition-colors ${v.id === activeId ? "bg-emerald-500 text-white" : "bg-slate-800 text-slate-400 active:bg-slate-700"}`}>
-                    {ENERGY_META[v.energy].icon} {v.name}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Vehicle name; tap to rename / change type */}
+            <button onClick={() => setVehicleSheet(active)} className="w-full flex items-center gap-3 mb-4 text-left active:opacity-80">
+              <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xl font-bold text-slate-100 truncate">{active.name}</span>
+                <span className="block text-sm text-slate-400">{t(meta.label)} · <span className="text-emerald-400">{t("Edit")}</span></span>
+              </span>
+            </button>
 
             <div className="mb-3"><MonthSwitcher month={month} onChange={changeMonth} /></div>
 
             {/* Month card (swipe to change month) */}
             <div className="bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
-              <p className="text-sm text-slate-400 mb-1">{vehicles.length > 1 ? `${active.name} · ` : ""}{t("Cost in {month}", { month: formatMonth(month) })}</p>
+              <p className="text-sm text-slate-400 mb-1">{t("Cost in {month}", { month: formatMonth(month) })}</p>
               <p className="text-3xl font-bold tabular-nums text-slate-100">{eur(totalCost)}</p>
               {meta.charging && meta.fuel && (
                 <p className="text-sm text-slate-500 mt-0.5">⚡ {eur(chargeCost)} · ⛽ {eur(cur.fuelCost)}</p>
@@ -728,6 +816,7 @@ export default function MobileVehiclesPage() {
       {active && sheet === "km" && (
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
       )}
+      {vehicleSheetEl}
       {active && sheet === "charge-expense" && (
         <ChargeExpenseSheet vehicle={active} month={month} amount={chargeCost} energy={cur.kwh} existing={posted[month]}
           categories={categories} wallets={wallets} onCategoryCreated={(c) => setCategories((cs) => [...cs, c])}

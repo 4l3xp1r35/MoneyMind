@@ -95,6 +95,7 @@ model User {
   chargingExpenses ChargingExpense[]
   fuelEntries      FuelEntry[]
   odometerReadings OdometerReading[]
+  shoppingLists    ShoppingList[]
   shoppingItems    ShoppingItem[]
   debts            Debt[]
   categoryGroups   CategoryGroup[]
@@ -596,10 +597,29 @@ model OdometerReading {
 }
 
 /// Something the user plans to buy, optionally with the store or cart link
-model ShoppingItem {
+/// A named list ("Continente", "New house", "Christmas presents") that holds items to buy.
+model ShoppingList {
   id     String @id @default(cuid())
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name  String
+  icon  String @default("🛒")
+  items ShoppingItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+  @@map("shopping_lists")
+}
+
+model ShoppingItem {
+  id     String       @id @default(cuid())
+  userId String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listId String
+  list   ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
 
   name     String
   /// Store / cart link (http or https only)
@@ -608,8 +628,6 @@ model ShoppingItem {
   price    Decimal? @db.Decimal(19, 4)
   quantity Int      @default(1)
   notes    String?
-  /// Store or list the item belongs to (e.g. "Continente", "IKEA", "New house")
-  store    String?
 
   bought   Boolean   @default(false)
   boughtAt DateTime?
@@ -618,7 +636,7 @@ model ShoppingItem {
   updatedAt DateTime @updatedAt
 
   @@index([userId, bought])
-  @@index([userId, store])
+  @@index([listId, bought])
   @@map("shopping_items")
 }
 

@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 import { BarChart, Bar, Cell, XAxis, ResponsiveContainer } from "recharts";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
-import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
+import Sheet from "@/components/mobile/Sheet";
 import { formatMonth } from "@/components/mobile/MonthSwitcher";
 import { readXlsxGrid, XlsxError } from "@/lib/xlsx/readXlsx";
 import { ChargingImportError, parseChargingExport, type ChargingExport } from "@/lib/vehicles/chargingImport";
 import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
+import TariffsEditor from "@/components/vehicles/TariffsEditor";
 import { ENERGY_META, eur, kwh, num, type Vehicle } from "@/components/vehicles/shared";
 
 export interface MonthDetail { key: string; charging: number; fuel: number; km: number; kwh: number; liters: number }
@@ -148,7 +149,7 @@ export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImp
             <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
             <p className="text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
             <p className="text-xl font-bold tabular-nums text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
-            {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-400">{t("Set the price per kWh in the ⋯ menu to see the cost.")}</p>}
+            {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
           </div>
           <button onClick={() => void confirmImport()} disabled={busy} className="w-full py-4 rounded-2xl bg-sky-600 text-white font-bold text-lg active:bg-sky-700 disabled:opacity-50">
             {busy ? t("Importing…") : t("Import {n} sessions", { n: preview.sessions.length })}
@@ -168,7 +169,7 @@ export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImp
 }
 
 /**
- * The ⋯ menu of a vehicle: name and type, price per kWh, delete.
+ * The ⋯ menu of a vehicle: name and type, electricity tariffs, delete.
  * (Importing the charger file lives in "⚡ Charge".)
  */
 export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onClose }: {
@@ -176,24 +177,6 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
 }) {
   const { t } = useI18n();
   const meta = ENERGY_META[vehicle.energy];
-  const [price, setPrice] = useState(String(vehicle.kwhPrice).replace(".", ","));
-  const [savingPrice, setSavingPrice] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const priceChanged = Number(price.replace(",", ".")) !== vehicle.kwhPrice;
-
-  async function savePrice() {
-    setSavingPrice(true); setMsg(null);
-    try {
-      const res = await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kwhPrice: price.replace(",", ".") }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setMsg({ ok: false, text: t(data.error ?? "Unknown error") }); return; }
-      setMsg({ ok: true, text: t("Saved") });
-      onChanged();
-    } finally { setSavingPrice(false); }
-  }
-
   const row = "w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-slate-800/60 text-left active:bg-slate-700/60";
 
   return (
@@ -210,22 +193,12 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
         </button>
 
         {meta.charging && (
-          <div className="px-4 py-4 rounded-2xl bg-slate-800/60 space-y-2">
-            <label htmlFor="ms-kwh" className={sheetLabelCls}>{t("Price per kWh (€)")}</label>
-            <div className="flex gap-2">
-              <input id="ms-kwh" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={`${sheetInputCls} tabular-nums`} />
-              <button onClick={() => void savePrice()} disabled={savingPrice || !priceChanged}
-                className="shrink-0 px-5 rounded-xl bg-emerald-500 text-white font-bold active:bg-emerald-600 disabled:opacity-40">
-                {savingPrice ? "…" : t("Save")}
-              </button>
-            </div>
-            <p className="text-sm text-slate-500">{t("Charging costs are calculated with this price.")}</p>
+          <div className="px-4 py-4 rounded-2xl bg-slate-800/60">
+            <TariffsEditor vehicleId={vehicle.id} variant="sheet" onChanged={() => onChanged()} />
           </div>
         )}
 
-        {msg && <p className={`text-base text-center ${msg.ok ? "text-emerald-400" : "text-red-400"}`}>{msg.text}</p>}
-
-        <button onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete vehicle")}</button>
+                <button onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete vehicle")}</button>
       </div>
     </Sheet>
   );

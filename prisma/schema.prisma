@@ -484,13 +484,14 @@ model Vehicle {
 
   name     String
   energy   VehicleEnergy @default(ELECTRIC)
-  /// Price paid per kWh (EUR), used to cost the charging sessions
+  /// Current price per kWh (EUR) — kept in sync with the latest tariff; sessions are costed with `tariffs`
   kwhPrice Decimal       @default(0) @db.Decimal(10, 4)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   chargingSessions ChargingSession[]
+  tariffs          VehicleTariff[]
   expenses         ChargingExpense[]
   fuelEntries      FuelEntry[]
   odometerReadings OdometerReading[]
@@ -501,6 +502,28 @@ model Vehicle {
 }
 
 /// One charging session imported from a charger export (e.g. VDL POWER .xlsx)
+/// Electricity price of a vehicle's (home) charging from a date on. Single rate, or dual
+/// ("bi-horário"): cheaper off-peak hours between offPeakStart and offPeakEnd (minutes from midnight).
+model VehicleTariff {
+  id        String  @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  /// First day this tariff applies ("YYYY-MM-DD", local)
+  validFrom    String
+  /// Single price, or the peak ("fora de vazio") price when `dual`
+  price        Decimal @db.Decimal(10, 4)
+  dual         Boolean @default(false)
+  offPeakPrice Decimal? @db.Decimal(10, 4)
+  offPeakStart Int?
+  offPeakEnd   Int?
+
+  createdAt DateTime @default(now())
+
+  @@unique([vehicleId, validFrom])
+  @@map("vehicle_tariffs")
+}
+
 model ChargingSession {
   id        String  @id @default(cuid())
   userId    String
@@ -515,6 +538,8 @@ model ChargingSession {
   deviceId    String?
   cardNo      String?
   source      String    @default("VDL POWER")
+  /// What was actually paid (EUR), e.g. at a public station — overrides the tariff
+  cost        Decimal?  @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
 

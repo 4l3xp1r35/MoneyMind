@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sessionCost, tariffFromRow } from "@/lib/vehicles/tariffs";
 import { categoryFits } from "@/lib/categories";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { rateLimit } from "@/lib/rateLimit";
@@ -44,7 +45,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
  * Creates (or re-syncs) the expense transaction for one month of charging.
  * Body: { month: "YYYY-MM", from: ISO, to: ISO, categoryId, walletId?, occurredAt?: ISO, description?: string }
  * `from`/`to` are the month's bounds in the user's time zone. The amount is computed here from the
- * stored sessions and the vehicle's price — the browser's numbers are never trusted.
+ * stored sessions and the vehicle's tariffs — the browser's numbers are never trusted.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -84,15 +85,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     walletId = await getOrCreateDefaultWallet(userId);
   }
 
-  const price = Number(vehicle.kwhPrice);
-  if (!(price > 0)) return NextResponse.json({ error: "Set the price per kWh first." }, { status: 400 });
-
-  const agg = await prisma.chargingSession.aggregate({
-    where: { vehicleId: id, userId, startAt: { gte: from, lt: to } },
-    _sum: { energyKwh: true },
-  });
-  const energy = Number(agg._sum.energyKwh ?? 0);
-  const amount = round2(energy * price);
+  // Each session: what was paid, or kWh × the tariff of its day (single or off-peak/peak)
+  const [monthSessions, tariffRows] = await Promise.all([
+    prisma.chargingSession.findMany({ where: { vehicleId: id, userId, startAt: { gte: from, lt: to } }, select: { startAt: true, durationMin: true, energyKwh: true, cost: true } }),
+    prisma.vehicleTariff.findMany({ where: { vehicleId: id } }),
+  ]);
+  const tariffs = tariffRows.map(tariffFromRow);
+  const energy = monthSessions.reduce((n, s) => n + Number(s.energyKwh), 0);
+  if (!tariffs.length && monthSessions.every((s) => s.cost === null))
+    return NextResponse.json({ error: "Set the price per kWh first." }, { status: 400 });
+  const amount = round2(monthSessions.reduce((n, s) =>
+    n + sessionCost({ startAt: s.startAt, durationMin: s.durationMin, energyKwh: Number(s.energyKwh), cost: s.cost === null ? null : Number(s.cost) }, tariffs), 0));
   if (!(amount > 0)) return NextResponse.json({ error: "No charging cost in this month." }, { status: 400 });
 
   // Date: the one given (inside the month), else the month's last moment — never in the future

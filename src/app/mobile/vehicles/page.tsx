@@ -12,6 +12,7 @@ import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMont
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import VehicleForm from "@/components/vehicles/VehicleForm";
+import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import { ChargeSheet, ChartDetailSheet, VehicleSettingsSheet, type MonthDetail } from "@/components/vehicles/MobileVehicleSheets";
 import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import {
@@ -335,7 +336,7 @@ function ChargeExpenseSheet({ vehicle, month, amount, energy, existing, categori
       <div className="space-y-4">
         <div className="px-4 py-4 rounded-2xl bg-slate-800/60 text-center">
           <p className="text-3xl font-bold text-red-300 tabular-nums">{eur(amount)}</p>
-          <p className="text-sm text-slate-500 mt-1">{t("{kwh} × {price}/kWh = {amount}", { kwh: kwh(energy), price: eur(vehicle.kwhPrice), amount: eur(amount) })}</p>
+          <p className="text-sm text-slate-500 mt-1">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(energy), amount: eur(amount) })}</p>
         </div>
         <ExpenseFields categories={categories} wallets={wallets} categoryId={categoryId} setCategoryId={setCategoryId}
           walletId={walletId} setWalletId={setWalletId} newLabel={`${t("New category:")} ${t("EV charging")}`} />
@@ -383,11 +384,12 @@ export default function MobileVehiclesPage() {
   const [vehicleSheet, setVehicleSheet] = useState<null | "new" | Vehicle>(null);
   // The "⋯" menu of a vehicle card (rename, price, import, delete)
   const [menuVehicle, setMenuVehicle] = useState<Vehicle | null>(null);
+  // Charging session being edited (tap it in the month's activity)
+  const [editCharge, setEditCharge] = useState<Session | null>(null);
   const swipe = useMonthSwipe(month, changeMonth);
 
   const active = vehicles?.find((v) => v.id === activeId) ?? null;
   const meta = active ? ENERGY_META[active.energy] : null;
-  const unitPrice = active?.kwhPrice ?? 0;
 
   const loadVehicles = useCallback(async () => {
     const res = await fetch("/api/vehicles");
@@ -482,30 +484,31 @@ export default function MobileVehiclesPage() {
   const kmMonths = useMemo(() => kmByMonth(points), [points]);
 
   const byMonth = useMemo(() => {
-    const map = new Map<string, { kwh: number; fuelCost: number; liters: number }>();
-    const row = (k: string) => map.get(k) ?? { kwh: 0, fuelCost: 0, liters: 0 };
-    for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.kwh += s.energyKwh; map.set(k, m); }
+    const map = new Map<string, { kwh: number; chargeCost: number; fuelCost: number; liters: number }>();
+    const row = (k: string) => map.get(k) ?? { kwh: 0, chargeCost: 0, fuelCost: 0, liters: 0 };
+    // Each session has its own cost: what was paid, or kWh × the tariff of its day
+    for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.kwh += s.energyKwh; m.chargeCost += s.cost; map.set(k, m); }
     for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters ?? 0; map.set(k, m); }
     return map;
   }, [sessions, fuel]);
 
-  const cur = byMonth.get(month) ?? { kwh: 0, fuelCost: 0, liters: 0 };
-  const chargeCost = Math.round(cur.kwh * unitPrice * 100) / 100;
+  const cur = byMonth.get(month) ?? { kwh: 0, chargeCost: 0, fuelCost: 0, liters: 0 };
+  const chargeCost = Math.round(cur.chargeCost * 100) / 100;
   const totalCost = chargeCost + cur.fuelCost;
   const kmMonth = kmMonths.get(month) ?? 0;
 
   const chart = useMemo(() => recentMonthKeys(6).map((k) => {
     const m = byMonth.get(k);
-    return { key: k, label: formatMonth(k, "short"), charging: Math.round((m?.kwh ?? 0) * unitPrice * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100 };
-  }), [byMonth, unitPrice]);
+    return { key: k, label: formatMonth(k, "short"), charging: Math.round((m?.chargeCost ?? 0) * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100 };
+  }), [byMonth]);
   const chartEmpty = chart.every((c) => c.charging === 0 && c.fuel === 0);
   const yearDetail: MonthDetail[] = useMemo(() => recentMonthKeys(12).map((k) => {
     const m = byMonth.get(k);
     return {
       key: k, kwh: m?.kwh ?? 0, liters: m?.liters ?? 0, km: kmMonths.get(k) ?? 0,
-      charging: Math.round((m?.kwh ?? 0) * unitPrice * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100,
+      charging: Math.round((m?.chargeCost ?? 0) * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100,
     };
-  }), [byMonth, kmMonths, unitPrice]);
+  }), [byMonth, kmMonths]);
 
   const items: Item[] = useMemo(() => {
     const inMonth = (iso: string) => monthKey(iso) === month;
@@ -585,7 +588,7 @@ export default function MobileVehiclesPage() {
               <div className="space-y-2">
                 {sorted.filter((v) => v.energy === en).map((v) => {
                   const m = ENERGY_META[v.energy];
-                  const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
+                  const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
                   return (
                     <div key={v.id} className="flex items-stretch bg-slate-900 rounded-2xl overflow-hidden">
                       <button onClick={() => openVehicle(v.id)} className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left active:bg-slate-800">
@@ -637,7 +640,7 @@ export default function MobileVehiclesPage() {
                   <div className="flex gap-3">
               {sorted.filter((v) => v.energy === en).map((v) => {
                 const m = ENERGY_META[v.energy];
-                const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
+                const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
                 const on = v.id === activeId;
                 return (
                   <div key={v.id} className={`relative snap-start shrink-0 rounded-2xl ${sorted.length === 1 ? "w-full" : "w-[17rem]"} ${on ? "bg-slate-800 ring-2 ring-emerald-500" : "bg-slate-800/50"}`}>
@@ -701,10 +704,10 @@ export default function MobileVehiclesPage() {
                     ? Math.abs(posted[month].amount - chargeCost) >= 0.01
                       ? t("In Transactions as {amount} — out of date", { amount: eur(posted[month].amount) })
                       : `✓ ${t("Already in your transactions")}`
-                    : unitPrice > 0 ? t("Not in your transactions yet") : t("Set the price per kWh first.")}
+                    : t("Not in your transactions yet")}
                 </p>
               </div>
-              {(!posted[month] || Math.abs(posted[month].amount - chargeCost) >= 0.01) && unitPrice > 0 && (
+              {(!posted[month] || Math.abs(posted[month].amount - chargeCost) >= 0.01) && (
                 <button onClick={() => setSheet("charge-expense")}
                   className="shrink-0 px-3 py-2 rounded-xl bg-emerald-500 text-white text-sm font-bold active:bg-emerald-600">
                   {posted[month] ? t("Update") : t("Add as expense")}
@@ -787,7 +790,8 @@ export default function MobileVehiclesPage() {
                     const s = item.session;
                     title = `${t("Charging")} · ${kwh(s.energyKwh)}`;
                     sub = `${shortDate(s.startAt)} ${shortTime(s.startAt)} · ${hm(s.durationMin)}`;
-                    value = eur(s.energyKwh * unitPrice);
+                    value = eur(s.cost);
+                    if (s.paid !== null) sub += ` · ${t("paid")}`;
                   } else {
                     title = `${num(item.reading.km, 0)} km`;
                     sub = `${shortDate(item.reading.date)} · ${t("Odometer")}`;
@@ -796,7 +800,8 @@ export default function MobileVehiclesPage() {
                     <div key={`${item.kind}-${id}`}>
                       <div className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-4">
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-xl ${iconBg}`}>{icon}</div>
-                        <div className="flex-1 min-w-0">
+                        <div className={`flex-1 min-w-0 ${item.kind === "charge" ? "cursor-pointer" : ""}`}
+                          onClick={item.kind === "charge" ? () => setEditCharge(item.session) : undefined}>
                           <p className="text-base font-medium text-slate-200 truncate">
                             {title}
                             {item.kind === "fuel" && item.entry.transactionId && <span className="ml-1 text-emerald-500" title={t("Already in your transactions")}>✓</span>}
@@ -855,6 +860,12 @@ export default function MobileVehiclesPage() {
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
       )}
       {vehicleSheetEl}
+      {active && editCharge && (
+        <Sheet onClose={() => setEditCharge(null)} title={`⚡ ${t("Edit charging")}`}>
+          <ManualChargeForm key={editCharge.id} vehicle={active} session={editCharge} variant="sheet"
+            onSaved={(m) => { setEditCharge(null); void refresh(m); }} />
+        </Sheet>
+      )}
       {active && sheet === "chart" && (
         <ChartDetailSheet vehicle={active} months={yearDetail} current={month}
           onPick={(m) => { changeMonth(m); setSheet(null); }} onClose={() => setSheet(null)} />

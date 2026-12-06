@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { cleanId, validateSessions } from "@/lib/vehicles/validate";
 import { parseIds } from "@/lib/vehicles/fuelInvoice";
+import { sessionCost, tariffFromRow } from "@/lib/vehicles/tariffs";
 
 const MAX_BODY_BYTES = 1024 * 1024; // 5000 sessions fit comfortably
 
@@ -20,20 +21,27 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const rows = await prisma.chargingSession.findMany({
-    where: { vehicleId: id, userId: session.user.id },
-    orderBy: { startAt: "desc" },
-    take: 5000,
-  });
-  return NextResponse.json(rows.map((r) => ({
-    id: r.id,
-    startAt: r.startAt.toISOString(),
-    endAt: r.endAt?.toISOString() ?? null,
-    durationMin: r.durationMin,
-    energyKwh: Number(r.energyKwh),
-    cardNo: r.cardNo,
-    source: r.source,
-  })));
+  const [rows, tariffRows] = await Promise.all([
+    prisma.chargingSession.findMany({ where: { vehicleId: id, userId: session.user.id }, orderBy: { startAt: "desc" }, take: 5000 }),
+    prisma.vehicleTariff.findMany({ where: { vehicleId: id } }),
+  ]);
+  const tariffs = tariffRows.map(tariffFromRow);
+  return NextResponse.json(rows.map((r) => {
+    const base = { startAt: r.startAt, durationMin: r.durationMin, energyKwh: Number(r.energyKwh), cost: r.cost === null ? null : Number(r.cost) };
+    return {
+      id: r.id,
+      startAt: r.startAt.toISOString(),
+      endAt: r.endAt?.toISOString() ?? null,
+      durationMin: r.durationMin,
+      energyKwh: base.energyKwh,
+      cardNo: r.cardNo,
+      source: r.source,
+      /** What was paid, if typed in; else null */
+      paid: base.cost,
+      /** Cost used everywhere: paid, or kWh × the tariff of that day */
+      cost: sessionCost(base, tariffs),
+    };
+  }));
 }
 
 /**
@@ -76,6 +84,58 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     duplicates: result.sessions.length - created.count,
     rejected: result.rejected,
   }, { status: 201 });
+}
+
+/**
+ * Edits one session (?sessionId=…). Body: any of { startAt: ISO, durationMin, energyKwh, paid: number | null }.
+ * `paid` = what was actually paid (null → back to the tariff).
+ */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!(await ownedVehicle(id, session.user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const sessionId = new URL(request.url).searchParams.get("sessionId") ?? "";
+  const existing = await prisma.chargingSession.findFirst({ where: { id: sessionId, vehicleId: id, userId: session.user.id } });
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const b = await request.json().catch(() => null) as Record<string, unknown> | null;
+  if (!b) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  const data: { startAt?: Date; endAt?: Date | null; durationMin?: number; energyKwh?: number; cost?: number | null } = {};
+
+  if (b.paid !== undefined) {
+    if (b.paid === null) data.cost = null;
+    else if (typeof b.paid === "number" && Number.isFinite(b.paid) && b.paid >= 0 && b.paid <= 10_000) data.cost = Math.round(b.paid * 100) / 100;
+    else return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+  }
+  if (b.energyKwh !== undefined) {
+    if (!(typeof b.energyKwh === "number" && b.energyKwh > 0 && b.energyKwh <= 1000)) return NextResponse.json({ error: "Enter the energy charged (kWh)." }, { status: 400 });
+    data.energyKwh = Math.round(b.energyKwh * 1000) / 1000;
+  }
+  if (b.durationMin !== undefined) {
+    if (!(typeof b.durationMin === "number" && Number.isInteger(b.durationMin) && b.durationMin >= 0 && b.durationMin <= 10_080)) return NextResponse.json({ error: "Invalid duration" }, { status: 400 });
+    data.durationMin = b.durationMin;
+  }
+  if (b.startAt !== undefined) {
+    const d = typeof b.startAt === "string" ? new Date(b.startAt) : null;
+    if (!d || !Number.isFinite(d.getTime()) || d.getTime() < Date.UTC(2000, 0, 1) || d.getTime() > Date.now() + 2 * 86400_000)
+      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+    data.startAt = d;
+  }
+  // Keep the end consistent with start + duration
+  if (data.startAt || data.durationMin !== undefined) {
+    const start = data.startAt ?? existing.startAt;
+    const dur = data.durationMin ?? existing.durationMin;
+    data.endAt = dur ? new Date(start.getTime() + dur * 60_000) : null;
+  }
+  if (!Object.keys(data).length) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+
+  try {
+    await prisma.chargingSession.update({ where: { id: existing.id }, data });
+  } catch {
+    return NextResponse.json({ error: "There's already a charging session at this exact time." }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true });
 }
 
 /**

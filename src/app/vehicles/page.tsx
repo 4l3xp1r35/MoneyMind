@@ -10,6 +10,8 @@ import SpendingChart, { type MonthSpend } from "@/components/vehicles/SpendingCh
 import FuelPanel from "@/components/vehicles/FuelPanel";
 import OdometerPanel from "@/components/vehicles/OdometerPanel";
 import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
+import TariffsEditor from "@/components/vehicles/TariffsEditor";
+import { sessionCost, type Tariff } from "@/lib/vehicles/tariffs";
 import VehicleForm from "@/components/vehicles/VehicleForm";
 import VehicleIcon, { ENERGY_TONE, TabIcon } from "@/components/vehicles/VehicleIcon";
 import {
@@ -50,10 +52,9 @@ export default function VehiclesPage() {
   const [showNew, setShowNew] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // price editing
-  const [price, setPrice] = useState("");
-  const [savingPrice, setSavingPrice] = useState(false);
-  const [priceMsg, setPriceMsg] = useState<string | null>(null);
+  // electricity tariffs (for estimates of files not imported yet) and the session being edited
+  const [tariffs, setTariffs] = useState<Tariff[]>([]);
+  const [editingSession, setEditingSession] = useState<string | null>(null);
 
   // charging import
   const fileRef = useRef<HTMLInputElement>(null);
@@ -74,7 +75,6 @@ export default function VehiclesPage() {
 
   const active = vehicles?.find((v) => v.id === activeId) ?? null;
   const meta = active ? ENERGY_META[active.energy] : null;
-  const unitPrice = active?.kwhPrice ?? 0;
 
   const loadVehicles = useCallback(async () => {
     const res = await fetch("/api/vehicles");
@@ -96,7 +96,7 @@ export default function VehiclesPage() {
   }, []);
 
   const loadDetails = useCallback(async (id: string) => {
-    if (!id) { setSessions([]); setFuel([]); setReadings([]); setPosted({}); return; }
+    if (!id) { setSessions([]); setFuel([]); setReadings([]); setPosted({}); setTariffs([]); return; }
     setLoading(true);
     try {
       const base = `/api/vehicles/${encodeURIComponent(id)}`;
@@ -104,10 +104,10 @@ export default function VehiclesPage() {
         const r = await fetch(base + path);
         return r.ok ? r.json() : fallback;
       };
-      const [s, f, r, p] = await Promise.all([
-        get<Session[]>("/charging", []), get<FuelEntry[]>("/fuel", []), get<Reading[]>("/odometer", []), get<Posted[]>("/expenses", []),
+      const [s, f, r, p, tf] = await Promise.all([
+        get<Session[]>("/charging", []), get<FuelEntry[]>("/fuel", []), get<Reading[]>("/odometer", []), get<Posted[]>("/expenses", []), get<Tariff[]>("/tariffs", []),
       ]);
-      setSessions(s); setFuel(f); setReadings(r);
+      setSessions(s); setFuel(f); setReadings(r); setTariffs(tf);
       setPosted(Object.fromEntries(p.map((x) => [x.month, x])));
     } finally { setLoading(false); }
   }, []);
@@ -120,7 +120,6 @@ export default function VehiclesPage() {
     fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d: { wallets: Wallet[] }) => setWallets(d.wallets ?? [])).catch(() => {});
   }, []);
   useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setTab("overview"); }, [activeId, loadDetails]);
-  useEffect(() => { setPrice(active ? String(active.kwhPrice) : ""); setPriceMsg(null); }, [active?.id, active?.kwhPrice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Opens a vehicle (from the list, or switching with the pills). The address keeps it for a refresh. */
   function openVehicle(id: string) {
@@ -156,15 +155,6 @@ export default function VehiclesPage() {
     return null;
   }
 
-  async function patchVehicle(data: Record<string, unknown>, id: string | undefined = active?.id) {
-    if (!id) return null;
-    const res = await fetch(`/api/vehicles/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) { setNotice({ ok: false, text: t(out.error ?? "Unknown error") }); return null; }
-    setVehicles((vs) => vs?.map((v) => (v.id === id ? { ...v, ...out } : v)) ?? vs);
-    return out;
-  }
-
   /** Edit form (name + type): returns an error message or null. */
   async function saveVehicle(id: string, data: { name: string; energy: Energy }): Promise<string | null> {
     const res = await fetch(`/api/vehicles/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -173,12 +163,6 @@ export default function VehiclesPage() {
     setVehicles((vs) => vs?.map((v) => (v.id === id ? { ...v, ...out } : v)) ?? vs);
     setEditingId(null);
     return null;
-  }
-
-  async function savePrice() {
-    setSavingPrice(true); setPriceMsg(null);
-    try { if (await patchVehicle({ kwhPrice: price })) setPriceMsg(t("Saved")); }
-    finally { setSavingPrice(false); }
   }
 
   async function deleteVehicle(v: Vehicle) {
@@ -306,9 +290,9 @@ export default function VehiclesPage() {
   const kmMonths = useMemo(() => kmByMonth(points), [points]);
 
   const months = useMemo(() => {
-    const map = new Map<string, { sessions: number; kwh: number; minutes: number; fuelCost: number; liters: number }>();
-    const row = (k: string) => map.get(k) ?? { sessions: 0, kwh: 0, minutes: 0, fuelCost: 0, liters: 0 };
-    for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.sessions++; m.kwh += s.energyKwh; m.minutes += s.durationMin; map.set(k, m); }
+    const map = new Map<string, { sessions: number; kwh: number; minutes: number; chargeCost: number; fuelCost: number; liters: number }>();
+    const row = (k: string) => map.get(k) ?? { sessions: 0, kwh: 0, minutes: 0, chargeCost: 0, fuelCost: 0, liters: 0 };
+    for (const s of sessions) { const k = monthKey(s.startAt); const m = row(k); m.sessions++; m.kwh += s.energyKwh; m.minutes += s.durationMin; m.chargeCost += s.cost; map.set(k, m); }
     for (const f of fuel) { const k = monthKey(f.date); const m = row(k); m.fuelCost += f.totalCost; m.liters += f.liters ?? 0; map.set(k, m); }
     for (const k of kmMonths.keys()) if (!map.has(k)) map.set(k, row(k));
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
@@ -319,11 +303,12 @@ export default function VehiclesPage() {
     return Array.from({ length: 12 }, (_, i) => {
       const k = monthKey(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1).toISOString());
       const m = months.find(([key]) => key === k)?.[1];
-      return { month: k, charging: Math.round((m?.kwh ?? 0) * unitPrice * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100 };
+      return { month: k, charging: Math.round((m?.chargeCost ?? 0) * 100) / 100, fuel: Math.round((m?.fuelCost ?? 0) * 100) / 100 };
     });
-  }, [months, unitPrice]);
+  }, [months]);
 
-  const chargingCost = (active?.totalKwh ?? 0) * unitPrice;
+  // Each session has its own cost (paid, or the tariff of its day)
+  const chargingCost = sessions.reduce((n, s) => n + s.cost, 0);
   // From the refuel list: linked refuels follow their transaction, and liters may still be missing
   const fuelCost = fuel.reduce((n, f) => n + f.totalCost, 0);
   const withLiters = fuel.filter((f) => f.liters !== null);
@@ -375,7 +360,7 @@ export default function VehiclesPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {vehicles.filter((v) => v.energy === en).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((v) => {
                 const m = ENERGY_META[v.energy];
-                const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
+                const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
                 if (editingId === v.id) return (
                   <div key={v.id} className={`${cardCls} p-5 sm:col-span-2 lg:col-span-3`}>
                     <VehicleForm initial={v} submitLabel={t("Save")} onSubmit={(d) => saveVehicle(v.id, d)} onCancel={() => setEditingId(null)} onDelete={() => void deleteVehicle(v)} />
@@ -487,14 +472,14 @@ export default function VehiclesPage() {
               {/* Post a month of charging as an expense */}
               {postMonth && (() => {
                 const m = months.find(([k]) => k === postMonth)?.[1];
-                const amount = Math.round((m?.kwh ?? 0) * unitPrice * 100) / 100;
+                const amount = Math.round((m?.chargeCost ?? 0) * 100) / 100;
                 return (
                   <div className={`${cardCls} p-5 space-y-4 border-emerald-300 dark:border-emerald-800`}>
                     <div>
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                         {t(posted[postMonth] ? "Update expense for {month}" : "Add {month} as an expense", { month: monthLabel(postMonth) })}
                       </p>
-                      <p className="text-xs text-slate-400 mt-0.5">{t("{kwh} × {price}/kWh = {amount}", { kwh: kwh(m?.kwh ?? 0), price: eur(unitPrice), amount: eur(amount) })}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(m?.kwh ?? 0), amount: eur(amount) })}</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
@@ -547,7 +532,7 @@ export default function VehiclesPage() {
                       </thead>
                       <tbody>
                         {months.map(([k, m]) => {
-                          const charge = Math.round(m.kwh * unitPrice * 100) / 100;
+                          const charge = Math.round(m.chargeCost * 100) / 100;
                           const tot = charge + m.fuelCost;
                           const kmM = kmMonths.get(k) ?? 0;
                           return (
@@ -569,7 +554,7 @@ export default function VehiclesPage() {
                                       <IconButton kind="delete" label={t("Delete")} onClick={() => void removePosted(k)} />
                                     </span>
                                   ) : charge > 0 ? (
-                                    <button onClick={() => openPost(k)} disabled={!(unitPrice > 0)} title={unitPrice > 0 ? undefined : t("Set the price per kWh first.")}
+                                    <button onClick={() => openPost(k)}
                                       className="text-xs font-medium text-emerald-600 hover:underline disabled:text-slate-400 disabled:no-underline">+ {t("Add as expense")}</button>
                                   ) : <span className="text-xs text-slate-300">—</span>}
                                 </td>
@@ -592,13 +577,8 @@ export default function VehiclesPage() {
             <div className="space-y-4">
               <div className={`${cardCls} p-5 flex flex-col lg:flex-row gap-5 lg:items-end`}>
                 <div className="flex-1">
-                  <label htmlFor="kwh-price" className={labelCls}>{t("Price per kWh (€) for {name}", { name: active.name })}</label>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <input id="kwh-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void savePrice(); }} className={`${inputCls} w-32`} />
-                    <button onClick={savePrice} disabled={savingPrice || price === String(active.kwhPrice)} className={btnCls}>{savingPrice ? t("Saving…") : t("Save")}</button>
-                    {priceMsg && <span className="text-xs text-slate-500">{priceMsg}</span>}
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">{t("Costs below are calculated with this price.")}</p>
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Add charges")}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{t("Import your home charger's file, or add a charge by hand (with what you paid, if it wasn't at home).")}</p>
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   <button onClick={() => setShowManualCharge((v) => !v)} className={ghostCls}>+ {t("Add charging")}</button>
@@ -607,6 +587,10 @@ export default function VehiclesPage() {
                   </button>
                   <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
                 </div>
+              </div>
+
+              <div className={`${cardCls} p-5`}>
+                <TariffsEditor vehicleId={active.id} onChanged={() => void refresh()} />
               </div>
 
               {showManualCharge && (
@@ -630,7 +614,7 @@ export default function VehiclesPage() {
                     <Stat label={t("Sessions")} value={String(preview.sessions.length)} />
                     <Stat label={t("Period")} value={`${new Date(preview.sessions[0].startAt).toLocaleDateString(intlLocale())} – ${new Date(preview.sessions[preview.sessions.length - 1].startAt).toLocaleDateString(intlLocale())}`} />
                     <Stat label={t("Energy")} value={kwh(preview.sessions.reduce((n, s) => n + s.energyKwh, 0))} />
-                    <Stat label={t("Estimated cost")} value={eur(preview.sessions.reduce((n, s) => n + s.energyKwh, 0) * unitPrice)} accent />
+                    <Stat label={t("Estimated cost")} value={eur(preview.sessions.reduce((n, s) => n + sessionCost({ ...s, cost: null }, tariffs), 0))} accent />
                   </div>
                   {(preview.skippedEmpty > 0 || preview.skippedInvalid > 0) && (
                     <p className="text-xs text-slate-500">{t("Ignored: {empty} sessions with 0 kWh (cancelled or still charging), {invalid} unreadable rows.", { empty: preview.skippedEmpty, invalid: preview.skippedInvalid })}</p>
@@ -674,18 +658,29 @@ export default function VehiclesPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {sessions.map((s) => (
+                        {sessions.map((s) => editingSession === s.id ? (
+                          <tr key={s.id} className="border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+                            <td colSpan={7} className="m-full px-4 py-4">
+                              <ManualChargeForm vehicle={active} session={s} onCancel={() => setEditingSession(null)}
+                                onSaved={(msg) => { setEditingSession(null); setNotice({ ok: true, text: msg }); void refresh(); }} />
+                            </td>
+                          </tr>
+                        ) : (
                           <tr key={s.id} className={`border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 ${sessionSel.selected.has(s.id) ? "bg-emerald-50/60 dark:bg-emerald-950/20" : ""}`}>
                             <td className="m-select pl-4 pr-1 py-1">
                               <input type="checkbox" className={checkboxCls} aria-label={t("Select")} checked={sessionSel.selected.has(s.id)} onChange={() => sessionSel.toggle(s.id)} />
                             </td>
                             <td data-label={t("Start")} className="px-4 py-2.5 whitespace-nowrap">{dateTime(s.startAt)}</td>
-                            <td data-label={t("Cost")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(s.energyKwh * unitPrice)}</td>
+                            <td data-label={t("Cost")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(s.cost)}</td>
                             <td data-label={t("End")} className="m-hide px-4 py-2.5 whitespace-nowrap text-slate-500">{s.endAt ? dateTime(s.endAt) : "—"}</td>
                             <td data-label={t("Duration")} className="px-4 py-2.5 text-right tabular-nums">{hm(s.durationMin)}</td>
                             <td data-label={t("Energy")} className="px-4 py-2.5 text-right tabular-nums">{kwh(s.energyKwh)}</td>
-                            <td data-label={t("Cost")} className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">{eur(s.energyKwh * unitPrice)}</td>
-                            <td className="m-actions px-2 py-1 text-right">
+                            <td data-label={t("Cost")} className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">
+                              {eur(s.cost)}
+                              {s.paid !== null && <span className="block text-[11px] font-normal text-sky-600 dark:text-sky-400">{t("paid")}</span>}
+                            </td>
+                            <td className="m-actions px-2 py-1 text-right whitespace-nowrap">
+                              <IconButton kind="edit" label={t("Edit")} onClick={() => setEditingSession(s.id)} />
                               <IconButton kind="delete" label={t("Delete")} onClick={() => void deleteSession(s.id)} />
                             </td>
                           </tr>

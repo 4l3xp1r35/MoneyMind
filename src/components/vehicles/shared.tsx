@@ -6,9 +6,12 @@ export type Energy = "ELECTRIC" | "GASOLINE" | "DIESEL" | "LPG" | "HYBRID";
 export interface Vehicle {
   id: string; name: string; energy: Energy; kwhPrice: number;
   sessions: number; totalKwh: number; totalMinutes: number;
+  /** Sum of each session's cost (paid, or kWh × the tariff of its day) */
+  totalChargingCost: number;
   refuels: number; totalLiters: number; totalFuelCost: number;
 }
-export interface Session { id: string; startAt: string; endAt: string | null; durationMin: number; energyKwh: number; cardNo: string | null; source: string }
+/** `cost` = what was paid (`paid`, if typed in) or kWh × the tariff of that day. */
+export interface Session { id: string; startAt: string; endAt: string | null; durationMin: number; energyKwh: number; cardNo: string | null; source: string; cost: number; paid: number | null }
 /** `liters` is null on refuels linked from Transactions until filled in. */
 export interface FuelEntry { id: string; date: string; liters: number | null; totalCost: number; description: string | null; odometerKm: number | null; station: string | null; source: string; transactionId: string | null }
 export interface Reading { id: string; date: string; km: number }

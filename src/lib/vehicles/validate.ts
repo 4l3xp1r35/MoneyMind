@@ -30,6 +30,8 @@ const cleanId = (v: unknown) =>
 
 export interface ValidSession {
   startAt: Date; endAt: Date | null; durationMin: number; energyKwh: number; cardNo: string | null;
+  /** What was paid (EUR), when known — overrides the tariff */
+  cost: number | null;
 }
 
 /** Returns the valid sessions and how many were rejected. */
@@ -52,6 +54,7 @@ export function validateSessions(raw: unknown): { sessions: ValidSession[]; reje
       durationMin: duration,
       energyKwh: Math.round(energy * 1000) / 1000,
       cardNo: o.cardNo === null || o.cardNo === undefined ? null : cleanId(o.cardNo),
+      cost: typeof o.cost === "number" && Number.isFinite(o.cost) && o.cost >= 0 && o.cost <= 10_000 ? Math.round(o.cost * 100) / 100 : null,
     });
   }
   return { sessions, rejected };

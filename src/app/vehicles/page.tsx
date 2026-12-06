@@ -76,31 +76,13 @@ export default function VehiclesPage() {
     const res = await fetch("/api/vehicles");
     const list: Vehicle[] = res.ok ? await res.json() : [];
     setVehicles(list);
-    // No vehicle open → the garage (list of vehicles) is shown
-    setActiveId((cur) => (list.some((v) => v.id === cur) ? cur : ""));
+    // Keep the selected vehicle; otherwise the one in the address, else the first
+    setActiveId((cur) => {
+      if (list.some((v) => v.id === cur)) return cur;
+      const fromUrl = new URLSearchParams(window.location.search).get("v");
+      return list.find((v) => v.id === fromUrl)?.id ?? list[0]?.id ?? "";
+    });
   }, []);
-
-  // The open vehicle lives in the address (?v=…): refresh keeps it, and Back returns to the garage
-  useEffect(() => {
-    const fromUrl = () => new URLSearchParams(window.location.search).get("v") ?? "";
-    setActiveId(fromUrl());
-    const onPop = () => setActiveId(fromUrl());
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
-  function openVehicle(id: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("v", id);
-    window.history.pushState(null, "", url);
-    setActiveId(id); setEditingId(null); setShowNew(false);
-  }
-  function closeVehicle() {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("v");
-    window.history.pushState(null, "", url);
-    setActiveId(""); setEditingId(null);
-  }
 
   const loadDetails = useCallback(async (id: string) => {
     if (!id) { setSessions([]); setFuel([]); setReadings([]); setPosted({}); return; }
@@ -128,6 +110,14 @@ export default function VehiclesPage() {
   }, []);
   useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setTab("overview"); }, [activeId, loadDetails]);
   useEffect(() => { setPrice(active ? String(active.kwhPrice) : ""); setPriceMsg(null); }, [active?.id, active?.kwhPrice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Selects a vehicle (like the account cards); the address keeps it for a refresh. */
+  function openVehicle(id: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", id);
+    window.history.replaceState(null, "", url);
+    setActiveId(id); setShowNew(false);
+  }
 
   // ── vehicle CRUD ──────────────────────────────────────────────────────────
   async function createVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
@@ -174,7 +164,6 @@ export default function VehiclesPage() {
     if (!confirm(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name }))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(v.id)}`, { method: "DELETE" });
     setEditingId(null);
-    if (v.id === activeId) closeVehicle();
     await loadVehicles();
   }
 
@@ -332,29 +321,34 @@ export default function VehiclesPage() {
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
-      {/* ── Garage: every vehicle, then open one ── */}
-      {!active && (
-        <>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("vehicles.title")}</h1>
-              <p className="text-sm text-slate-500 mt-0.5">{t("Charging, fuel and km for each vehicle — and what it all costs you")}</p>
-            </div>
-            {vehicles.length > 0 && !showNew && <button onClick={() => setShowNew(true)} className={btnCls}>+ {t("New vehicle")}</button>}
-          </div>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("vehicles.title")}</h1>
+          <p className="text-sm text-slate-500 mt-0.5">{t("Charging, fuel and km for each vehicle — and what it all costs you")}</p>
+        </div>
+        {vehicles.length > 0 && !showNew && <button onClick={() => setShowNew(true)} className={btnCls}>+ {t("New vehicle")}</button>}
+      </div>
 
-          {notice && <Notice notice={notice} />}
+      {(showNew || vehicles.length === 0) && (
+        <div className={`${cardCls} p-5 space-y-4`}>
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{vehicles.length === 0 ? t("Add your first vehicle") : t("New vehicle")}</h2>
+          <VehicleForm submitLabel={t("Create")} onSubmit={createVehicle} onCancel={vehicles.length > 0 ? () => setShowNew(false) : undefined} />
+        </div>
+      )}
 
-          {(showNew || vehicles.length === 0) && (
-            <div className={`${cardCls} p-5 space-y-4`}>
-              <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{vehicles.length === 0 ? t("Add your first vehicle") : t("New vehicle")}</h2>
-              <VehicleForm submitLabel={t("Create")} onSubmit={createVehicle} onCancel={vehicles.length > 0 ? () => setShowNew(false) : undefined} />
-            </div>
-          )}
-
+      {/* Vehicle cards: click one to see it below */}
           {vehicles.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[...vehicles].sort((a, b) => ENERGIES.indexOf(a.energy) - ENERGIES.indexOf(b.energy) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((v) => {
+            <div className="space-y-4">
+              {/* Grouped by type, alphabetical inside each group */}
+              {ENERGIES.filter((en) => vehicles.some((v) => v.energy === en)).map((en) => (
+                <section key={en}>
+                  <p className="flex items-center gap-2 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <span className={`w-6 h-6 rounded-md flex items-center justify-center ${ENERGY_TONE[en]}`}><VehicleIcon energy={en} size={14} /></span>
+                    {t(ENERGY_META[en].label)} <span className="font-normal text-slate-400">· {vehicles.filter((v) => v.energy === en).length}</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {vehicles.filter((v) => v.energy === en).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((v) => {
                 const m = ENERGY_META[v.energy];
                 const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
                 if (editingId === v.id) return (
@@ -363,8 +357,8 @@ export default function VehiclesPage() {
                   </div>
                 );
                 return (
-                  <div key={v.id} className={`${cardCls} group relative flex flex-col hover:border-emerald-300 dark:hover:border-emerald-800 transition-colors`}>
-                    <button onClick={() => openVehicle(v.id)} className="flex-1 text-left p-5 pb-3 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                  <div key={v.id} className={`${cardCls} group relative flex flex-col transition-colors ${v.id === activeId ? "border-emerald-500 ring-1 ring-emerald-500" : "hover:border-slate-300 dark:hover:border-slate-700"}`}>
+                    <button onClick={() => openVehicle(v.id)} aria-pressed={v.id === activeId} className="flex-1 text-left p-4 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                       <div className="flex items-center gap-3">
                         <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={28} /></span>
                         <div className="min-w-0 pr-16">
@@ -372,7 +366,7 @@ export default function VehiclesPage() {
                           <p className="text-xs text-slate-500">{t(m.label)}</p>
                         </div>
                       </div>
-                      <div className="mt-4 flex items-end justify-between gap-3">
+                      <div className="mt-3 flex items-end justify-between gap-3">
                         <div>
                           <p className="text-xs text-slate-400">{t("Total cost")}</p>
                           <p className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">{eur(cost)}</p>
@@ -382,46 +376,28 @@ export default function VehiclesPage() {
                         </p>
                       </div>
                     </button>
-                    <div className="absolute top-3 right-3 flex">
+                    <div className="absolute top-2 right-2 flex">
                       <IconButton kind="edit" label={t("Edit")} onClick={() => setEditingId(v.id)} />
                       <IconButton kind="delete" label={t("Delete vehicle")} onClick={() => void deleteVehicle(v)} />
                     </div>
-                    <button onClick={() => openVehicle(v.id)} className="mx-5 mb-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-left text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline">
-                      {t("Open")} →
-                    </button>
                   </div>
                 );
               })}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
-        </>
-      )}
+
+      {notice && <Notice notice={notice} />}
 
       {active && meta && (
         <>
-          {/* Vehicle header: back to the garage, name, edit */}
-          <div className="space-y-3">
-            <button onClick={closeVehicle} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
-              {t("All vehicles")}
-            </button>
-            {editingId === active.id ? (
-              <div className={`${cardCls} p-5`}>
-                <VehicleForm initial={active} submitLabel={t("Save")} onSubmit={(d) => saveVehicle(active.id, d)} onCancel={() => setEditingId(null)} onDelete={() => void deleteVehicle(active)} />
-              </div>
-            ) : (
-              <div className="flex items-center gap-3">
-                <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">{active.name}</h1>
-                  <p className="text-sm text-slate-500">{t(meta.label)}</p>
-                </div>
-                <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
-              </div>
-            )}
-          </div>
-
-          {notice && <Notice notice={notice} />}
+          {/* Selected vehicle (like "Account — Transactions" on the accounts page) */}
+          <h2 className="flex items-center gap-2 pt-2 text-lg font-semibold text-slate-800 dark:text-slate-100">
+            <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={18} /></span>
+            {active.name}
+          </h2>
 
           {/* Section tabs */}
           <div role="tablist" className="m-tabs no-scrollbar flex gap-5 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">

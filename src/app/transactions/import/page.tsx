@@ -96,6 +96,42 @@ function guessColumn(columns: string[], patterns: RegExp[]): string {
 
 // ── component ─────────────────────────────────────────────────────────────────
 
+/** A statement in the fast import (progress screen). */
+interface FastItem {
+  id: string; path: string; walletId: string;
+  status: "waiting" | "reading" | "importing" | "done" | "error";
+  imported: number; duplicates: number; skipped: number; error?: string;
+}
+
+const isPdfName = (file: File) => file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+
+/** Best guess of the date / amount / description columns of a CSV. */
+function guessCsvColumns(cols: string[]) {
+  return {
+    date:   guessColumn(cols, [/date/i, /datum/i, /data/i]),
+    amount: guessColumn(cols, [/amount/i, /valor/i, /montante/i, /montant/i, /debit/i, /d[ée]bito/i, /credit/i, /cr[ée]dito/i, /value/i]),
+    desc:   guessColumn(cols, [/desc/i, /memo/i, /narr/i, /payee/i, /detail/i, /reference/i, /movimento/i]),
+  };
+}
+
+/**
+ * One CSV line → review row. With a signed amount column, "-" = expense and no sign = income;
+ * otherwise `fallback` applies.
+ */
+function csvToRow(r: Record<string, string>, cols: { date: string; amount: string; desc: string }, signed: boolean, fallback: "INCOME" | "EXPENSE"): ReviewRow {
+  const raw = r[cols.amount] ?? "";
+  const detected: ReviewRow["direction"] | undefined = signed ? (csvIsNegative(raw) ? "EXPENSE" : "INCOME") : undefined;
+  return {
+    date:              csvParseDate(r[cols.date] ?? ""),
+    amount:            csvParseAmount(raw),
+    description:       (r[cols.desc] ?? "").slice(0, 300),
+    categoryId:        "",
+    direction:         detected ?? fallback,
+    detectedDirection: detected,
+    selected:          true,
+  };
+}
+
 export default function ImportPage() {
   const { t } = useI18n();
   // when rendered under /mobile/import, links go back to the mobile view
@@ -160,12 +196,8 @@ export default function ImportPage() {
   const [showAllPreview, setShowAllPreview] = useState(false);
   // Go straight from upload to "Edit" for every statement (remembered on this device)
   const [skipReview, setSkipReviewState] = useState(() => { try { return localStorage.getItem("mm.import.skipReview") === "1"; } catch { return false; } });
-  // "Skip editing": once a statement reaches the Edit step it is imported right away (rows without a category → "Unknown")
-  const [skipEdit, setSkipEditState] = useState(() => { try { return localStorage.getItem("mm.import.skipEdit") === "1"; } catch { return false; } });
-  const setSkipEdit = (v: boolean) => { setSkipEditState(v); try { localStorage.setItem("mm.import.skipEdit", v ? "1" : "0"); } catch { /* private mode */ } };
-  /** Import this one statement without editing (one-shot, not remembered). */
-  const importOnce = useRef<string | null>(null);
-  const autoImported = useRef<string | null>(null);
+  // Fast import: statements read, checked and imported in the background, with a progress screen
+  const [fast, setFast] = useState<{ items: FastItem[]; running: boolean } | null>(null);
   const setSkipReview = (v: boolean) => { setSkipReviewState(v); try { localStorage.setItem("mm.import.skipReview", v ? "1" : "0"); } catch { /* private mode */ } };
   const autoReviewed = useRef<string | null>(null);
 
@@ -386,11 +418,57 @@ export default function ImportPage() {
 
   // ── upload handler ────────────────────────────────────────────────────────
 
+  /** Sends a PDF statement to the parser. Throws with a message the user can read. */
+  async function parsePdf(file: File, onPages?: (pages: number) => void): Promise<ReviewRow[]> {
+    // Send as base64 JSON: multipart binary uploads were being corrupted on Vercel.
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload  = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const res  = await fetch("/api/transactions/parse-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: file.name, data: base64 }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(t("Failed to parse PDF ({0}): {1}", { 0: res.status, 1: data.error ?? "Unknown error" }));
+    onPages?.(data.pageCount);
+    return (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean; account?: string; pairId?: string }[]).map((r) => ({
+      date:              isoToInputDate(r.date),
+      amount:            r.amount.toFixed(2),
+      description:       r.description,
+      categoryId:        "",
+      direction:         r.direction ?? direction,
+      detectedDirection: r.direction,
+      // own-account moves start unticked, unless both legs were found → imported as a transfer
+      selected:          !r.internal || !!r.pairId,
+      sourceAccount:     r.account,
+      pairId:            r.pairId,
+    }));
+  }
+
+  /** Several statement accounts in one PDF: suggest an app account with the same currency (e.g. "Revolut USD"). */
+  function suggestAccountMap(rows: ReviewRow[], targetWallet: string): Record<string, string> {
+    const sections = [...new Set(rows.map((r) => r.sourceAccount).filter((a): a is string => !!a))];
+    const map: Record<string, string> = {};
+    if (sections.length > 1) {
+      for (const sec of sections) {
+        const cur = sec.match(/\(([A-Z]{3})\)/)?.[1];
+        const match = cur && wallets.find((w) => new RegExp(`\\b${cur}\\b`, "i").test(w.name));
+        map[sec] = match ? match.id : targetWallet;
+      }
+    }
+    return map;
+  }
+
   async function handleFile(file: File, targetWallet: string = walletId) {
     setFileError(null);
     // A new file starts over: previous review work belongs to the old file
     setReviewRows([]); setReviewKey(""); setMaxStep(1); setLastBatch(null); setTotalImported(0); setAccountMap({});
-    const isPdfFile = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+    const isPdfFile = isPdfName(file);
     setIsPdf(isPdfFile);
 
     if (isPdfFile) {
@@ -400,49 +478,13 @@ export default function ImportPage() {
       }
       setPdfLoading(true);
       try {
-        // Send as base64 JSON: multipart binary uploads were being corrupted on Vercel.
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload  = () => resolve(reader.result as string);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(file);
-        });
-        const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-        const res  = await fetch("/api/transactions/parse-pdf", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: file.name, data: base64 }),
-        });
-        const data = await res.json();
-        if (!res.ok) { setFileError(t("Failed to parse PDF ({0}): {1}", { 0: res.status, 1: data.error ?? "Unknown error" })); return; }
-        const rows: ReviewRow[] = (data.rows as { date: string; amount: number; description: string; direction?: "INCOME" | "EXPENSE"; internal?: boolean; account?: string; pairId?: string }[]).map((r) => ({
-          date:              isoToInputDate(r.date),
-          amount:            r.amount.toFixed(2),
-          description:       r.description,
-          categoryId:        "",
-          direction:         r.direction ?? direction,
-          detectedDirection: r.direction,
-          // own-account moves start unticked, unless both legs were found → imported as a transfer
-          selected:          !r.internal || !!r.pairId,
-          sourceAccount:     r.account,
-          pairId:            r.pairId,
-        }));
-        setPdfMeta({ pages: data.pageCount, detected: rows.length });
-        // Several statement accounts: suggest an app account whose name has the same currency (e.g. "Revolut USD")
-        const sections = [...new Set(rows.map((r) => r.sourceAccount).filter((a): a is string => !!a))];
-        const map: Record<string, string> = {};
-        if (sections.length > 1) {
-          for (const sec of sections) {
-            const cur = sec.match(/\(([A-Z]{3})\)/)?.[1];
-            const match = cur && wallets.find((w) => new RegExp(`\\b${cur}\\b`, "i").test(w.name));
-            map[sec] = match ? match.id : targetWallet;
-          }
-        }
-        setAccountMap(map);
+        const rows = await parsePdf(file, (pages) => setPdfMeta({ pages, detected: 0 }));
+        setPdfMeta((m) => ({ pages: m?.pages ?? 0, detected: rows.length }));
+        setAccountMap(suggestAccountMap(rows, targetWallet));
         setReviewRows(rows);
         setStep(2); // PDF → configure step
         setMaxStep(2);
-      } catch (e) { setFileError(t("Failed to upload or parse the PDF: {0}", { 0: e instanceof Error ? e.message : String(e) })); }
+      } catch (e) { setFileError(e instanceof Error ? e.message : t("Failed to upload or parse the PDF: {0}", { 0: String(e) })); }
       finally  { setPdfLoading(false); }
     } else {
       Papa.parse(file, {
@@ -540,9 +582,10 @@ export default function ImportPage() {
   function applyTabular(rows: Record<string, string>[], cols: string[]) {
     setCsvRaw(rows);
     setColumns(cols);
-    setDateCol(guessColumn(cols,   [/date/i, /datum/i, /data/i]));
-    setAmountCol(guessColumn(cols, [/amount/i, /valor/i, /montante/i, /montant/i, /debit/i, /d[ée]bito/i, /credit/i, /cr[ée]dito/i, /value/i]));
-    setDescCol(guessColumn(cols,   [/desc/i, /memo/i, /narr/i, /payee/i, /detail/i, /reference/i, /movimento/i]));
+    const g = guessCsvColumns(cols);
+    setDateCol(g.date);
+    setAmountCol(g.amount);
+    setDescCol(g.desc);
     setStep(2);
     setMaxStep(2);
   }
@@ -552,18 +595,7 @@ export default function ImportPage() {
   const csvSigned = !!amountCol && csvRaw.some((r) => csvIsNegative(r[amountCol] ?? ""));
 
   function csvRow(r: Record<string, string>): ReviewRow {
-    const raw = r[amountCol] ?? "";
-    const detected: ReviewRow["direction"] | undefined = csvSigned ? (csvIsNegative(raw) ? "EXPENSE" : "INCOME") : undefined;
-    const rowDir = detected ?? direction;
-    return {
-      date:              csvParseDate(r[dateCol] ?? ""),
-      amount:            csvParseAmount(raw),
-      description:       (r[descCol] ?? "").slice(0, 300),
-      categoryId:        "",
-      direction:         rowDir,
-      detectedDirection: detected,
-      selected:          true,
-    };
+    return csvToRow(r, { date: dateCol, amount: amountCol, desc: descCol }, csvSigned, direction);
   }
 
   // Build preview rows for CSV mapping step
@@ -774,14 +806,6 @@ export default function ImportPage() {
     return handleImport(rows);
   }
 
-  /** Imports the statement as it is and moves on to the next one (or to the summary). */
-  async function importAndContinue() {
-    const toImport = reviewRows.some((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date);
-    if (toImport && !(await importWithoutEditing())) return;
-    const nxt = queue.find((q) => q.status === "pending");
-    if (nxt) await startItem(nxt); else setDone(true);
-  }
-
   // The user has no categories of their own yet → warn, and every row gets "Unknown"
   const userCategories = categories.filter((c) => !isTransferCategoryName(c.name) && !isDefaultCatName(c.name));
   const noCategories = catsLoaded && userCategories.length === 0;
@@ -794,22 +818,97 @@ export default function ImportPage() {
     });
   }, [noCategories, step, checkingDups, reviewRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // "Skip editing" (always, or just for this statement) → import as soon as the Edit step is ready
-  useEffect(() => {
-    if (step !== 3 || checkingDups || importing || done || reviewRows.length === 0) return;
-    const key = `${currentItem?.id ?? "file"}:${reviewRows.length}`;
-    if (!skipEdit && importOnce.current !== key.split(":")[0]) return;
-    if (autoImported.current === key) return;
-    autoImported.current = key;
-    importOnce.current = null;
-    void importAndContinue();
-  }, [skipEdit, step, checkingDups, importing, done, reviewRows.length, currentItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ── fast import ───────────────────────────────────────────────────────────
 
-  /** Configure step: go to Edit and import right away, for this statement only. */
-  function importWithoutReviewNow() {
-    importOnce.current = currentItem?.id ?? "file";
-    continueToReview();
+  /** One row in the shape the import API takes. */
+  function importRow(r: ReviewRow, map: Record<string, string>, wallet: string) {
+    return {
+      date:        new Date(r.date).toISOString(),
+      amount:      parseFloat(r.amount),
+      description: r.description,
+      categoryId:  r.categoryId,
+      direction:   r.direction,
+      walletId:    walletOf(r, map, wallet) || undefined,
+      ...(r.pairId ? { pairId: r.pairId } : {}),
+      ...(isLinked(r) ? { linkId: r.link!.id } : {}),
+      ...(isManualTransfer(r) ? { transferWalletId: r.transferTo } : {}),
+      ...(r.duplicate && r.replace && !r.pairId ? { replaceId: r.duplicate.id } : {}),
+    };
   }
+
+  /** Reads a statement file into rows with the automatic settings (PDF parser, or guessed CSV columns). */
+  async function readStatement(file: File, wallet: string): Promise<{ rows: ReviewRow[]; map: Record<string, string> }> {
+    if (isPdfName(file)) {
+      if (file.size > 3 * 1024 * 1024) throw new Error(t("PDF is too large (max 3 MB). Try splitting it into smaller files."));
+      const rows = await parsePdf(file);
+      return { rows, map: suggestAccountMap(rows, wallet) };
+    }
+    const { data, fields } = await new Promise<{ data: Record<string, string>[]; fields: string[] }>((resolve, reject) =>
+      Papa.parse(file, { header: true, skipEmptyLines: true, complete: (res: { data: unknown[]; meta: { fields?: string[] } }) => resolve({ data: res.data as Record<string, string>[], fields: res.meta.fields ?? [] }), error: reject }));
+    const cols = guessCsvColumns(fields);
+    if (!cols.date || !cols.amount) throw new Error(t("Couldn't find the date and amount columns — open it to set them."));
+    const signed = data.some((r) => csvIsNegative(r[cols.amount] ?? ""));
+    return { rows: data.map((r) => csvToRow(r, cols, signed, direction)), map: {} };
+  }
+
+  /**
+   * Imports the given statements without going through the steps: rules first, duplicates and
+   * own-account moves left out, everything else without a category goes to "Unknown".
+   * `first` = rows already read for the first statement (from the Configure step).
+   */
+  async function runFastImport(items: QueueItem[], first?: { rows: ReviewRow[]; map: Record<string, string> }) {
+    if (items.length === 0) return;
+    setFast({ running: true, items: items.map((q) => ({ id: q.id, path: q.path, walletId: q.walletId, status: "waiting", imported: 0, duplicates: 0, skipped: 0 })) });
+    const upd = (id: string, patch: Partial<FastItem>) => setFast((f) => f && { ...f, items: f.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+    const cat = await ensureDefaultCategory();
+    for (const [k, q] of items.entries()) {
+      upd(q.id, { status: "reading" });
+      try {
+        if (!cat) throw new Error(t("Failed to create category — name may already exist."));
+        if (!q.walletId) throw new Error(t("Choose an account for this statement."));
+        const read = k === 0 && first ? first : await readStatement(q.file, q.walletId);
+        if (read.rows.length === 0) throw new Error(t("No transactions found in this file."));
+        let rows = await markDuplicates(applyRules(read.rows, rules, true), q.walletId, read.map);
+        rows = rows.map((r) => (r.selected && !r.imported && !hasCategory(r) ? { ...r, categoryId: cat.id, rule: undefined } : r));
+        const valid = rows.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
+        const duplicates = rows.filter((r) => !r.imported && r.duplicate && !r.selected).length;
+        const skipped = rows.filter((r) => !r.imported && !r.duplicate).length - valid.length;
+        upd(q.id, { status: "importing", duplicates, skipped });
+        let n = 0;
+        if (valid.length) {
+          const res = await fetch("/api/transactions/import", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rows: valid.map((r) => importRow(r, read.map, q.walletId)), walletId: q.walletId }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(t("Import failed: {0}", { 0: data.error ?? res.status }));
+          n = (data.inserted ?? 0) - (data.mirrored ?? 0) + (data.replaced ?? 0);
+        }
+        upd(q.id, { status: "done", imported: n });
+        setQueue((qq) => qq.map((x) => (x.id === q.id ? { ...x, status: "done", imported: x.imported + n } : x)));
+      } catch (e) {
+        upd(q.id, { status: "error", error: e instanceof Error ? e.message : String(e) });
+        setQueue((qq) => qq.map((x) => (x.id === q.id && x.status === "current" ? { ...x, status: "pending" } : x)));
+      }
+    }
+    setFast((f) => f && { ...f, running: false });
+  }
+
+  /** Step 1: every statement still to do. */
+  function fastImportPending() {
+    void runFastImport(queue.filter((q) => q.status === "pending"));
+  }
+
+  /** Configure step: this statement (with the settings on screen) and the ones still to do. */
+  function fastImportFromHere() {
+    const rows = isPdf
+      ? reviewRows.map((r) => (r.imported ? r : { ...r, direction: r.detectedDirection ?? direction }))
+      : buildCsvReviewRows();
+    const cur: QueueItem = currentItem ?? { id: "file", file: new File([], ""), path: t("Statement"), walletId, status: "current", imported: 0 };
+    const items = [{ ...cur, walletId: cur.walletId || walletId }, ...queue.filter((q) => q.status === "pending")];
+    void runFastImport(items, { rows: rows.filter((r) => !r.imported), map: accountMap });
+  }
+
 
   async function handleCreateCategory() {
     if (!newCatName.trim()) return;
@@ -979,10 +1078,10 @@ export default function ImportPage() {
             <span className="block text-xs text-slate-400 mt-0.5">{t("Go straight to Edit — also for the next statements.")}</span>
           </button>
         )}
-        <button onClick={importWithoutReviewNow} disabled={checkingDups || importing}
+        <button onClick={fastImportFromHere} disabled={checkingDups || importing}
           className={`text-left rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50 ${isMobile ? "px-4 py-3.5" : "px-3 py-2.5"}`}>
-          <span className={`block font-semibold text-emerald-700 dark:text-emerald-300 ${isMobile ? "text-base" : "text-sm"}`}>⏩ {t("Import now, without editing")}</span>
-          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("Rows without a category go to “{name}”.", { name: defaultCatName })}</span>
+          <span className={`block font-semibold text-emerald-700 dark:text-emerald-300 ${isMobile ? "text-base" : "text-sm"}`}>⏩ {nextItem ? t("Import this and the other {n} statements now", { n: queue.filter((q) => q.status === "pending").length }) : t("Import now, without editing")}</span>
+          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("No more steps: duplicates are left out and rows without a category go to “{name}”.", { name: defaultCatName })}</span>
         </button>
       </div>
       <p className="text-xs text-slate-400">{t("You can check and categorize everything later in Transactions and Settings, when you have more time.")}</p>
@@ -992,6 +1091,91 @@ export default function ImportPage() {
   // On phones the review step is a full-screen feed (MobileReview) instead of the table
   const mobileReview = isMobile && step === 3 && !done;
   const mainWallet = wallets.find((w) => w.id === walletId);
+
+  // ── Fast import: progress, then a summary (no steps shown) ──
+  if (fast) {
+    const doneCount = fast.items.filter((x) => x.status === "done" || x.status === "error").length;
+    const imported = fast.items.reduce((n, x) => n + x.imported, 0);
+    const duplicates = fast.items.reduce((n, x) => n + x.duplicates, 0);
+    const skipped = fast.items.reduce((n, x) => n + x.skipped, 0);
+    const failed = fast.items.filter((x) => x.status === "error");
+    const pct = Math.round((doneCount / fast.items.length) * 100);
+    const big = isMobile;
+    return (
+      <div className="p-4 sm:p-6 md:p-8 max-w-2xl mx-auto space-y-5">
+        <div className="text-center pt-6">
+          <div className="text-5xl mb-3">{fast.running ? "⏳" : failed.length ? "⚠️" : "✅"}</div>
+          <h1 className={`${big ? "text-2xl" : "text-xl"} font-bold text-slate-800 dark:text-slate-100`}>
+            {fast.running ? t("Importing your statements…") : t("Import complete")}
+          </h1>
+          <p className="text-slate-500 mt-1">
+            {fast.running
+              ? t("Statement {i} of {n}", { i: Math.min(doneCount + 1, fast.items.length), n: fast.items.length })
+              : t(imported === 1 ? "{n} transaction imported." : "{n} transactions imported.", { n: imported })}
+          </p>
+        </div>
+
+        <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${fast.running ? Math.max(pct, 4) : 100}%` }} />
+        </div>
+
+        {/* What was left out, as information */}
+        {!fast.running && (duplicates > 0 || skipped > 0) && (
+          <div className="rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/20 px-4 py-3 text-sm text-sky-800 dark:text-sky-300 space-y-1">
+            {duplicates > 0 && <p>ℹ️ {t(duplicates === 1 ? "{n} transaction already existed (duplicate) and was not imported again." : "{n} transactions already existed (duplicates) and were not imported again.", { n: duplicates })}</p>}
+            {skipped > 0 && <p>ℹ️ {t("{n} rows were left out (moves between your own accounts, or without a date or amount).", { n: skipped })}</p>}
+          </div>
+        )}
+        {!fast.running && imported > 0 && (
+          <p className="text-sm text-slate-500 text-center">{t("Transactions without a category are in “{name}” — sort them out in Transactions when you have time.", { name: defaultCatName })}</p>
+        )}
+
+        <ul className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+          {fast.items.map((x) => {
+            const w = wallets.find((v) => v.id === x.walletId);
+            const q = queue.find((v) => v.id === x.id);
+            return (
+              <li key={x.id} className={`flex items-center gap-3 px-4 ${big ? "py-3.5" : "py-3"}`}>
+                <span className="w-6 text-center shrink-0">
+                  {x.status === "done" ? "✓" : x.status === "error" ? "⚠️" : x.status === "waiting" ? <span className="text-slate-300">•</span>
+                    : <span className="inline-block w-4 h-4 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin align-middle" />}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className={`${big ? "text-base" : "text-sm"} text-slate-700 dark:text-slate-200 truncate`}>{x.path}</p>
+                  <p className="text-xs text-slate-400">
+                    {w ? `${w.icon} ${w.name} · ` : ""}
+                    {x.status === "waiting" ? t("Waiting")
+                      : x.status === "reading" ? t("Reading and checking duplicates…")
+                      : x.status === "importing" ? t("Importing…")
+                      : x.status === "error" ? <span className="text-red-500">{x.error}</span>
+                      : [t("{n} imported", { n: x.imported }), x.duplicates ? t("{n} duplicates", { n: x.duplicates }) : null, x.skipped ? t("{n} left out", { n: x.skipped }) : null].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {!fast.running && x.status === "error" && q && (
+                  <button onClick={() => { setFast(null); void startItem(q); }}
+                    className="shrink-0 px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    {t("Open")} →
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        {!fast.running && (
+          <div className={`flex gap-3 ${big ? "flex-col" : "flex-wrap justify-center"}`}>
+            <Link href={backHref} className={`inline-flex items-center justify-center bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl ${big ? "py-4 text-lg" : "px-5 py-2.5 text-sm"}`}>
+              {t("View Transactions")}
+            </Link>
+            <button onClick={() => { setFast(null); reset(); }}
+              className={`rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 ${big ? "py-3.5 text-base" : "px-5 py-2.5 text-sm"}`}>
+              {t("Import More Files")}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
@@ -1166,37 +1350,38 @@ export default function ImportPage() {
                   </li>
                 ))}
               </ul>
-              <div className="flex justify-end gap-2 flex-wrap">
+              <div className={isMobile ? "flex flex-col gap-3" : "flex justify-end gap-2 flex-wrap"}>
                 {currentItem && maxStep > 1 && (
                   <button onClick={() => goToStep(maxStep)}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                    className="order-4 sm:order-none px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                     {t("Continue")}{" "}{currentItem.path} →
                   </button>
                 )}
-                {nextItem && !(skipReview && skipEdit) && (
-                  <button onClick={() => { setSkipReview(true); setSkipEdit(true); void startItem(nextItem); }} disabled={!nextItem.walletId}
-                    className="px-4 py-2 text-sm rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors disabled:opacity-50">
-                    ⏩ {t("Import everything without reviewing")}
+                {nextItem && (
+                  <button onClick={fastImportPending} disabled={queue.some((q) => q.status === "pending" && !q.walletId)}
+                    className={isMobile
+                      ? "order-2 w-full px-4 py-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-left active:bg-emerald-100 dark:active:bg-emerald-950/60 disabled:opacity-50"
+                      : "px-4 py-2 text-sm rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors disabled:opacity-50"}>
+                    <span className={isMobile ? "block text-lg font-bold text-emerald-700 dark:text-emerald-300" : ""}>⏩ {t("Import everything without reviewing")}</span>
+                    {isMobile && <span className="block text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("No more steps: duplicates are left out and rows without a category go to “{name}”.", { name: defaultCatName })}</span>}
                   </button>
                 )}
                 {nextItem && !skipReview && (
                   <button onClick={() => { setSkipReview(true); void startItem(nextItem); }} disabled={!nextItem.walletId}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50">
+                    className="order-3 sm:order-none px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50">
                     ⏭ {t("Skip review, go to edit")}
                   </button>
                 )}
                 {nextItem && (
                   <button onClick={() => startItem(nextItem)} disabled={!nextItem.walletId}
-                    className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+                    className="order-1 sm:order-none px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
                     {currentItem ? t("View next statement →") : t("Start import{0} →", { 0: queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : "" })}
                   </button>
                 )}
               </div>
               {nextItem && (
-                <p className="text-xs text-slate-400 text-right">
-                  {skipReview && skipEdit
-                    ? <>{t("Fast import is on — each statement is imported without review or editing.")}{" "}<button onClick={() => { setSkipReview(false); setSkipEdit(false); }} className="text-emerald-600 hover:underline">{t("Turn off")}</button></>
-                    : skipReview
+                <p className={`text-xs text-slate-400 ${isMobile ? "text-center" : "text-right"}`}>
+                  {skipReview
                     ? <>{t("Review is skipped — each statement opens straight in Edit.")}{" "}<button onClick={() => setSkipReview(false)} className="text-emerald-600 hover:underline">{t("Show it again")}</button></>
                     : t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}
                 </p>

@@ -41,7 +41,7 @@ export default function VehicleForm({ initial, submitLabel, onSubmit, onCancel, 
     <form onSubmit={submit} className={sheet ? "space-y-5" : "space-y-4"}>
       <div>
         <label htmlFor={`veh-name-${initial?.name ?? "new"}`} className={label}>{t("Name")}</label>
-        <input id={`veh-name-${initial?.name ?? "new"}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus
+        <input id={`veh-name-${initial?.name ?? "new"}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus={!initial}
           placeholder={t("e.g. Tesla Model 3")}
           className={sheet ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-100 text-lg placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500" : `${inputCls} w-full`} />
       </div>

@@ -27,6 +27,10 @@ const ENERGIES = Object.keys(ENERGY_META) as Energy[];
 
 type Tab = "overview" | "charging" | "fuel" | "odometer";
 
+/** Vehicles by type (electric, gasoline, …) and then by name. */
+const byTypeAndName = (a: Vehicle, b: Vehicle) =>
+  ENERGIES.indexOf(a.energy) - ENERGIES.indexOf(b.energy) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+
 export default function VehiclesPage() {
   const { t } = useI18n();
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
@@ -76,12 +80,19 @@ export default function VehiclesPage() {
     const res = await fetch("/api/vehicles");
     const list: Vehicle[] = res.ok ? await res.json() : [];
     setVehicles(list);
-    // Keep the selected vehicle; otherwise the one in the address, else the first
+    // Keep the open vehicle; otherwise the one in the address; none → the list of vehicles
     setActiveId((cur) => {
       if (list.some((v) => v.id === cur)) return cur;
       const fromUrl = new URLSearchParams(window.location.search).get("v");
-      return list.find((v) => v.id === fromUrl)?.id ?? list[0]?.id ?? "";
+      return list.find((v) => v.id === fromUrl)?.id ?? "";
     });
+  }, []);
+
+  // Browser Back / Forward moves between the list and a vehicle
+  useEffect(() => {
+    const onPop = () => setActiveId(new URLSearchParams(window.location.search).get("v") ?? "");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const loadDetails = useCallback(async (id: string) => {
@@ -111,12 +122,22 @@ export default function VehiclesPage() {
   useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setTab("overview"); }, [activeId, loadDetails]);
   useEffect(() => { setPrice(active ? String(active.kwhPrice) : ""); setPriceMsg(null); }, [active?.id, active?.kwhPrice]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Selects a vehicle (like the account cards); the address keeps it for a refresh. */
+  /** Opens a vehicle (from the list, or switching with the pills). The address keeps it for a refresh. */
   function openVehicle(id: string) {
+    if (id === activeId) return;
     const url = new URL(window.location.href);
     url.searchParams.set("v", id);
-    window.history.replaceState(null, "", url);
-    setActiveId(id); setShowNew(false);
+    // From the list → new history entry (Back returns to the list); between vehicles → replace
+    if (activeId) window.history.replaceState(null, "", url); else window.history.pushState(null, "", url);
+    setActiveId(id); setShowNew(false); setEditingId(null);
+  }
+
+  /** Back to the list of vehicles. */
+  function closeVehicle() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("v");
+    window.history.pushState(null, "", url);
+    setActiveId(""); setEditingId(null);
   }
 
   // ── vehicle CRUD ──────────────────────────────────────────────────────────
@@ -164,6 +185,7 @@ export default function VehiclesPage() {
     if (!confirm(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name }))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(v.id)}`, { method: "DELETE" });
     setEditingId(null);
+    if (v.id === activeId) closeVehicle();
     await loadVehicles();
   }
 
@@ -321,7 +343,8 @@ export default function VehiclesPage() {
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
-      {/* Header */}
+      {/* ── List of vehicles (first page) ── */}
+      {!active && (<>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("vehicles.title")}</h1>
@@ -330,6 +353,8 @@ export default function VehiclesPage() {
         {vehicles.length > 0 && !showNew && <button onClick={() => setShowNew(true)} className={btnCls}>+ {t("New vehicle")}</button>}
       </div>
 
+      {notice && <Notice notice={notice} />}
+
       {(showNew || vehicles.length === 0) && (
         <div className={`${cardCls} p-5 space-y-4`}>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{vehicles.length === 0 ? t("Add your first vehicle") : t("New vehicle")}</h2>
@@ -337,7 +362,7 @@ export default function VehiclesPage() {
         </div>
       )}
 
-      {/* Vehicle cards: click one to see it below */}
+      {/* Vehicle cards: click one to open it */}
           {vehicles.length > 0 && (
             <div className="space-y-4">
               {/* Grouped by type, alphabetical inside each group */}
@@ -388,16 +413,46 @@ export default function VehiclesPage() {
               ))}
             </div>
           )}
+      </>)}
 
-      {notice && <Notice notice={notice} />}
-
+      {/* ── One vehicle: back to the list, pills to switch, then its sections ── */}
       {active && meta && (
         <>
-          {/* Selected vehicle (like "Account — Transactions" on the accounts page) */}
-          <h2 className="flex items-center gap-2 pt-2 text-lg font-semibold text-slate-800 dark:text-slate-100">
-            <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={18} /></span>
-            {active.name}
-          </h2>
+          <div className="space-y-3">
+            <button onClick={closeVehicle} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              {t("vehicles.title")}
+            </button>
+            {vehicles.length > 1 && (
+              <div className="flex gap-1.5 flex-wrap">
+                {[...vehicles].sort(byTypeAndName).map((v) => (
+                  <button key={v.id} onClick={() => openVehicle(v.id)} aria-pressed={v.id === activeId}
+                    className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-sm font-medium border transition-colors ${v.id === activeId
+                      ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
+                      : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={14} /></span>
+                    {v.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {editingId === active.id ? (
+              <div className={`${cardCls} p-5`}>
+                <VehicleForm initial={active} submitLabel={t("Save")} onSubmit={(d) => saveVehicle(active.id, d)} onCancel={() => setEditingId(null)} onDelete={() => void deleteVehicle(active)} />
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 pt-1">
+                <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">{active.name}</h1>
+                  <p className="text-sm text-slate-500">{t(meta.label)}</p>
+                </div>
+                <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
+              </div>
+            )}
+          </div>
+
+          {notice && <Notice notice={notice} />}
 
           {/* Section tabs */}
           <div role="tablist" className="m-tabs no-scrollbar flex gap-5 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">

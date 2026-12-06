@@ -394,19 +394,32 @@ export default function MobileVehiclesPage() {
     const res = await fetch("/api/vehicles");
     const list: Vehicle[] = res.ok ? await res.json() : [];
     setVehicles(list);
-    // Keep the selected vehicle; otherwise the last one used, else the first
+    // Keep the open vehicle; otherwise the one in the address; none → the list of vehicles
     setActiveId((cur) => {
       if (list.some((v) => v.id === cur)) return cur;
-      let saved: string | null = null;
-      try { saved = localStorage.getItem("mm.mobile.vehicle"); } catch { /* storage unavailable */ }
-      return list.find((v) => v.id === saved)?.id ?? list[0]?.id ?? "";
+      const fromUrl = new URLSearchParams(window.location.search).get("v");
+      return list.find((v) => v.id === fromUrl)?.id ?? "";
     });
   }, []);
 
-  /** Selects a vehicle card (like the account cards); remembered for next time. */
+  // The phone's Back button moves between the list and a vehicle
+  useEffect(() => {
+    const onPop = () => setActiveId(new URLSearchParams(window.location.search).get("v") ?? "");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  /** Opens a vehicle: from the list (Back returns to it) or switching with the cards on top. */
   function openVehicle(id: string) {
+    if (id === activeId) return;
+    const url = `?v=${encodeURIComponent(id)}`;
+    if (activeId) window.history.replaceState(null, "", url); else window.history.pushState(null, "", url);
     setActiveId(id); setNotice(null);
-    try { localStorage.setItem("mm.mobile.vehicle", id); } catch { /* storage unavailable */ }
+  }
+
+  function backToList() {
+    if (new URLSearchParams(window.location.search).get("v")) window.history.back();
+    else setActiveId("");
   }
 
   async function saveVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
@@ -426,6 +439,7 @@ export default function MobileVehiclesPage() {
     if (!confirm(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name }))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(v.id)}`, { method: "DELETE" });
     setVehicleSheet(null);
+    if (v.id === activeId) backToList();
     await loadVehicles();
   }
 
@@ -547,28 +561,56 @@ export default function MobileVehiclesPage() {
       onClose={() => setMenuVehicle(null)} />
   );
 
-  // ── Loading, or no vehicle yet ──
+  // ── List of vehicles (first page): by type, then alphabetical ──
   if (!active || !meta) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
         <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
           <h1 className="text-xl font-bold text-slate-100">{t("nav.vehicles")}</h1>
+          {sorted.length > 0 && <p className="text-sm text-slate-400 mt-1">{t("Tap a vehicle to see its costs, refuels and km.")}</p>}
         </div>
-        <div className="flex-1 px-4 pt-4">
-          {vehicles === null || vehicles.length > 0 ? (
-            <div className="h-28 rounded-2xl bg-slate-800 animate-pulse" />
-          ) : (
+        <div className="flex-1 px-4 pt-4 space-y-5">
+          {vehicles === null ? (
+            Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-24 rounded-2xl bg-slate-800 animate-pulse" />)
+          ) : sorted.length === 0 ? (
             <div className="text-center py-16 space-y-2">
               <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center bg-slate-800 text-slate-400"><VehicleIcon energy="ELECTRIC" size={36} /></div>
               <p className="text-lg text-slate-300 font-semibold">{t("Add your first vehicle")}</p>
               <p className="text-base text-slate-500">{t("Then add refuels, charges and km — and see what it costs you.")}</p>
             </div>
-          )}
+          ) : ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (
+            <section key={en}>
+              <p className="flex items-center gap-2 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                <VehicleIcon energy={en} size={16} /> {t(ENERGY_META[en].label)} <span className="font-normal">· {sorted.filter((v) => v.energy === en).length}</span>
+              </p>
+              <div className="space-y-2">
+                {sorted.filter((v) => v.energy === en).map((v) => {
+                  const m = ENERGY_META[v.energy];
+                  const cost = (m.charging ? v.totalKwh * v.kwhPrice : 0) + (m.fuel ? v.totalFuelCost : 0);
+                  return (
+                    <div key={v.id} className="flex items-stretch bg-slate-900 rounded-2xl overflow-hidden">
+                      <button onClick={() => openVehicle(v.id)} className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left active:bg-slate-800">
+                        <span className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={32} /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-lg font-bold text-slate-100 truncate">{v.name}</span>
+                          <span className="block text-base font-semibold tabular-nums text-emerald-400">{eur(cost)}</span>
+                        </span>
+                        <span className="text-2xl text-slate-600">›</span>
+                      </button>
+                      <button onClick={() => setMenuVehicle(v)} aria-label={t("More options")}
+                        className="w-14 shrink-0 flex items-center justify-center text-2xl text-slate-500 border-l border-slate-800 active:bg-slate-800">⋯</button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
         <MobileNav>
           <button onClick={() => setVehicleSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">+ {t("New vehicle")}</button>
         </MobileNav>
         {vehicleSheetEl}
+        {menuEl}
       </div>
     );
   }
@@ -578,15 +620,14 @@ export default function MobileVehiclesPage() {
       {/* ── Header ── */}
       <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center justify-between mb-3">
-          <h1 className="text-xl font-bold text-slate-100">{t("nav.vehicles")}</h1>
-          <button onClick={() => setVehicleSheet("new")} className="h-11 px-4 rounded-xl bg-slate-800 text-emerald-400 text-sm font-semibold active:bg-slate-700">+ {t("New vehicle")}</button>
+          <button onClick={backToList} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-400 active:bg-slate-800">‹ {t("nav.vehicles")}</button>
         </div>
 
         {vehicles === null ? (
           <div className="h-28 rounded-2xl bg-slate-800 animate-pulse" />
         ) : (
           <>
-            {/* Vehicle cards (like the account cards): tap to select, ⋯ for options */}
+            {/* Vehicle cards ("pills") to switch car without going back; ⋯ for options */}
             <div className="flex gap-4 overflow-x-auto no-scrollbar snap-x -mx-5 px-5 pb-1 mb-4">
               {/* Grouped by type (label on top), alphabetical inside each group */}
               {ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (

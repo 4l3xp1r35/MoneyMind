@@ -1221,4 +1221,6 @@ export const ptPhrases: Record<string, string> = {
   "Open vehicle": "Abrir veículo",
   "Rename / type": "Nome / tipo",
   "More options": "Mais opções",
+  "Me": "Eu",
+  "Desktop version": "Versão de computador",
 };

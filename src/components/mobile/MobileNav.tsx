@@ -1,8 +1,12 @@
 "use client";
 
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useI18n } from "@/components/I18nProvider";
+import AccountSheet from "@/components/mobile/AccountSheet";
 
 /**
  * Bottom bar of the mobile app: the screen's quick actions on top, the section tabs underneath.
@@ -11,6 +15,9 @@ import { useI18n } from "@/components/I18nProvider";
 export default function MobileNav({ children }: { children?: React.ReactNode }) {
   const { t } = useI18n();
   const pathname = usePathname() ?? "";
+  const { data: session } = useSession();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const who = session?.user?.name ?? session?.user?.email ?? "";
 
   const tabs = [
     {
@@ -61,7 +68,15 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
             {tab.label}
           </Link>
         ))}
+        {/* Account: who is signed in, switch account, theme, language, sign out */}
+        <button onClick={() => setAccountOpen(true)} aria-haspopup="dialog" aria-label={t("menu.open")}
+          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold text-slate-500 active:text-slate-300">
+          <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 text-xs font-bold flex items-center justify-center uppercase">{who.trim().charAt(0) || "?"}</span>
+          {t("Me")}
+        </button>
       </div>
+      {/* Portal: the nav's backdrop-blur would otherwise trap the sheet's fixed position inside the bar */}
+      {accountOpen && createPortal(<AccountSheet onClose={() => setAccountOpen(false)} />, document.body)}
     </nav>
   );
 }

@@ -11,9 +11,8 @@ import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMonth, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
-import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import VehicleForm from "@/components/vehicles/VehicleForm";
-import { ChartDetailSheet, VehicleSettingsSheet, type MonthDetail } from "@/components/vehicles/MobileVehicleSheets";
+import { ChargeSheet, ChartDetailSheet, VehicleSettingsSheet, type MonthDetail } from "@/components/vehicles/MobileVehicleSheets";
 import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import {
   dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
@@ -850,9 +849,7 @@ export default function MobileVehiclesPage() {
           onCategoryCreated={(c) => setCategories((cs) => [...cs, c])} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
       )}
       {active && sheet === "charge" && (
-        <Sheet onClose={() => setSheet(null)} title={`⚡ ${t("Add charging")} · ${active.name}`}>
-          <ManualChargeForm vehicle={active} variant="sheet" onSaved={(m) => void refresh(m)} />
-        </Sheet>
+        <ChargeSheet vehicle={active} onSaved={(m) => void refresh(m)} onClose={() => setSheet(null)} />
       )}
       {active && sheet === "km" && (
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />

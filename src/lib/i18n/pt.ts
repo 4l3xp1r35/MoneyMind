@@ -1223,4 +1223,8 @@ export const ptPhrases: Record<string, string> = {
   "More options": "Mais opções",
   "Me": "Eu",
   "Desktop version": "Versão de computador",
+  "Add by hand": "Adicionar à mão",
+  "Import file": "Importar ficheiro",
+  "Choose another file": "Escolher outro ficheiro",
+  "Set the price per kWh in the ⋯ menu to see the cost.": "Define o preço por kWh no menu ⋯ para veres o custo.",
 };

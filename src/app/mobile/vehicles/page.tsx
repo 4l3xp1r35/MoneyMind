@@ -384,6 +384,8 @@ export default function MobileVehiclesPage() {
   const [vehicleSheet, setVehicleSheet] = useState<null | "new" | Vehicle>(null);
   // The "⋯" menu of a vehicle card (rename, price, import, delete)
   const [menuVehicle, setMenuVehicle] = useState<Vehicle | null>(null);
+  // Switch vehicle from the detail page (bottom sheet)
+  const [picker, setPicker] = useState(false);
   // Charging session being edited (tap it in the month's activity)
   const [editCharge, setEditCharge] = useState<Session | null>(null);
   const swipe = useMonthSwipe(month, changeMonth);
@@ -621,45 +623,31 @@ export default function MobileVehiclesPage() {
     <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       {/* ── Header ── */}
       <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+        {/* Top bar: back to the list · options of this vehicle */}
         <div className="flex items-center justify-between mb-3">
           <button onClick={backToList} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-400 active:bg-slate-800">‹ {t("nav.vehicles")}</button>
+          <button onClick={() => setMenuVehicle(active)} aria-label={t("More options")}
+            className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-2xl text-slate-400 active:bg-slate-800">⋯</button>
         </div>
 
         {vehicles === null ? (
-          <div className="h-28 rounded-2xl bg-slate-800 animate-pulse" />
+          <div className="h-16 rounded-2xl bg-slate-800 animate-pulse mb-4" />
         ) : (
           <>
-            {/* Vehicle cards ("pills") to switch car without going back; ⋯ for options */}
-            <div className="flex gap-4 overflow-x-auto no-scrollbar snap-x -mx-5 px-5 pb-1 mb-4">
-              {/* Grouped by type (label on top), alphabetical inside each group */}
-              {ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (
-                <div key={en} className={`shrink-0 ${sorted.length === 1 ? "w-full" : ""}`}>
-                  <p className="flex items-center gap-1.5 mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <VehicleIcon energy={en} size={14} /> {t(ENERGY_META[en].label)}
-                  </p>
-                  <div className="flex gap-3">
-              {sorted.filter((v) => v.energy === en).map((v) => {
-                const m = ENERGY_META[v.energy];
-                const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
-                const on = v.id === activeId;
-                return (
-                  <div key={v.id} className={`relative snap-start shrink-0 rounded-2xl ${sorted.length === 1 ? "w-full" : "w-[17rem]"} ${on ? "bg-slate-800 ring-2 ring-emerald-500" : "bg-slate-800/50"}`}>
-                    <button onClick={() => openVehicle(v.id)} aria-pressed={on} className="w-full flex items-center gap-3 p-3 pr-14 text-left rounded-2xl active:bg-slate-700/60">
-                      <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={28} /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-base font-bold truncate ${on ? "text-slate-100" : "text-slate-300"}`}>{v.name}</span>
-                        <span className="block text-sm text-slate-400">{t(m.label)} · <span className="tabular-nums">{eur(cost)}</span></span>
-                      </span>
-                    </button>
-                    <button onClick={() => setMenuVehicle(v)} aria-label={t("More options")}
-                      className="absolute top-1/2 -translate-y-1/2 right-1 w-12 h-12 rounded-xl flex items-center justify-center text-2xl text-slate-400 active:bg-slate-700">⋯</button>
-                  </div>
-                );
-              })}
-                  </div>
-                </div>
-              ))}
-            </div>
+            {/* Current vehicle; with more than one, tap to switch (list by type, alphabetical) */}
+            <button onClick={() => sorted.length > 1 && setPicker(true)} disabled={sorted.length < 2}
+              className="w-full flex items-center gap-3 mb-4 text-left rounded-2xl active:bg-slate-800/60 disabled:active:bg-transparent">
+              <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-xl font-bold text-slate-100">
+                  <span className="truncate">{active.name}</span>
+                  {sorted.length > 1 && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400"><polyline points="6 9 12 15 18 9" /></svg>}
+                </span>
+                <span className="block text-sm text-slate-400">
+                  {t(meta.label)}{sorted.length > 1 && <> · <span className="text-emerald-400">{t("{n} vehicles", { n: sorted.length })}</span></>}
+                </span>
+              </span>
+            </button>
 
             <div className="mb-3"><MonthSwitcher month={month} onChange={changeMonth} /></div>
 
@@ -788,7 +776,7 @@ export default function MobileVehiclesPage() {
                     value = eur(f.totalCost);
                   } else if (item.kind === "charge") {
                     const s = item.session;
-                    title = `${t("Charging")} · ${kwh(s.energyKwh)}`;
+                    title = `${t("vehicles.charge")} · ${kwh(s.energyKwh)}`;
                     sub = `${shortDate(s.startAt)} ${shortTime(s.startAt)} · ${hm(s.durationMin)}`;
                     value = eur(s.cost);
                     if (s.paid !== null) sub += ` · ${t("paid")}`;
@@ -860,6 +848,37 @@ export default function MobileVehiclesPage() {
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
       )}
       {vehicleSheetEl}
+      {picker && (
+        <Sheet onClose={() => setPicker(false)} title={t("Switch vehicle")}>
+          <div className="space-y-4">
+            {ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (
+              <section key={en}>
+                <p className="flex items-center gap-1.5 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                  <VehicleIcon energy={en} size={16} /> {t(ENERGY_META[en].label)}
+                </p>
+                <div className="space-y-2">
+                  {sorted.filter((v) => v.energy === en).map((v) => {
+                    const m = ENERGY_META[v.energy];
+                    const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
+                    const on = v.id === activeId;
+                    return (
+                      <button key={v.id} onClick={() => { setPicker(false); openVehicle(v.id); }} aria-pressed={on}
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-2xl text-left ${on ? "bg-emerald-500/15 ring-2 ring-emerald-500" : "bg-slate-800/60 active:bg-slate-700/60"}`}>
+                        <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={26} /></span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-base font-bold text-slate-100 truncate">{v.name}</span>
+                          <span className="block text-sm text-slate-400 tabular-nums">{eur(cost)}</span>
+                        </span>
+                        {on && <span className="text-emerald-400 text-xl">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </Sheet>
+      )}
       {active && editCharge && (
         <Sheet onClose={() => setEditCharge(null)} title={`⚡ ${t("Edit charging")}`}>
           <ManualChargeForm key={editCharge.id} vehicle={active} session={editCharge} variant="sheet"

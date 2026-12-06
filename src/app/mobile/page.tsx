@@ -5,8 +5,9 @@ import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
-import { BarChart, Bar, Cell, XAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, Cell, XAxis, ResponsiveContainer } from "recharts";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import Sheet from "@/components/mobile/Sheet";
 import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 
@@ -287,11 +288,15 @@ function EntrySheet({ mode, defaultDate, categories, wallets, defaultWalletId, o
 }
 
 // ── Mini Chart ─────────────────────────────────────────────────────────────────
-function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; loading: boolean; selected: string; onSelect: (key: string) => void }) {
+/** Last 6 months on the home screen; tapping it opens the 12-month detail. */
+function MiniChart({ data, loading, selected, onOpen }: { data: MonthPoint[]; loading: boolean; selected: string; onOpen: () => void }) {
   const { t } = useI18n();
   const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
+  const clickable = !loading && !isEmpty;
   return (
-    <div className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2">
+    <div role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? onOpen : undefined} onKeyDown={(e) => { if (clickable && (e.key === "Enter" || e.key === " ")) onOpen(); }}
+      className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2 select-none [-webkit-tap-highlight-color:transparent] active:bg-slate-800/80 focus:outline-none">
       <div className="flex items-center justify-between mb-2">
         <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
         <div className="flex gap-3 text-xs text-slate-500">
@@ -305,20 +310,8 @@ function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; 
         <div className="h-44 flex items-center justify-center text-sm text-slate-600">{t("No data yet")}</div>
       ) : (
         <ResponsiveContainer width="100%" height={144}>
-          <BarChart
-            data={data}
-            margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
-            barGap={2}
-            onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onSelect(data[i].key); }}
-            className="cursor-pointer"
-          >
+          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={2} accessibilityLayer={false}>
             <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <Tooltip
-              cursor={{ fill: "rgba(148,163,184,0.08)" }}
-              formatter={(value, name) => [`€${Number(value).toFixed(2)}`, name === "income" ? tr("Income") : tr("Expenses")]}
-              contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 12, fontSize: 14 }}
-              labelStyle={{ color: "#94a3b8" }}
-            />
             <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14}>
               {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.35} />)}
             </Bar>
@@ -328,8 +321,77 @@ function MiniChart({ data, loading, selected, onSelect }: { data: MonthPoint[]; 
           </BarChart>
         </ResponsiveContainer>
       )}
-      {!loading && !isEmpty && <p className="text-xs text-slate-600 text-center pb-1">{t("Tap a month to see it")}</p>}
+      {clickable && <p className="text-xs text-slate-600 text-center pb-1">{t("Tap the chart for the detail")} ›</p>}
     </div>
+  );
+}
+
+/** 12-month detail: totals, a bigger chart and a row per month (tap a bar or row to open that month). */
+function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoint[]; selected: string; onPick: (key: string) => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  const income = data.reduce((n, d) => n + d.income, 0);
+  const expenses = data.reduce((n, d) => n + d.expenses, 0);
+  const active = data.filter((d) => d.income || d.expenses);
+  const saved = income - expenses;
+  const rate = income > 0 ? Math.round((saved / income) * 100) : null;
+  const worst = active.reduce<MonthPoint | null>((w, d) => (!w || d.expenses > w.expenses ? d : w), null);
+
+  return (
+    <Sheet onClose={onClose} title={t("Last 12 months")}>
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: t("Income"), value: eur(income), tone: "text-emerald-400" },
+            { label: t("Expenses"), value: eur(expenses), tone: "text-red-400" },
+            { label: t("Saved"), value: eur(saved), tone: saved >= 0 ? "text-slate-100" : "text-red-400", sub: rate !== null ? t("{n}% of income", { n: rate }) : undefined },
+            { label: t("Average expenses / month"), value: eur(active.length ? expenses / active.length : 0), tone: "text-slate-100" },
+          ].map((c) => (
+            <div key={c.label} className="rounded-2xl bg-slate-800/60 px-4 py-3">
+              <p className="text-xs text-slate-500">{c.label}</p>
+              <p className={`text-lg font-bold tabular-nums ${c.tone}`}>{c.value}</p>
+              {c.sub && <p className="text-xs text-slate-500">{c.sub}</p>}
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-2xl bg-slate-800/40 px-2 pt-3 pb-1 select-none">
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barGap={1} accessibilityLayer={false}
+              onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onPick(data[i].key); }}>
+              <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} interval={0} />
+              <Bar dataKey="income" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={10}>
+                {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.5} />)}
+              </Bar>
+              <Bar dataKey="expenses" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={10}>
+                {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.5} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        {worst && <p className="text-sm text-slate-500 text-center -mt-2">{t("Month with most expenses: {month} ({amount})", { month: formatMonth(worst.key), amount: eur(worst.expenses) })}</p>}
+
+        <ul className="divide-y divide-slate-800 rounded-2xl bg-slate-800/40 overflow-hidden">
+          {[...data].reverse().map((d) => {
+            const bal = d.income - d.expenses;
+            return (
+              <li key={d.key}>
+                <button onClick={() => onPick(d.key)} className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-700/60 ${d.key === selected ? "bg-slate-700/40" : ""}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-base font-semibold text-slate-100 capitalize">{formatMonth(d.key)}</p>
+                    <p className="text-sm tabular-nums">
+                      <span className="text-emerald-400">+{eur(d.income)}</span> <span className="text-slate-600">·</span> <span className="text-red-400">−{eur(d.expenses)}</span>
+                    </p>
+                  </div>
+                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-100" : "text-red-400"}`}>{bal >= 0 ? "+" : "−"}{eur(Math.abs(bal))}</p>
+                  <span className="text-xl text-slate-600">›</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Sheet>
   );
 }
 
@@ -343,7 +405,8 @@ export default function MobilePage() {
   const [sheet, setSheet]               = useState<SheetMode>(null);
   const [deleteId, setDeleteId]         = useState<string | null>(null);
   const [deleting, setDeleting]         = useState(false);
-  const [chart, setChart]               = useState<MonthPoint[]>([]);
+  const [chart, setChart]               = useState<MonthPoint[]>([]); // last 12 months (the home chart shows 6)
+  const [chartDetail, setChartDetail]   = useState(false);
   const [chartLoading, setChartLoading] = useState(true);
   const [month, setMonth]               = useState(currentMonthKey);
   const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
@@ -426,8 +489,8 @@ export default function MobilePage() {
       const res = await fetch("/api/dashboard");
       if (res.ok) {
         const json = await res.json();
-        const keys = recentMonthKeys(6);
-        const months: Omit<MonthPoint, "key">[] = (json.monthlyChart ?? []).slice(-6);
+        const months: Omit<MonthPoint, "key">[] = (json.monthlyChart ?? []).slice(-12);
+        const keys = recentMonthKeys(months.length);
         setChart(months.map(({ month, income, expenses }, i) => ({ key: keys[i], month, income, expenses })));
       }
     } finally {
@@ -592,7 +655,11 @@ export default function MobilePage() {
       </div>
 
       {/* ── Chart ── */}
-      {!query && <MiniChart data={chart} loading={chartLoading} selected={month} onSelect={changeMonth} />}
+      {!query && <MiniChart data={chart.slice(-6)} loading={chartLoading} selected={month} onOpen={() => setChartDetail(true)} />}
+      {chartDetail && (
+        <ChartDetailSheet data={chart} selected={month} onClose={() => setChartDetail(false)}
+          onPick={(m) => { setChartDetail(false); changeMonth(m); }} />
+      )}
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-4">

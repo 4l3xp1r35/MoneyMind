@@ -1270,4 +1270,9 @@ export const ptPhrases: Record<string, string> = {
   "A charge can't last more than 7 days.": "Um carregamento não pode durar mais de 7 dias.",
   "Duration: {d}": "Duração: {d}",
   "Used to split off-peak / peak hours.": "Serve para dividir entre vazio e fora de vazio.",
+  "{n}% of income": "{n}% das receitas",
+  "Average expenses / month": "Média de despesas / mês",
+  "Month with most expenses: {month} ({amount})": "Mês com mais despesas: {month} ({amount})",
+  "Switch vehicle": "Mudar de veículo",
+  "{n} vehicles": "{n} veículos",
 };

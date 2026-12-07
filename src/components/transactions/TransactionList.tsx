@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TransactionFormData } from "./TransactionModal";
+import { TransferModal } from "./TransferEditor";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -45,6 +46,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
   const [bulkDel,    setBulkDel]    = useState(false);   // confirm bulk
   const [bulkBusy,   setBulkBusy]   = useState(false);
   const [linking,    setLinking]    = useState(false);
+  const [transferId, setTransferId] = useState<string | null>(null); // transfer open for view/edit
 
   const allIds    = transactions.map((t) => t.id);
   const allChecked = allIds.length > 0 && allIds.every((id) => selected.has(id));
@@ -255,9 +257,10 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   <td className="py-3 pr-4 text-slate-700 dark:text-slate-300 font-medium max-w-[200px] truncate">
                     <div className="flex items-center gap-1.5">
                       {isTransfer && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium shrink-0">
+                        <button type="button" onClick={() => tx.transferId && setTransferId(tx.transferId)} title={t("View / edit transfer")}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-900/70 font-medium shrink-0">
                           {t("⇄ Transfer")}
-                        </span>
+                        </button>
                       )}
                       <span className="truncate">{tx.description ?? tx.category.name}</span>
                       {(tx._count?.attachments ?? 0) > 0 && <span title={t("Has an invoice attached")} className="shrink-0 text-slate-400">📎</span>}
@@ -294,27 +297,25 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   </td>
                   <td className="py-3 text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {/* Edit — disabled for transfers */}
+                      {/* Edit — transfers open their own editor (both sides) */}
                       <button
                         onClick={() =>
-                          !isTransfer && onEdit({
-                            id: tx.id,
-                            direction: tx.direction,
-                            amount: tx.amount.toString(),
-                            categoryId: tx.category.id,
-                            typeId: tx.type?.id ?? "",
-                            description: tx.description ?? "",
-                            occurredAt: tx.occurredAt.slice(0, 10),
-                            recurrence: "",
-                          })
-                        }
-                        disabled={isTransfer}
-                        className={`p-1.5 rounded-md transition-colors ${
                           isTransfer
-                            ? "text-slate-200 dark:text-slate-700 cursor-not-allowed"
-                            : "text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
-                        }`}
-                        title={isTransfer ? t("Transfers can't be edited — delete and recreate") : t("Edit")}
+                            ? tx.transferId && setTransferId(tx.transferId)
+                            : onEdit({
+                                id: tx.id,
+                                direction: tx.direction,
+                                amount: tx.amount.toString(),
+                                categoryId: tx.category.id,
+                                typeId: tx.type?.id ?? "",
+                                description: tx.description ?? "",
+                                occurredAt: tx.occurredAt.slice(0, 10),
+                                recurrence: "",
+                                walletId: tx.wallet?.id ?? "",
+                              })
+                        }
+                        className="p-1.5 rounded-md transition-colors text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                        title={isTransfer ? t("View / edit transfer") : t("Edit")}
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -362,6 +363,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
           </tbody>
         </table>
       </div>
+      {transferId && <TransferModal transferId={transferId} onClose={() => setTransferId(null)} onChanged={onDeleted} />}
     </>
   );
 }

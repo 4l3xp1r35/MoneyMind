@@ -32,6 +32,10 @@ export interface DebtEntry {
   role: DebtRole;
   category: string;
   wallet: { name: string; icon: string } | null;
+  /** For editing the transaction from the debt page */
+  categoryId: string;
+  typeId: string | null;
+  walletId: string | null;
 }
 
 export const isDebtKind = (v: unknown): v is DebtKind => v === "I_OWE" || v === "OWED_TO_ME";

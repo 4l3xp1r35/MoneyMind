@@ -21,6 +21,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const entries: DebtEntry[] = rows.map((r) => ({
     id: r.id, date: r.occurredAt.toISOString(), description: r.description, amount: Number(r.amount),
     direction: r.direction, role: r.debtRole ?? "DECREASE", category: r.category.name, wallet: r.wallet,
+    categoryId: r.categoryId, typeId: r.typeId, walletId: r.walletId,
   }));
   return NextResponse.json({ entries });
 }

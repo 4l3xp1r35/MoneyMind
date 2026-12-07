@@ -6,6 +6,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
+import TransactionSheet, { type EditableTransaction } from "@/components/mobile/TransactionSheet";
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
@@ -20,7 +21,8 @@ type View =
   | { type: "new" }
   | { type: "debt"; id: string }
   | { type: "move"; id: string; role: DebtRole }
-  | { type: "link"; id: string };
+  | { type: "link"; id: string }
+  | { type: "tx"; id: string; tx: EditableTransaction };
 
 const NEW_CATEGORY = "__new__";
 const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
@@ -264,6 +266,11 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
   const { t } = useI18n();
   const [entries, setEntries] = useState<DebtEntry[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(debt.name);
+  const [initial, setInitial] = useState(String(debt.initialAmount).replace(".", ","));
+  const [notes, setNotes] = useState(debt.notes ?? "");
+  const [editError, setEditError] = useState<string | null>(null);
   const l = labels(debt.kind);
   const owe = debt.kind === "I_OWE";
   const total = debt.initialAmount + debt.increased;
@@ -283,6 +290,14 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
     if (!confirm(t("Remove this transaction from the debt? It stays in Transactions."))) return;
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?transactionId=${encodeURIComponent(e.id)}`, { method: "DELETE" });
     await Promise.all([load(), onChanged()]);
+  }
+  async function saveEdit(ev: React.FormEvent) {
+    ev.preventDefault();
+    setEditError(null);
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, initialAmount: initial || 0, notes }) });
+    if (!res.ok) { setEditError(t((await res.json().catch(() => ({}))).error ?? "Unknown error")); return; }
+    setEditing(false);
+    await onChanged();
   }
   async function del() {
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "DELETE" });
@@ -325,11 +340,15 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
                     className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-950/60 text-emerald-400" : "bg-amber-950/60 text-amber-400"}`}>
                     {e.role === "DECREASE" ? "↓" : "↑"}
                   </button>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-base text-slate-200 truncate">{e.description || e.category}</p>
-                    <p className="text-sm text-slate-500 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)}</p>
-                  </div>
-                  <span className="text-base font-bold tabular-nums text-slate-200 shrink-0">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                  {/* Tap to edit the transaction */}
+                  <button onClick={() => onAction({ type: "tx", id: debt.id, tx: { id: e.id, amount: e.amount, direction: e.direction, description: e.description, occurredAt: e.date, category: { id: e.categoryId }, wallet: e.walletId ? { id: e.walletId } : null } })}
+                    aria-label={t("Edit transaction")} className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-700/50">
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-base text-slate-200 truncate">{e.description || e.category}</span>
+                      <span className="block text-sm text-slate-500 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
+                    </span>
+                    <span className="text-base font-bold tabular-nums text-slate-200 shrink-0">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                  </button>
                   <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-red-950/50 active:text-red-400 shrink-0">✕</button>
                 </div>
               ))}
@@ -345,7 +364,27 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           )}
         </div>
 
-        {confirmDelete ? (
+        {editing ? (
+          <form onSubmit={saveEdit} className="space-y-4 rounded-2xl bg-slate-800/60 p-4">
+            <div>
+              <label htmlFor="m-ed-name" className={sheetLabelCls}>{t("Name")}</label>
+              <input id="m-ed-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={sheetInputCls} />
+            </div>
+            <div>
+              <label htmlFor="m-ed-initial" className={sheetLabelCls}>{t("Amount owed when you started (€)")}</label>
+              <input id="m-ed-initial" inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} className={`${sheetInputCls} tabular-nums`} />
+            </div>
+            <div>
+              <label htmlFor="m-ed-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
+              <input id="m-ed-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} className={sheetInputCls} />
+            </div>
+            {editError && <p className="text-base text-center text-red-400">{editError}</p>}
+            <div className="flex gap-2">
+              <button type="submit" disabled={!name.trim()} className="flex-1 min-h-12 rounded-xl bg-emerald-500 text-white text-base font-bold active:bg-emerald-600 disabled:opacity-50">{t("Save")}</button>
+              <button type="button" onClick={() => setEditing(false)} className="flex-1 min-h-12 rounded-xl bg-slate-700 text-slate-200 text-base font-medium">{t("Cancel")}</button>
+            </div>
+          </form>
+        ) : confirmDelete ? (
           <div className="space-y-2">
             <p className="text-sm text-center text-slate-400">{t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })}</p>
             <div className="flex gap-2">
@@ -354,7 +393,11 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
             </div>
           </div>
         ) : (
-          <button onClick={() => setConfirmDelete(true)} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete debt")}</button>
+          <div className="grid grid-cols-2 gap-2 border-t border-slate-800 pt-4">
+            <button onClick={() => { setName(debt.name); setInitial(String(debt.initialAmount).replace(".", ",")); setNotes(debt.notes ?? ""); setEditError(null); setEditing(true); }}
+              className="min-h-12 rounded-2xl bg-slate-800 text-slate-200 text-base font-semibold active:bg-slate-700">✏️ {t("Edit debt")}</button>
+            <button onClick={() => setConfirmDelete(true)} className="min-h-12 rounded-2xl bg-red-500/10 text-red-400 text-base font-semibold active:bg-red-950/40">🗑 {t("Delete debt")}</button>
+          </div>
         )}
       </div>
     </Sheet>
@@ -476,6 +519,11 @@ export default function MobileDebtsPage() {
       {view?.type === "move" && current && (
         <MoveSheet debt={current} role={view.role} categories={categories} wallets={wallets}
           onCategoryCreated={(c) => setCategories((cs) => [...cs, c])}
+          onClose={() => setView({ type: "debt", id: current.id })}
+          onSaved={() => { void load(); setView({ type: "debt", id: current.id }); }} />
+      )}
+      {view?.type === "tx" && current && (
+        <TransactionSheet mode={{ type: "edit", tx: view.tx }} defaultDate={today()} categories={categories} wallets={wallets} defaultWalletId=""
           onClose={() => setView({ type: "debt", id: current.id })}
           onSaved={() => { void load(); setView({ type: "debt", id: current.id }); }} />
       )}

@@ -40,14 +40,14 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
             { label: t("Monthly average"), value: eur(avg) },
             { label: t("Cost per km"), value: kmSum && sum ? eur(sum / kmSum) : "—" },
           ].map((s) => (
-            <div key={s.label} className="rounded-2xl bg-slate-800/60 px-3 py-3">
-              <p className="text-xs text-slate-500">{s.label}</p>
-              <p className="text-base font-bold tabular-nums text-slate-100">{s.value}</p>
+            <div key={s.label} className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-3 py-3">
+              <p className="text-xs text-slate-500 dark:text-slate-500">{s.label}</p>
+              <p className="text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">{s.value}</p>
             </div>
           ))}
         </div>
 
-        <div className="rounded-2xl bg-slate-800/40 px-2 pt-3 pb-1 select-none [-webkit-tap-highlight-color:transparent]">
+        <div className="rounded-2xl bg-slate-200/40 dark:bg-slate-800/40 px-2 pt-3 pb-1 select-none [-webkit-tap-highlight-color:transparent]">
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={months.map((m) => ({ ...m, label: formatMonth(m.key, "short") }))} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} accessibilityLayer={false}
               onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (months[i]) onPick(months[i].key); }}>
@@ -65,15 +65,15 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
             </BarChart>
           </ResponsiveContainer>
         </div>
-        {best && <p className="text-sm text-slate-500 text-center -mt-2">{t("Most expensive month: {month} ({amount})", { month: formatMonth(best.key), amount: eur(total(best)) })}</p>}
+        {best && <p className="text-sm text-slate-500 dark:text-slate-500 text-center -mt-2">{t("Most expensive month: {month} ({amount})", { month: formatMonth(best.key), amount: eur(total(best)) })}</p>}
 
-        <ul className="divide-y divide-slate-800 rounded-2xl bg-slate-800/40 overflow-hidden">
+        <ul className="divide-y divide-slate-200 dark:divide-slate-800 rounded-2xl bg-slate-200/40 dark:bg-slate-800/40 overflow-hidden">
           {[...months].reverse().map((m) => (
             <li key={m.key}>
-              <button onClick={() => onPick(m.key)} className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-700/60 ${m.key === current ? "bg-slate-700/40" : ""}`}>
+              <button onClick={() => onPick(m.key)} className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 ${m.key === current ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
                 <div className="flex-1 min-w-0">
-                  <p className="text-base font-semibold text-slate-100 capitalize">{formatMonth(m.key)}</p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(m.key)}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-500">
                     {[
                       meta.charging && m.charging ? `⚡ ${eur(m.charging)}` : null,
                       meta.fuel && m.fuel ? `⛽ ${eur(m.fuel)}` : null,
@@ -82,8 +82,8 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
                     ].filter(Boolean).join(" · ") || t("No records")}
                   </p>
                 </div>
-                <p className={`text-base font-bold tabular-nums ${total(m) ? "text-slate-100" : "text-slate-600"}`}>{eur(total(m))}</p>
-                <span className="text-xl text-slate-600">›</span>
+                <p className={`text-base font-bold tabular-nums ${total(m) ? "text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-600"}`}>{eur(total(m))}</p>
+                <span className="text-xl text-slate-400 dark:text-slate-600">›</span>
               </button>
             </li>
           ))}
@@ -141,29 +141,29 @@ export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImp
 
   return (
     <div className="space-y-4">
-      <p className="text-base text-slate-400">{t("The .xlsx export of your home charger — sessions already imported are skipped.")}</p>
+      <p className="text-base text-slate-500 dark:text-slate-400">{t("The .xlsx export of your home charger — sessions already imported are skipped.")}</p>
       {preview ? (
         <div className="space-y-3">
-          <div className="rounded-2xl bg-slate-800/60 px-4 py-4 text-base text-slate-300 space-y-1">
-            <p className="font-semibold text-slate-100 truncate">📄 {preview.fileName}</p>
+          <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-4 text-base text-slate-700 dark:text-slate-300 space-y-1">
+            <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">📄 {preview.fileName}</p>
             <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
-            <p className="text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
-            <p className="text-xl font-bold tabular-nums text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
-            {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
+            <p className="text-slate-500 dark:text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
+            <p className="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
+            {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-600 dark:text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
           </div>
           <button onClick={() => void confirmImport()} disabled={busy} className="w-full py-4 rounded-2xl bg-sky-600 text-white font-bold text-lg active:bg-sky-700 disabled:opacity-50">
             {busy ? t("Importing…") : t("Import {n} sessions", { n: preview.sessions.length })}
           </button>
-          <button onClick={() => setPreview(null)} className="w-full py-3 rounded-2xl text-slate-400 text-base font-semibold active:bg-slate-800">{t("Choose another file")}</button>
+          <button onClick={() => setPreview(null)} className="w-full py-3 rounded-2xl text-slate-500 dark:text-slate-400 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800">{t("Choose another file")}</button>
         </div>
       ) : (
         <button onClick={() => fileRef.current?.click()} disabled={busy}
-          className="w-full py-8 rounded-2xl border-2 border-dashed border-slate-700 text-slate-300 text-lg font-semibold active:bg-slate-800 disabled:opacity-50">
+          className="w-full py-8 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-lg font-semibold active:bg-slate-200/60 dark:active:bg-slate-800 disabled:opacity-50">
           {busy ? t("Reading file…") : <>📥 {t("Choose file (.xlsx)")}</>}
         </button>
       )}
       <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-      {error && <p className="text-base text-center text-red-400">{error}</p>}
+      {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
 }
@@ -177,7 +177,7 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
 }) {
   const { t } = useI18n();
   const meta = ENERGY_META[vehicle.energy];
-  const row = "w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-slate-800/60 text-left active:bg-slate-700/60";
+  const row = "w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60";
 
   return (
     <Sheet onClose={onClose} title={vehicle.name}>
@@ -186,19 +186,19 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
         <button onClick={onEdit} className={row}>
           <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[vehicle.energy]}`}><VehicleIcon energy={vehicle.energy} size={24} /></span>
           <span className="flex-1 min-w-0">
-            <span className="block text-base font-semibold text-slate-100 truncate">{vehicle.name}</span>
-            <span className="block text-sm text-slate-400">{t(meta.label)}</span>
+            <span className="block text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{vehicle.name}</span>
+            <span className="block text-sm text-slate-500 dark:text-slate-400">{t(meta.label)}</span>
           </span>
-          <span className="text-sm font-semibold text-emerald-400">{t("Rename / type")} ›</span>
+          <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">{t("Rename / type")} ›</span>
         </button>
 
         {meta.charging && (
-          <div className="px-4 py-4 rounded-2xl bg-slate-800/60">
+          <div className="px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60">
             <TariffsEditor vehicleId={vehicle.id} variant="sheet" onChanged={() => onChanged()} />
           </div>
         )}
 
-                <button onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete vehicle")}</button>
+                <button onClick={onDelete} className="w-full py-3 rounded-2xl text-red-600 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete vehicle")}</button>
       </div>
     </Sheet>
   );
@@ -210,10 +210,10 @@ export function ChargeSheet({ vehicle, onSaved, onClose }: { vehicle: Vehicle; o
   const [mode, setMode] = useState<"manual" | "file">("manual");
   return (
     <Sheet onClose={onClose} title={`⚡ ${t("Charge")} · ${vehicle.name}`}>
-      <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-2xl bg-slate-800">
+      <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-2xl bg-slate-200/60 dark:bg-slate-800">
         {([["manual", `✍️ ${t("Add by hand")}`], ["file", `📥 ${t("Import file")}`]] as const).map(([id, label]) => (
           <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id}
-            className={`h-12 rounded-xl text-base font-semibold transition-colors ${mode === id ? "bg-sky-600 text-white" : "text-slate-400 active:bg-slate-700"}`}>{label}</button>
+            className={`h-12 rounded-xl text-base font-semibold transition-colors ${mode === id ? "bg-sky-600 text-white" : "text-slate-500 dark:text-slate-400 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{label}</button>
         ))}
       </div>
       {mode === "manual"

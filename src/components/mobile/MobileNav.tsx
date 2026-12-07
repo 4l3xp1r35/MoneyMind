@@ -48,7 +48,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 backdrop-blur border-t border-slate-800"
+      className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {children && <div className="flex gap-3 px-4 pt-3">{children}</div>}
@@ -59,7 +59,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
             className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold transition-colors ${
-              tab.active ? "text-emerald-400" : "text-slate-500 active:text-slate-300"
+              tab.active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-500 active:text-slate-700 dark:active:text-slate-300"
             }`}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -70,8 +70,8 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
         ))}
         {/* Account: who is signed in, switch account, theme, language, sign out */}
         <button onClick={() => setAccountOpen(true)} aria-haspopup="dialog" aria-label={t("menu.open")}
-          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold text-slate-500 active:text-slate-300">
-          <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-300 text-xs font-bold flex items-center justify-center uppercase">{who.trim().charAt(0) || "?"}</span>
+          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold text-slate-500 dark:text-slate-500 active:text-slate-700 dark:active:text-slate-300">
+          <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center uppercase">{who.trim().charAt(0) || "?"}</span>
           {t("Me")}
         </button>
       </div>

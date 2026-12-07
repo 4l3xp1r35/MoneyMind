@@ -159,17 +159,17 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
       <form onSubmit={save} className="space-y-4">
         <div className="flex gap-2">
           <button type="button" onClick={() => photoRef.current?.click()} disabled={scanning}
-            className="flex-[3] min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-base font-semibold active:bg-slate-700 disabled:opacity-50">
+            className="flex-[3] min-h-12 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-50">
             {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Scan receipt")}`}
           </button>
           <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
           <button type="button" onClick={() => pdfRef.current?.click()} disabled={scanning}
-            className="flex-[2] min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-base font-semibold active:bg-slate-700 disabled:opacity-50">
+            className="flex-[2] min-h-12 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-50">
             📄 {t("Invoice (PDF)")}
           </button>
           <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
         </div>
-        {msg && <p className={`text-base text-center ${msg.ok ? "text-emerald-400" : "text-amber-400"}`}>{msg.text}</p>}
+        {msg && <p className={`text-base text-center ${msg.ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>{msg.text}</p>}
 
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -179,7 +179,7 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
           <div>
             <label htmlFor="f-total" className={sheetLabelCls}>{t("Total paid (€)")}</label>
             <input id="f-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${sheetInputCls} text-xl font-bold ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
-            {perLiter !== null && <p className={`text-sm mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-400" : "text-slate-500"}`}>{eur(perLiter)}/L</p>}
+            {perLiter !== null && <p className={`text-sm mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-slate-500"}`}>{eur(perLiter)}/L</p>}
           </div>
           <div>
             <label htmlFor="f-date" className={sheetLabelCls}>{t("Date")}</label>
@@ -188,7 +188,7 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
           <div>
             <label htmlFor="f-odo" className={sheetLabelCls}>{t("Odometer (km)")}</label>
             <input id="f-odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} placeholder={lastKm !== null ? String(lastKm) : t("Optional")} className={sheetInputCls} />
-            {odoLow && <p className="text-sm mt-1 text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
+            {odoLow && <p className="text-sm mt-1 text-amber-600 dark:text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
           </div>
           <div className="col-span-2">
             <label htmlFor="f-station" className={sheetLabelCls}>{t("Station")}</label>
@@ -196,8 +196,8 @@ function FuelSheet({ vehicle, month, lastKm, categories, wallets, onCategoryCrea
           </div>
         </div>
 
-        <div className="rounded-2xl bg-slate-800/60 p-3 space-y-3">
-          <label className="flex items-center gap-2 text-base text-slate-200">
+        <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 p-3 space-y-3">
+          <label className="flex items-center gap-2 text-base text-slate-800 dark:text-slate-200">
             <input type="checkbox" checked={addExpense} onChange={(e) => setAddExpense(e.target.checked)} className="w-4 h-4 rounded accent-emerald-500" />
             {t("Also add as an expense in Transactions")}
           </label>
@@ -261,36 +261,36 @@ function KmSheet({ vehicle, month, lastKm, onClose, onSaved }: {
     <Sheet onClose={onClose} title={`🛣️ ${t("Odometer")} · ${vehicle.name}`}>
       <form onSubmit={save} className="space-y-4">
         <button type="button" onClick={() => photoRef.current?.click()} disabled={reading !== null}
-          className="w-full min-h-12 py-3 rounded-2xl bg-slate-800 text-slate-200 text-base font-semibold active:bg-slate-700 disabled:opacity-60">
+          className="w-full min-h-12 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-60">
           {reading !== null ? t("Reading the odometer… {p}%", { p: reading }) : `📷 ${t("Photo of the odometer")}`}
         </button>
         <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
-        <div className={`flex items-center gap-2 px-4 py-4 rounded-2xl bg-slate-800/60 ${fromPhoto ? "ring-2 ring-amber-400" : ""}`}>
+        <div className={`flex items-center gap-2 px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 ${fromPhoto ? "ring-2 ring-amber-400" : ""}`}>
           <input autoFocus inputMode="numeric" required value={value} onChange={(e) => setValue(e.target.value)}
             placeholder={lastKm !== null ? String(lastKm) : "125000"} aria-label={t("Odometer (km)")}
-            className="w-full text-4xl font-bold bg-transparent outline-none text-center text-slate-100 placeholder-slate-700 tabular-nums" />
-          <span className="text-2xl font-bold text-slate-500">km</span>
+            className="w-full text-4xl font-bold bg-transparent outline-none text-center text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-700 tabular-nums" />
+          <span className="text-2xl font-bold text-slate-500 dark:text-slate-500">km</span>
         </div>
         {fromPhoto && (
           <div className="text-center space-y-2">
-            <p className="text-sm text-amber-400">{t("Read from the photo — check it before saving.")}</p>
+            <p className="text-sm text-amber-600 dark:text-amber-400">{t("Read from the photo — check it before saving.")}</p>
             {fromPhoto.length > 0 && (
               <div className="flex flex-wrap justify-center gap-2">
-                <span className="text-sm text-slate-500 self-center">{t("Not this one?")}</span>
+                <span className="text-sm text-slate-500 dark:text-slate-500 self-center">{t("Not this one?")}</span>
                 {fromPhoto.map((n) => (
-                  <button key={n} type="button" onClick={() => setValue(String(n))} className="h-10 px-3 rounded-xl bg-slate-800 text-slate-200 text-base font-semibold tabular-nums active:bg-slate-700">{num(n, 0)}</button>
+                  <button key={n} type="button" onClick={() => setValue(String(n))} className="h-10 px-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold tabular-nums active:bg-slate-300/70 dark:active:bg-slate-700">{num(n, 0)}</button>
                 ))}
               </div>
             )}
           </div>
         )}
-        {lastKm !== null && <p className="text-sm text-center text-slate-500">{t("Last reading: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
-        {low && <p className="text-sm text-center text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
+        {lastKm !== null && <p className="text-sm text-center text-slate-500 dark:text-slate-500">{t("Last reading: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
+        {low && <p className="text-sm text-center text-amber-600 dark:text-amber-400">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
         <div>
           <label htmlFor="k-date" className={sheetLabelCls}>{t("Date")}</label>
           <input id="k-date" type="date" required value={date} max={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} className={sheetInputCls} />
         </div>
-        {error && <p className="text-base text-center text-red-400">{error}</p>}
+        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
         <button type="submit" disabled={saving || !value.trim()}
           className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
@@ -334,9 +334,9 @@ function ChargeExpenseSheet({ vehicle, month, amount, energy, existing, categori
   return (
     <Sheet onClose={onClose} title={`⚡ ${t(existing ? "Update expense for {month}" : "Add {month} as an expense", { month: formatMonth(month) })}`}>
       <div className="space-y-4">
-        <div className="px-4 py-4 rounded-2xl bg-slate-800/60 text-center">
-          <p className="text-3xl font-bold text-red-300 tabular-nums">{eur(amount)}</p>
-          <p className="text-sm text-slate-500 mt-1">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(energy), amount: eur(amount) })}</p>
+        <div className="px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-center">
+          <p className="text-3xl font-bold text-red-700 dark:text-red-300 tabular-nums">{eur(amount)}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-500 mt-1">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(energy), amount: eur(amount) })}</p>
         </div>
         <ExpenseFields categories={categories} wallets={wallets} categoryId={categoryId} setCategoryId={setCategoryId}
           walletId={walletId} setWalletId={setWalletId} newLabel={`${t("New category:")} ${t("EV charging")}`} />
@@ -345,7 +345,7 @@ function ChargeExpenseSheet({ vehicle, month, amount, energy, existing, categori
           <input id="c-date" type="date" value={date} onChange={(e) => setDate(e.target.value)}
             min={toDateInput(from)} max={toDateInput(new Date(to.getTime() - 86400_000))} className={sheetInputCls} />
         </div>
-        {error && <p className="text-base text-center text-red-400">{error}</p>}
+        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
         <button onClick={save} disabled={saving || !(amount > 0)}
           className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
           {saving ? t("Saving…") : t(existing ? "Update expense to {amount}" : "Create expense of {amount}", { amount: eur(amount) })}
@@ -537,8 +537,8 @@ export default function MobileVehiclesPage() {
   // ── states ────────────────────────────────────────────────────────────────
   if (status === "unauthenticated") {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-slate-400 text-base">{t("Sign in to track your finances")}</p>
+      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-slate-500 dark:text-slate-400 text-base">{t("Sign in to track your finances")}</p>
         <Link href="/mobile" className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg">{t("Sign In")}</Link>
       </div>
     );
@@ -568,23 +568,23 @@ export default function MobileVehiclesPage() {
   // ── List of vehicles (first page): by type, then alphabetical ──
   if (!active || !meta) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-        <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
-          <h1 className="text-xl font-bold text-slate-100">{t("nav.vehicles")}</h1>
-          {sorted.length > 0 && <p className="text-sm text-slate-400 mt-1">{t("Tap a vehicle to see its costs, refuels and km.")}</p>}
+      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+        <div className="bg-white dark:bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t("nav.vehicles")}</h1>
+          {sorted.length > 0 && <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Tap a vehicle to see its costs, refuels and km.")}</p>}
         </div>
         <div className="flex-1 px-4 pt-4 space-y-5">
           {vehicles === null ? (
-            Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-24 rounded-2xl bg-slate-800 animate-pulse" />)
+            Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-24 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)
           ) : sorted.length === 0 ? (
             <div className="text-center py-16 space-y-2">
-              <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center bg-slate-800 text-slate-400"><VehicleIcon energy="ELECTRIC" size={36} /></div>
-              <p className="text-lg text-slate-300 font-semibold">{t("Add your first vehicle")}</p>
-              <p className="text-base text-slate-500">{t("Then add refuels, charges and km — and see what it costs you.")}</p>
+              <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"><VehicleIcon energy="ELECTRIC" size={36} /></div>
+              <p className="text-lg text-slate-700 dark:text-slate-300 font-semibold">{t("Add your first vehicle")}</p>
+              <p className="text-base text-slate-500 dark:text-slate-500">{t("Then add refuels, charges and km — and see what it costs you.")}</p>
             </div>
           ) : ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (
             <section key={en}>
-              <p className="flex items-center gap-2 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500">
+              <p className="flex items-center gap-2 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500">
                 <VehicleIcon energy={en} size={16} /> {t(ENERGY_META[en].label)} <span className="font-normal">· {sorted.filter((v) => v.energy === en).length}</span>
               </p>
               <div className="space-y-2">
@@ -592,17 +592,17 @@ export default function MobileVehiclesPage() {
                   const m = ENERGY_META[v.energy];
                   const cost = (m.charging ? v.totalChargingCost : 0) + (m.fuel ? v.totalFuelCost : 0);
                   return (
-                    <div key={v.id} className="flex items-stretch bg-slate-900 rounded-2xl overflow-hidden">
-                      <button onClick={() => openVehicle(v.id)} className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left active:bg-slate-800">
+                    <div key={v.id} className="flex items-stretch bg-white dark:bg-slate-900 rounded-2xl overflow-hidden">
+                      <button onClick={() => openVehicle(v.id)} className="flex-1 min-w-0 flex items-center gap-4 p-4 text-left active:bg-slate-200/60 dark:active:bg-slate-800">
                         <span className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={32} /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-lg font-bold text-slate-100 truncate">{v.name}</span>
-                          <span className="block text-base font-semibold tabular-nums text-emerald-400">{eur(cost)}</span>
+                          <span className="block text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{v.name}</span>
+                          <span className="block text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{eur(cost)}</span>
                         </span>
-                        <span className="text-2xl text-slate-600">›</span>
+                        <span className="text-2xl text-slate-400 dark:text-slate-600">›</span>
                       </button>
                       <button onClick={() => setMenuVehicle(v)} aria-label={t("More options")}
-                        className="w-14 shrink-0 flex items-center justify-center text-2xl text-slate-500 border-l border-slate-800 active:bg-slate-800">⋯</button>
+                        className="w-14 shrink-0 flex items-center justify-center text-2xl text-slate-500 dark:text-slate-500 border-l border-slate-200 dark:border-slate-800 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
                     </div>
                   );
                 })}
@@ -620,31 +620,31 @@ export default function MobileVehiclesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       {/* ── Header ── */}
-      <div className="bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+      <div className="bg-white dark:bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         {/* Top bar: back to the list · options of this vehicle */}
         <div className="flex items-center justify-between mb-3">
-          <button onClick={backToList} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-400 active:bg-slate-800">‹ {t("nav.vehicles")}</button>
+          <button onClick={backToList} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-600 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">‹ {t("nav.vehicles")}</button>
           <button onClick={() => setMenuVehicle(active)} aria-label={t("More options")}
-            className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-2xl text-slate-400 active:bg-slate-800">⋯</button>
+            className="w-11 h-11 -mr-2 rounded-xl flex items-center justify-center text-2xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
         </div>
 
         {vehicles === null ? (
-          <div className="h-16 rounded-2xl bg-slate-800 animate-pulse mb-4" />
+          <div className="h-16 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse mb-4" />
         ) : (
           <>
             {/* Current vehicle; with more than one, tap to switch (list by type, alphabetical) */}
             <button onClick={() => sorted.length > 1 && setPicker(true)} disabled={sorted.length < 2}
-              className="w-full flex items-center gap-3 mb-4 text-left rounded-2xl active:bg-slate-800/60 disabled:active:bg-transparent">
+              className="w-full flex items-center gap-3 mb-4 text-left rounded-2xl active:bg-slate-200/60 dark:active:bg-slate-800/60 disabled:active:bg-transparent">
               <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-xl font-bold text-slate-100">
+                <span className="flex items-center gap-1.5 text-xl font-bold text-slate-900 dark:text-slate-100">
                   <span className="truncate">{active.name}</span>
-                  {sorted.length > 1 && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400"><polyline points="6 9 12 15 18 9" /></svg>}
+                  {sorted.length > 1 && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-500 dark:text-slate-400"><polyline points="6 9 12 15 18 9" /></svg>}
                 </span>
-                <span className="block text-sm text-slate-400">
-                  {t(meta.label)}{sorted.length > 1 && <> · <span className="text-emerald-400">{t("{n} vehicles", { n: sorted.length })}</span></>}
+                <span className="block text-sm text-slate-500 dark:text-slate-400">
+                  {t(meta.label)}{sorted.length > 1 && <> · <span className="text-emerald-600 dark:text-emerald-400">{t("{n} vehicles", { n: sorted.length })}</span></>}
                 </span>
               </span>
             </button>
@@ -652,29 +652,29 @@ export default function MobileVehiclesPage() {
             <div className="mb-3"><MonthSwitcher month={month} onChange={changeMonth} /></div>
 
             {/* Month card (swipe to change month) */}
-            <div className="bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
-              <p className="text-sm text-slate-400 mb-1">{t("Cost in {month}", { month: formatMonth(month) })}</p>
-              <p className="text-3xl font-bold tabular-nums text-slate-100">{eur(totalCost)}</p>
+            <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t("Cost in {month}", { month: formatMonth(month) })}</p>
+              <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{eur(totalCost)}</p>
               {meta.charging && meta.fuel && (
-                <p className="text-sm text-slate-500 mt-0.5">⚡ {eur(chargeCost)} · ⛽ {eur(cur.fuelCost)}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-500 mt-0.5">⚡ {eur(chargeCost)} · ⛽ {eur(cur.fuelCost)}</p>
               )}
               <div className="grid grid-cols-3 gap-2 mt-3">
                 <div>
-                  <p className="text-xs text-slate-500 mb-0.5">{t("Km driven")}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Km driven")}</p>
                   <p className="text-base font-semibold tabular-nums">{kmMonth ? `${num(kmMonth, 0)} km` : "—"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 mb-0.5">{t("Cost per km")}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Cost per km")}</p>
                   <p className="text-base font-semibold tabular-nums">{kmMonth && totalCost ? eur(totalCost / kmMonth) : "—"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 mb-0.5">{meta.charging ? t("Energy") : t("Liters")}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{meta.charging ? t("Energy") : t("Liters")}</p>
                   <p className="text-base font-semibold tabular-nums">
                     {meta.charging ? (cur.kwh ? kwh(cur.kwh) : "—") : (cur.liters ? liters(cur.liters) : "—")}
                   </p>
                 </div>
               </div>
-              {lastKm !== null && <p className="text-sm text-slate-500 mt-3">{t("Odometer: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
+              {lastKm !== null && <p className="text-sm text-slate-500 dark:text-slate-500 mt-3">{t("Odometer: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
             </div>
           </>
         )}
@@ -684,10 +684,10 @@ export default function MobileVehiclesPage() {
         <>
           {/* Charging → expense for this month */}
           {meta.charging && chargeCost > 0 && (
-            <div className="mx-4 mt-4 flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-4">
+            <div className="mx-4 mt-4 flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl px-4 py-4">
               <div className="flex-1 min-w-0">
-                <p className="text-base font-medium text-slate-200">⚡ {t("Charging")} · {eur(chargeCost)}</p>
-                <p className="text-sm text-slate-500 truncate">
+                <p className="text-base font-medium text-slate-800 dark:text-slate-200">⚡ {t("Charging")} · {eur(chargeCost)}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-500 truncate">
                   {posted[month]
                     ? Math.abs(posted[month].amount - chargeCost) >= 0.01
                       ? t("In Transactions as {amount} — out of date", { amount: eur(posted[month].amount) })
@@ -705,7 +705,7 @@ export default function MobileVehiclesPage() {
           )}
 
           {notice && (
-            <button onClick={() => setNotice(null)} className="mx-4 mt-4 text-left rounded-2xl bg-emerald-950/50 border border-emerald-900/50 px-4 py-3 text-base text-emerald-300">
+            <button onClick={() => setNotice(null)} className="mx-4 mt-4 text-left rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/50 px-4 py-3 text-base text-emerald-700 dark:text-emerald-300">
               {notice}
             </button>
           )}
@@ -713,18 +713,18 @@ export default function MobileVehiclesPage() {
           {/* 6-month cost chart */}
           <div role="button" tabIndex={0} onClick={() => !chartEmpty && setSheet("chart")}
             onKeyDown={(e) => { if (!chartEmpty && (e.key === "Enter" || e.key === " ")) setSheet("chart"); }}
-            className="mx-4 mt-4 bg-slate-900 rounded-2xl px-4 pt-4 pb-2 select-none [-webkit-tap-highlight-color:transparent] active:bg-slate-800/80 focus:outline-none">
+            className="mx-4 mt-4 bg-white dark:bg-slate-900 rounded-2xl px-4 pt-4 pb-2 select-none [-webkit-tap-highlight-color:transparent] active:bg-slate-200/60 dark:active:bg-slate-800/80 focus:outline-none">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
               {meta.charging && meta.fuel && (
-                <div className="flex gap-3 text-xs text-slate-500">
+                <div className="flex gap-3 text-xs text-slate-500 dark:text-slate-500">
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-500" />{t("Charging")}</span>
                   <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />{t("Fuel")}</span>
                 </div>
               )}
             </div>
             {chartEmpty ? (
-              <div className="h-32 flex items-center justify-center text-sm text-slate-600">{t("No data yet")}</div>
+              <div className="h-32 flex items-center justify-center text-sm text-slate-400 dark:text-slate-600">{t("No data yet")}</div>
             ) : (
               <>
                 <ResponsiveContainer width="100%" height={128}>
@@ -742,22 +742,22 @@ export default function MobileVehiclesPage() {
                     )}
                   </BarChart>
                 </ResponsiveContainer>
-                <p className="text-xs text-slate-600 text-center pb-1">{t("Tap the chart for the detail")} ›</p>
+                <p className="text-xs text-slate-400 dark:text-slate-600 text-center pb-1">{t("Tap the chart for the detail")} ›</p>
               </>
             )}
           </div>
 
           {/* Month activity */}
           <div className="flex-1 px-4 pt-4">
-            <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2 px-1">{t("Activity in {month}", { month: formatMonth(month) })}</p>
+            <p className="text-sm font-semibold text-slate-500 dark:text-slate-500 uppercase tracking-wider mb-2 px-1">{t("Activity in {month}", { month: formatMonth(month) })}</p>
             {loading && items.length === 0 ? (
-              <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-14 rounded-2xl bg-slate-800 animate-pulse" />)}</div>
+              <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-14 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
             ) : items.length === 0 ? (
               <div className="text-center py-12">
-                <p className="text-slate-500 text-base">{t("Nothing recorded this month")}</p>
-                <p className="text-slate-600 text-sm mt-1">{t("Use the buttons below to add a refuel or the km")}</p>
+                <p className="text-slate-500 dark:text-slate-500 text-base">{t("Nothing recorded this month")}</p>
+                <p className="text-slate-400 dark:text-slate-600 text-sm mt-1">{t("Use the buttons below to add a refuel or the km")}</p>
                 {month !== currentMonthKey() && (
-                  <button onClick={() => changeMonth(shiftMonth(month, -1))} className="mt-3 text-sm font-semibold text-emerald-400">
+                  <button onClick={() => changeMonth(shiftMonth(month, -1))} className="mt-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                     ‹ {formatMonth(shiftMonth(month, -1))}
                   </button>
                 )}
@@ -767,7 +767,7 @@ export default function MobileVehiclesPage() {
                 {items.map((item) => {
                   const id = itemId(item);
                   const icon = item.kind === "fuel" ? "⛽" : item.kind === "charge" ? "⚡" : "🛣️";
-                  const iconBg = item.kind === "fuel" ? "bg-amber-950/60" : item.kind === "charge" ? "bg-sky-950/60" : "bg-slate-800";
+                  const iconBg = item.kind === "fuel" ? "bg-amber-50 dark:bg-amber-950/60" : item.kind === "charge" ? "bg-sky-50 dark:bg-sky-950/60" : "bg-slate-200/60 dark:bg-slate-800";
                   let title = "", sub = "", value = "";
                   if (item.kind === "fuel") {
                     const f = item.entry;
@@ -786,30 +786,30 @@ export default function MobileVehiclesPage() {
                   }
                   return (
                     <div key={`${item.kind}-${id}`}>
-                      <div className="flex items-center gap-3 bg-slate-900 rounded-2xl px-4 py-4">
+                      <div className="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl px-4 py-4">
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-xl ${iconBg}`}>{icon}</div>
                         <div className={`flex-1 min-w-0 ${item.kind === "charge" ? "cursor-pointer" : ""}`}
                           onClick={item.kind === "charge" ? () => setEditCharge(item.session) : undefined}>
-                          <p className="text-base font-medium text-slate-200 truncate">
+                          <p className="text-base font-medium text-slate-800 dark:text-slate-200 truncate">
                             {title}
                             {item.kind === "fuel" && item.entry.transactionId && <span className="ml-1 text-emerald-500" title={t("Already in your transactions")}>✓</span>}
                           </p>
-                          <p className="text-sm text-slate-500 truncate">{sub}</p>
+                          <p className="text-sm text-slate-500 dark:text-slate-500 truncate">{sub}</p>
                         </div>
-                        {value && <p className="text-base font-bold tabular-nums shrink-0 text-red-400">−{value}</p>}
+                        {value && <p className="text-base font-bold tabular-nums shrink-0 text-red-600 dark:text-red-400">−{value}</p>}
                         <button onClick={() => setConfirmId(confirmId === id ? null : id)} aria-label={t("Delete")}
-                          className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-400 active:bg-red-950/50 active:text-red-400">
+                          className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400">
                           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" /></svg>
                         </button>
                       </div>
                       {confirmId === id && (
                         <div className="mt-1 px-1 space-y-1">
                           {item.kind === "fuel" && item.entry.transactionId && (
-                            <p className="text-sm text-slate-500 text-center">{t("Its expense in Transactions is deleted too.")}</p>
+                            <p className="text-sm text-slate-500 dark:text-slate-500 text-center">{t("Its expense in Transactions is deleted too.")}</p>
                           )}
                           <div className="flex gap-2">
                             <button onClick={() => removeItem(item)} className="flex-1 min-h-12 py-3 rounded-xl bg-red-500 text-white text-base font-bold active:bg-red-600">{t("Delete")}</button>
-                            <button onClick={() => setConfirmId(null)} className="flex-1 min-h-12 py-3 rounded-xl bg-slate-800 text-slate-300 text-base font-medium active:bg-slate-700">{t("Cancel")}</button>
+                            <button onClick={() => setConfirmId(null)} className="flex-1 min-h-12 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-base font-medium active:bg-slate-300/70 dark:active:bg-slate-700">{t("Cancel")}</button>
                           </div>
                         </div>
                       )}
@@ -832,7 +832,7 @@ export default function MobileVehiclesPage() {
             {meta.charging && (
               <button onClick={() => { setNotice(null); setSheet("charge"); }} className={`${actionBtn} bg-sky-600 active:bg-sky-700`}>⚡ {t("Charge")}</button>
             )}
-            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} bg-slate-700 active:bg-slate-600`}>🛣️ {t("Km")}</button>
+            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} bg-slate-300/70 dark:bg-slate-700 text-slate-900 dark:text-white active:bg-slate-300 dark:active:bg-slate-600`}>🛣️ {t("Km")}</button>
           </>
         )}
       </MobileNav>
@@ -853,7 +853,7 @@ export default function MobileVehiclesPage() {
           <div className="space-y-4">
             {ENERGY_ORDER.filter((en) => sorted.some((v) => v.energy === en)).map((en) => (
               <section key={en}>
-                <p className="flex items-center gap-1.5 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                <p className="flex items-center gap-1.5 mb-2 px-1 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-500">
                   <VehicleIcon energy={en} size={16} /> {t(ENERGY_META[en].label)}
                 </p>
                 <div className="space-y-2">
@@ -863,13 +863,13 @@ export default function MobileVehiclesPage() {
                     const on = v.id === activeId;
                     return (
                       <button key={v.id} onClick={() => { setPicker(false); openVehicle(v.id); }} aria-pressed={on}
-                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-2xl text-left ${on ? "bg-emerald-500/15 ring-2 ring-emerald-500" : "bg-slate-800/60 active:bg-slate-700/60"}`}>
+                        className={`w-full flex items-center gap-3 px-3 py-3 rounded-2xl text-left ${on ? "bg-emerald-500/15 ring-2 ring-emerald-500" : "bg-slate-200/60 dark:bg-slate-800/60 active:bg-slate-300/60 dark:active:bg-slate-700/60"}`}>
                         <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={26} /></span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-base font-bold text-slate-100 truncate">{v.name}</span>
-                          <span className="block text-sm text-slate-400 tabular-nums">{eur(cost)}</span>
+                          <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{v.name}</span>
+                          <span className="block text-sm text-slate-500 dark:text-slate-400 tabular-nums">{eur(cost)}</span>
                         </span>
-                        {on && <span className="text-emerald-400 text-xl">✓</span>}
+                        {on && <span className="text-emerald-600 dark:text-emerald-400 text-xl">✓</span>}
                       </button>
                     );
                   })}

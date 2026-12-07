@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T10:29:31.472708+00:00",
+  "title": "Design System: MoneyMind",
+  "extensions": {
+    "colorMeta": {
+      "ledger-green": {
+        "role": "primary",
+        "displayName": "Ledger Green",
+        "canonical": "oklch(69.6% 0.17 162.48)",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "ledger-green-deep": {
+        "role": "primary",
+        "displayName": "Ledger Green Deep",
+        "canonical": "oklch(59.6% 0.145 163.225)",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "ledger-green-bright": {
+        "role": "primary",
+        "displayName": "Ledger Green Bright",
+        "canonical": "oklch(76.5% 0.177 163.223)",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "outflow-red": {
+        "role": "secondary",
+        "displayName": "Outflow Red",
+        "canonical": "oklch(63.7% 0.237 25.331)",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      },
+      "outflow-red-bright": {
+        "role": "secondary",
+        "displayName": "Outflow Red Bright",
+        "canonical": "oklch(70.4% 0.191 22.216)",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      },
+      "caution-amber": {
+        "role": "secondary",
+        "displayName": "Caution Amber",
+        "canonical": "oklch(82.8% 0.189 84.429)",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fde68a",
+          "#fffbeb"
+        ]
+      },
+      "caution-amber-deep": {
+        "role": "secondary",
+        "displayName": "Caution Amber Deep",
+        "canonical": "oklch(66.6% 0.179 58.318)",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fcd34d",
+          "#fde68a",
+          "#fffbeb"
+        ]
+      },
+      "tag-indigo": {
+        "role": "tertiary",
+        "displayName": "Tag Indigo",
+        "canonical": "oklch(58.5% 0.233 277.117)",
+        "tonalRamp": [
+          "#1e1b4b",
+          "#312e81",
+          "#4338ca",
+          "#4f46e5",
+          "#6366f1",
+          "#818cf8",
+          "#c7d2fe",
+          "#eef2ff"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(98.4% 0.003 247.858)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(92.9% 0.013 255.508)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "quiet-text": {
+        "role": "neutral",
+        "displayName": "Quiet Text",
+        "canonical": "oklch(70.4% 0.04 256.788)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "muted-text": {
+        "role": "neutral",
+        "displayName": "Muted Text",
+        "canonical": "oklch(55.4% 0.046 257.417)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(27.9% 0.041 260.031)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Night Hairline",
+        "canonical": "oklch(37.2% 0.044 257.287)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "night-raised": {
+        "role": "neutral",
+        "displayName": "Night Raised",
+        "canonical": "oklch(27.9% 0.041 260.031)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "oklch(20.8% 0.042 265.755)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "oklch(12.9% 0.042 264.695)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "oklch(96.8% 0.007 247.896)",
+        "tonalRamp": [
+          "#020617",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and headline figures."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section, card, modal and sheet headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables, forms, list rows, desktop buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase stat titles and table headers."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Every amount near another amount; tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "resting",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Cards and stat cards at rest."
+      },
+      {
+        "name": "floating",
+        "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        "purpose": "Modals and popovers."
+      },
+      {
+        "name": "sheet",
+        "value": "0 25px 50px -12px rgb(0 0 0 / 0.25)",
+        "purpose": "Mobile bottom sheets."
+      },
+      {
+        "name": "sticky-tabs",
+        "value": "0 6px 12px -10px rgb(0 0 0 / 0.4)",
+        "purpose": "Pinned mobile segmented control."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default transition-colors on buttons, nav, inputs."
+      },
+      {
+        "name": "loading",
+        "value": "animate-pulse",
+        "purpose": "Skeleton placeholders while data loads."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one green action per view on desktop.",
+      "html": "<button class=\"ds-btn-primary\">Save transaction</button>",
+      "css": ".ds-btn-primary{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);background:#10b981;color:#fff;padding:8px 16px;font-size:0.875rem;font-weight:500;border:none;border-radius:0.5rem;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:#059669}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #10b981}.ds-btn-primary:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Mobile Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-mobile",
+      "description": "Full-width, thumb-sized confirm at the bottom of mobile sheets and screens.",
+      "html": "<button class=\"ds-btn-mobile\">Add expense</button>",
+      "css": ".ds-btn-mobile{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);display:block;width:100%;max-width:360px;background:#10b981;color:#fff;padding:16px;font-size:1.125rem;font-weight:700;border:none;border-radius:1rem;cursor:pointer;transition:background-color .15s}.ds-btn-mobile:active{background:#059669}.ds-btn-mobile:focus-visible{outline:2px solid #34d399;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": null,
+      "description": "Hairline-bordered neutral action beside a primary.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);background:#fff;color:#1e293b;padding:8px 16px;font-size:0.875rem;font-weight:500;border:1px solid #e2e8f0;border-radius:0.5rem;cursor:pointer;transition:background-color .15s}.ds-btn-secondary:hover{background:#f8fafc}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px #10b981}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form input with green focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Description\" />",
+      "css": ".ds-input{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:260px;background:#fff;color:#1e293b;padding:8px 12px;font-size:0.875rem;border:1px solid #e2e8f0;border-radius:0.5rem;transition:box-shadow .15s}.ds-input::placeholder{color:#94a3b8}.ds-input:focus,.ds-input:focus-visible{outline:none;box-shadow:0 0 0 2px #10b981}"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "stat-card",
+      "description": "Dashboard headline metric: tinted wash, uppercase label, tabular value, trend.",
+      "html": "<div class=\"ds-stat\"><p class=\"ds-stat-label\">Monthly income</p><p class=\"ds-stat-value\">€3,240.50</p><p class=\"ds-stat-trend\"><span class=\"ds-up\">▲</span> +8.2% vs last month</p></div>",
+      "css": ".ds-stat{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#ecfdf5;border:1px solid rgb(255 255 255 / .6);border-radius:.75rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-stat-label{margin:0 0 12px;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#64748b}.ds-stat-value{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#047857}.ds-stat-trend{margin:8px 0 0;font-size:.75rem;color:#64748b}.ds-up{color:#10b981;font-size:.625rem}"
+    },
+    {
+      "name": "Content Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Default container for lists, forms and charts.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Recent transactions</p><div class=\"ds-row\"><span>Groceries</span><span class=\"ds-neg\">−€42.10</span></div><div class=\"ds-row\"><span>Salary</span><span class=\"ds-pos\">+€2,100.00</span></div></div>",
+      "css": ".ds-card{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:300px;background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-card-title{margin:0 0 12px;font-size:1.125rem;font-weight:600;color:#1e293b}.ds-row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-size:.875rem;color:#1e293b}.ds-neg,.ds-pos{font-weight:600;font-variant-numeric:tabular-nums}.ds-neg{color:#ef4444}.ds-pos{color:#059669}"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill tags: neutral, selected (green), category group (indigo).",
+      "html": "<span class=\"ds-chip\">Recurring</span> <span class=\"ds-chip ds-chip-green\">Food</span> <span class=\"ds-chip ds-chip-indigo\">Household</span>",
+      "css": ".ds-chip{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:.75rem;font-weight:500;background:#f1f5f9;color:#475569}.ds-chip-green{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.ds-chip-indigo{background:#eef2ff;color:#4338ca}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Always-dark desktop sidebar; active item gets a green wash.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-brand\"><span class=\"ds-mark\">M</span>MoneyMind</div><a class=\"ds-nav-item ds-active\" href=\"#\">Dashboard</a><a class=\"ds-nav-item\" href=\"#\">Transactions</a><a class=\"ds-nav-item\" href=\"#\">Investments</a></nav>",
+      "css": ".ds-nav{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#0f172a;color:#f1f5f9;padding:16px 12px;border-radius:.75rem;display:flex;flex-direction:column;gap:4px}.ds-brand{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;letter-spacing:-.025em;padding:4px 12px 16px}.ds-mark{width:32px;height:32px;border-radius:.5rem;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem}.ds-nav-item{display:block;padding:10px 12px;border-radius:.5rem;font-size:.875rem;font-weight:500;color:#94a3b8;text-decoration:none;transition:background-color .15s,color .15s}.ds-nav-item:hover{background:#1e293b;color:#f1f5f9}.ds-nav-item:focus-visible{outline:2px solid #10b981;outline-offset:-2px}.ds-active,.ds-active:hover{background:rgb(16 185 129 / .2);color:#34d399}"
+    },
+    {
+      "name": "Bottom Sheet",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "Mobile create/edit surface rising from the bottom.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-grab\"></div><p class=\"ds-sheet-title\">New expense</p><p class=\"ds-sheet-amt\">€12.40</p></div>",
+      "css": ".ds-sheet{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:340px;background:#fff;color:#0f172a;border-radius:1.5rem 1.5rem 0 0;padding:16px 20px 24px;box-shadow:0 25px 50px -12px rgb(0 0 0 / .25)}.ds-grab{width:48px;height:6px;background:#cbd5e1;border-radius:9999px;margin:0 auto 16px}.ds-sheet-title{margin:0 0 12px;font-size:1.125rem;font-weight:700;color:#0f172a}.ds-sheet-amt{margin:0;font-size:2.25rem;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#dc2626}@media (prefers-color-scheme: dark){.ds-sheet{background:#0f172a;color:#fff}.ds-grab{background:#334155}.ds-sheet-title{color:#f1f5f9}.ds-sheet-amt{color:#f87171}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ledger Room",
+    "overview": "MoneyMind is a quiet room where the numbers are the content. A cool slate field holds every account, holding, debt and litre of fuel. Against it, one green says *this is healthy, this is income, this is the way forward*, and one red says *money left*. The chrome stays out of the way so that a balance, a cost basis or a monthly total can be read at a glance and trusted.\n\nThe ledger is soft, not severe. Corners are generously rounded, surfaces sit on gentle 1px borders with the faintest shadow, and controls feel approachable rather than institutional. That matters because MoneyMind is meant for people who did not build it. Density follows the device. Desktop is a review desk with tables, filters, charts and a dark sidebar. The phone is a capture tool with big, thumb-sized controls, bottom sheets and a bottom nav.\n\nLight and dark are both first-class everywhere: a `dark` class on `<html>`, chosen as light / dark / system in Settings or the mobile account sheet. Desktop and `/mobile` follow the same preference.",
+    "keyCharacteristics": [
+      "Slate neutrals carry about 80% of all colour; emerald is the only brand accent.",
+      "Colour encodes money direction: green in, red out, amber warning.",
+      "Figures are set with tabular numerals, bold, and tight tracking.",
+      "Soft, friendly geometry: 8–16px radii, pill chips, 24px sheet tops.",
+      "Mostly flat: hairline borders plus `shadow-sm` at rest, real shadows only on overlays.",
+      "Desktop reviews, the phone captures: the same system at two densities."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Emerald is the only brand accent. If a new element needs to stand out, it gets green or it gets weight; it never gets a new hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Money Direction Rule",
+        "body": "Green means money in or on-track; red means money out or over. Never use red for a neutral action or green for a merely decorative highlight, because the user reads colour as a sign of the amount.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tag Is Not a Button Rule",
+        "body": "Indigo (and the wider chart palette) labels and distinguishes. It never marks an interactive primary action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Any amount that sits near another amount uses `tabular-nums`. Proportional digits in a money column are a defect.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mobile Step-Up Rule",
+        "body": "On phone surfaces every small size moves one step up (xs→sm, sm→base) and inputs are 16px, both for readability and to stop iOS zooming on focus. `.mobile-shell` enforces this for reused desktop pages.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Means Overlay Rule",
+        "body": "Anything heavier than `shadow-sm` must be a modal, sheet or popover. A card never lifts itself to get attention.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Nesting Radius Rule",
+        "body": "An inner element's radius is one step smaller than its container's (16px card → 12px tile → 8px control), so nested corners stay concentric.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep Ledger Green as the only accent and spend it on the one primary action, active state or positive figure per region.",
+      "Do colour amounts by direction: green for in, red for out. Leave neutral amounts in Ink.",
+      "Do set every amount in a list, table or stat with `tabular-nums`.",
+      "Do write every surface in both light and dark (`dark:` variant on every colour utility), including new mobile work.",
+      "Do step radii down when nesting (16 → 12 → 8px) and keep borders at 1px Hairline.",
+      "Do make phone controls at least 44px tall with 16px input text, and use bottom sheets for create and edit flows.",
+      "Do use the uppercase 0.75rem Label style (0.05em tracking, Quiet Text) for stat titles and table headers."
+    ],
+    "donts": [
+      "Don't introduce a second brand hue. Indigo and chart colours are for labelling, never for actions.",
+      "Don't use red for anything that isn't an outflow, an over-limit state, an error or a destructive action.",
+      "Don't put `shadow-md` or heavier on a card at rest; heavy shadows belong to overlays only.",
+      "Don't use sharp (0px) corners or mix radii within one component.",
+      "Don't set font-family anywhere except the Geist variable on `body`; no per-component font stacks.",
+      "Don't hard-wire any screen to one theme; every colour utility ships with its `dark:` pair (the desktop sidebar is the one deliberate always-dark surface).",
+      "Don't use 9–11px text on phone surfaces."
+    ]
+  }
+}

@@ -146,7 +146,7 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
         <div className="flex gap-2 justify-end">
           <button onClick={onClose} className="px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>
           <button onClick={save} disabled={saving || !patterns.length || !target || tooShort}
-            className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40">
+            className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40">
             {saving ? t("Saving…") : fitting.length ? t("Create and apply to {n}", { n: fitting.length }) : t("Create rule")}
           </button>
         </div>

@@ -61,7 +61,7 @@ export default function MonthSwitcher({ month, onChange }: { month: string; onCh
       <div className="flex-1 text-center">
         <p className="text-lg font-bold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(month)}</p>
         {!isCurrent && (
-          <button onClick={() => onChange(currentMonthKey())} className="mt-0.5 py-1 px-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 active:text-emerald-700 dark:active:text-emerald-300">
+          <button onClick={() => onChange(currentMonthKey())} className="mt-0.5 py-1 px-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:text-emerald-700 dark:active:text-emerald-300">
             {t("Back to this month")}
           </button>
         )}

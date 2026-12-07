@@ -12,7 +12,7 @@ interface Me { email: string; name: string | null; hasPassword: boolean }
 const inputCls =
   "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4";
-const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50";
+const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
@@ -88,7 +88,7 @@ export default function ProfileSettings() {
   }
 
   const msg = (m: { ok: boolean; text: string } | null) =>
-    m && <span className={`text-xs ${m.ok ? "text-emerald-600" : "text-red-500"}`}>{m.text}</span>;
+    m && <span className={`text-xs ${m.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>{m.text}</span>;
 
   return (
     <div className="space-y-5">

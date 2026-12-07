@@ -159,7 +159,7 @@ export default function RegisterPage() {
         </div>
 
         {error && (
-          <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
+          <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
@@ -167,7 +167,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? t("Creating account…") : t("Create account")}
         </button>
@@ -175,7 +175,7 @@ export default function RegisterPage() {
 
       <p className="mt-5 text-center text-xs text-slate-500">
         {t("Already have an account?")}{" "}
-        <Link href="/login" className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+        <Link href="/login" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
           {t("Sign in")}
         </Link>
       </p>

@@ -164,7 +164,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                 onClick={handleLink}
                 disabled={linking || linkProblem !== ""}
                 title={linkProblem || t("Turn these two into one transfer between your accounts — they stop counting as income/expense")}
-                className="px-3 py-1 text-xs font-medium rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 {linking ? t("Linking…") : t("⇄ Link as transfer")}
               </button>
@@ -175,7 +175,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                 <button
                   onClick={handleBulkDelete}
                   disabled={bulkBusy}
-                  className="px-3 py-1 text-xs font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 transition-colors"
+                  className="px-3 py-1 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 transition-colors"
                 >
                   {bulkBusy ? t("Deleting…") : t("Confirm")}
                 </button>
@@ -189,7 +189,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
             ) : (
               <button
                 onClick={() => setBulkDel(true)}
-                className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
@@ -212,7 +212,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   checked={allChecked}
                   ref={(el) => { if (el) el.indeterminate = someChecked; }}
                   onChange={toggleAll}
-                  className="rounded border-slate-300 dark:border-slate-600 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
+                  className="rounded border-slate-300 dark:border-slate-600 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500 cursor-pointer"
                 />
               </th>
               {["Date", "Description", "Category", "Type", "Amount", "Account", ""].map((h) => (
@@ -248,7 +248,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => toggleOne(tx.id)}
-                      className="rounded border-slate-300 dark:border-slate-600 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
+                      className="rounded border-slate-300 dark:border-slate-600 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500 cursor-pointer"
                     />
                   </td>
 
@@ -283,8 +283,8 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   </td>
                   <td className={`py-3 pr-2 text-right font-semibold tabular-nums whitespace-nowrap ${
                     tx.direction === "INCOME"
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-red-500 dark:text-red-400"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-red-700 dark:text-red-400"
                   }`}>
                     {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                   </td>
@@ -331,7 +331,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting === tx.id}
-                            className="px-2 py-1 text-xs rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
+                            className="px-2 py-1 text-xs rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
                           >
                             {deleting === tx.id ? "…" : t("Yes")}
                           </button>

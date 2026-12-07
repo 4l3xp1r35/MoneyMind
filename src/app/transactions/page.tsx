@@ -139,7 +139,7 @@ export default function TransactionsPage() {
           </Link>
           <button
             onClick={openAdd}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors shadow-sm"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
@@ -157,8 +157,8 @@ export default function TransactionsPage() {
             <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{fmt(data.summary.income)}</p>
           </div>
           <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 px-4 py-3">
-            <p className="text-xs text-red-600 dark:text-red-400 font-medium uppercase tracking-wide mb-0.5">{t("Expenses")}</p>
-            <p className="text-lg font-bold text-red-600 dark:text-red-300">{fmt(data.summary.expenses)}</p>
+            <p className="text-xs text-red-700 dark:text-red-400 font-medium uppercase tracking-wide mb-0.5">{t("Expenses")}</p>
+            <p className="text-lg font-bold text-red-700 dark:text-red-300">{fmt(data.summary.expenses)}</p>
           </div>
           <div className={`rounded-xl px-4 py-3 border ${savings >= 0 ? "bg-blue-50 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/40" : "bg-orange-50 dark:bg-orange-950/30 border-orange-100 dark:border-orange-900/40"}`}>
             <p className={`text-xs font-medium uppercase tracking-wide mb-0.5 ${savings >= 0 ? "text-blue-700 dark:text-blue-400" : "text-orange-600 dark:text-orange-400"}`}>

@@ -141,7 +141,7 @@ export default function DashboardPage() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
             {!isCurrentMonth && (
-              <button onClick={() => setActiveMonth(new Date())} className="text-xs text-emerald-600 hover:underline ml-1">{t("Today")}</button>
+              <button onClick={() => setActiveMonth(new Date())} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline ml-1">{t("Today")}</button>
             )}
           </div>
         </div>
@@ -191,11 +191,11 @@ export default function DashboardPage() {
                 }`}
               >
                 <div className="flex items-center gap-1.5 mb-1">
-                  <span className={`text-sm font-bold ${ins.delta > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                  <span className={`text-sm font-bold ${ins.delta > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
                     {ins.delta > 0 ? "+" : ""}{ins.delta}%
                   </span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                    className={ins.delta > 0 ? "text-amber-500 rotate-0" : "text-emerald-500 rotate-180"}>
+                    className={ins.delta > 0 ? "text-amber-500 rotate-0" : "text-emerald-700 dark:text-emerald-400 rotate-180"}>
                     <polyline points="18 15 12 9 6 15"/>
                   </svg>
                 </div>

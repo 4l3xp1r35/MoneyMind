@@ -202,8 +202,8 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                 className={`flex-1 py-2 text-sm font-medium transition-colors ${
                   form.direction === d
                     ? d === "INCOME"
-                      ? "bg-emerald-500 text-white"
-                      : "bg-red-500 text-white"
+                      ? "bg-emerald-700 text-white"
+                      : "bg-red-600 text-white"
                     : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
@@ -249,7 +249,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
             <button
               type="button"
               onClick={() => { setShowNewCat((v) => !v); setCatError(""); setNewCatName(""); }}
-              className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+              className="mt-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1"
             >
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {form.direction === "INCOME" ? t("New income category") : t("New expense category")}
@@ -270,13 +270,13 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                   type="button"
                   onClick={handleAddCategory}
                   disabled={addingCat || !newCatName.trim()}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors"
+                  className="px-3 py-1.5 text-sm rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50 transition-colors"
                 >
                   {addingCat ? "…" : t("Add")}
                 </button>
               </div>
             )}
-            {catError && <p className="text-xs text-red-500 mt-1">{catError}</p>}
+            {catError && <p className="text-xs text-red-700 dark:text-red-400 mt-1">{catError}</p>}
           </div>
 
           {/* Type (optional) */}
@@ -359,7 +359,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                   onClick={() => set("recurrence", val)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     form.recurrence === val
-                      ? "bg-emerald-500 border-emerald-500 text-white"
+                      ? "bg-emerald-700 border-emerald-500 text-white"
                       : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
@@ -375,7 +375,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           </div>
 
           {error && (
-            <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
+            <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
               {error}
             </p>
           )}
@@ -397,7 +397,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saving ? t("Saving…") : form.id ? t("Save Changes") : t("Add Transaction")}
             </button>

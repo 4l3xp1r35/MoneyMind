@@ -65,7 +65,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <Link href={next.href} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+          <Link href={next.href} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors">
             {next.action}
           </Link>
           <Link href="/settings?tab=setup" className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
@@ -103,7 +103,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
       <ul className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
         {items.map((i) => (
           <li key={i.id} className="flex items-start gap-3 p-4">
-            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${i.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300 dark:border-slate-600"}`}>
+            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${i.done ? "bg-emerald-700 text-white" : "border-2 border-slate-300 dark:border-slate-600"}`}>
               {i.done ? "✓" : ""}
             </span>
             <div className="flex-1 min-w-0">
@@ -111,7 +111,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
               <p className="text-xs text-slate-400 mt-0.5">{i.description}</p>
             </div>
             <Link href={i.href}
-              className={`shrink-0 text-xs font-medium hover:underline ${i.done ? "text-slate-400" : "text-emerald-600"}`}>
+              className={`shrink-0 text-xs font-medium hover:underline ${i.done ? "text-slate-400" : "text-emerald-700 dark:text-emerald-400"}`}>
               {i.done ? t("setup.open") : i.action} →
             </Link>
           </li>

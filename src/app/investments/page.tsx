@@ -95,7 +95,7 @@ function fmtPct(n: number) {
 }
 
 function pnlClass(v: number) {
-  return v >= 0 ? "text-emerald-500" : "text-red-500";
+  return v >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
@@ -265,7 +265,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
                 </p>
               )}
               {isCash && FIAT_TO_FOREX[symUpper] && !priceSymbol && (
-                <p className="text-[10px] text-emerald-500 mt-1">
+                <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-1">
                   {t("Live rate via Yahoo Finance forex (")}{FIAT_TO_FOREX[symUpper]})
                 </p>
               )}
@@ -357,7 +357,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           )}
 
           {error && (
-            <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>
+            <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>
           )}
 
           <div className="flex justify-end gap-2 pt-1">
@@ -371,7 +371,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50"
             >
               {saving ? t("Saving…") : initial ? t("Save Changes") : t("Add Holding")}
             </button>
@@ -507,7 +507,7 @@ export default function InvestmentsPage() {
                 </button>
                 <button
                   onClick={() => setModal("add")}
-                  className="flex items-center gap-2 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors"
+                  className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -545,7 +545,7 @@ export default function InvestmentsPage() {
             <p className="text-sm text-slate-400 mt-1 mb-6">{t("Add your first asset to start tracking your portfolio")}</p>
             <button
               onClick={() => setModal("add")}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>

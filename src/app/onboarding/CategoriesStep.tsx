@@ -109,7 +109,7 @@ export default function CategoriesStep({
       <p className="text-sm text-slate-500 text-center">{t("onb.cat.intro")}</p>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
         <span>{t("Tap a group to pick all its categories, or pick them one by one.")}</span>
-        <span className="text-emerald-600">↓ {t("income")}</span>
+        <span className="text-emerald-700 dark:text-emerald-400">↓ {t("income")}</span>
         <span className="text-indigo-500">⇅ {t("income & expense")}</span>
       </div>
 
@@ -125,7 +125,7 @@ export default function CategoriesStep({
                 <span className="text-xl">{g.icon}</span>
                 <span className="flex-1 font-semibold text-slate-800 dark:text-slate-100">{g.name}</span>
                 <span className="text-xs text-slate-400">{count}/{list.length}</span>
-                <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs ${all ? "bg-emerald-500 border-emerald-500 text-white" : count ? "border-emerald-400 text-emerald-500" : "border-slate-300 dark:border-slate-600"}`}>
+                <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs ${all ? "bg-emerald-700 border-emerald-500 text-white" : count ? "border-emerald-400 text-emerald-700 dark:text-emerald-400" : "border-slate-300 dark:border-slate-600"}`}>
                   {all ? "✓" : count ? "–" : ""}
                 </span>
               </button>
@@ -136,10 +136,10 @@ export default function CategoriesStep({
                 ) : (
                   <button key={s.name} type="button" onClick={() => toggle(s, g.name)}
                     className={`px-3 py-1.5 rounded-full text-sm border transition ${isPicked(s.name)
-                      ? "bg-emerald-500 border-emerald-500 text-white"
+                      ? "bg-emerald-700 border-emerald-500 text-white"
                       : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-400"}`}>
                     {s.name}
-                    {SCOPE_MARK[s.scope] && <span className={`ml-1 ${isPicked(s.name) ? "text-white/80" : s.scope === "INCOME" ? "text-emerald-500" : "text-indigo-500"}`}>{SCOPE_MARK[s.scope]}</span>}
+                    {SCOPE_MARK[s.scope] && <span className={`ml-1 ${isPicked(s.name) ? "text-white/80" : s.scope === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-indigo-500"}`}>{SCOPE_MARK[s.scope]}</span>}
                   </button>
                 ))}
               </div>
@@ -168,7 +168,7 @@ export default function CategoriesStep({
         {t("Also create the groups (Home, Food…) so charts add their categories up")}
       </label>
 
-      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400 text-center">{error}</p>}
 
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
@@ -176,7 +176,7 @@ export default function CategoriesStep({
           {hasExisting ? t("onb.cat.skipKeep") : t("onb.cat.skip")}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || total === 0}
-          className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium disabled:opacity-50">
+          className="px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium disabled:opacity-50">
           {saving ? t("onb.saving") : t(hasExisting ? "onb.cat.add" : "onb.cat.continue", { n: total })}
         </button>
       </div>

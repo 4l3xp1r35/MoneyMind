@@ -93,7 +93,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-3 gap-2">
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
-                className={`h-12 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-500 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-12 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 <span aria-hidden>{th.icon}</span> {t(`theme.${th.id}`)}
               </button>
             ))}
@@ -106,7 +106,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-2 gap-2">
             {LOCALES.map((l) => (
               <button key={l} onClick={() => setLocale(l)} aria-pressed={locale === l}
-                className={`h-12 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-500 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-12 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 {LOCALE_NAMES[l]}
               </button>
             ))}
@@ -123,7 +123,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
         </div>
 
         <button onClick={() => void signOut({ callbackUrl: loginUrl() })}
-          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-red-500/15 text-red-600 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
+          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
           </svg>

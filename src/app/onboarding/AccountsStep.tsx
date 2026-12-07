@@ -80,7 +80,7 @@ export default function AccountsStep({
               <li key={a.name} className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
                 <span className="w-9 h-9 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: a.color + "22" }}>{a.icon}</span>
                 <span className="text-sm text-slate-800 dark:text-slate-100">{a.name}</span>
-                {i === 0 && !hasExisting && <span className="text-[10px] uppercase font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">{t("onb.acc.main")}</span>}
+                {i === 0 && !hasExisting && <span className="text-[10px] uppercase font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">{t("onb.acc.main")}</span>}
                 <button
                   type="button"
                   onClick={() => setAccounts(accounts.filter((_, j) => j !== i))}
@@ -132,7 +132,7 @@ export default function AccountsStep({
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400 text-center">{error}</p>}
 
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
@@ -140,7 +140,7 @@ export default function AccountsStep({
           {hasExisting ? t("onb.acc.skipKeep") : t("onb.acc.skip")}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || accounts.length === 0}
-          className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium disabled:opacity-50">
+          className="px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium disabled:opacity-50">
           {saving ? t("onb.saving") : t(hasExisting ? "onb.acc.add" : "onb.acc.finish", { n: accounts.length })}
         </button>
       </div>

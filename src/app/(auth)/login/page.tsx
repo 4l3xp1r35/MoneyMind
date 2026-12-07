@@ -126,7 +126,7 @@ function LoginForm() {
             <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
               {t("Password")}
             </label>
-            <Link href="/forgot-password" className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline">
+            <Link href="/forgot-password" className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
               {t("Forgot password?")}
             </Link>
           </div>
@@ -142,7 +142,7 @@ function LoginForm() {
         </div>
 
         {error && (
-          <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
+          <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
@@ -150,7 +150,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? t("Signing in…") : t("Sign in")}
         </button>
@@ -158,7 +158,7 @@ function LoginForm() {
 
       <p className="mt-5 text-center text-xs text-slate-500">
         {t("Don't have an account?")}{" "}
-        <Link href="/register" className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+        <Link href="/register" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
           {t("Create one")}
         </Link>
       </p>

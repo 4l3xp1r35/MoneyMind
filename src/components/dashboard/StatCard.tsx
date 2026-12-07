@@ -12,12 +12,12 @@ interface StatCardProps {
 const accentStyles = {
   green: {
     bg: "bg-emerald-50 dark:bg-emerald-950/30",
-    icon: "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400",
+    icon: "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400",
     value: "text-emerald-700 dark:text-emerald-300",
   },
   red: {
     bg: "bg-red-50 dark:bg-red-950/30",
-    icon: "bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400",
+    icon: "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-400",
     value: "text-red-700 dark:text-red-300",
   },
   blue: {
@@ -58,7 +58,7 @@ export default function StatCard({ title, value, subtitle, trend, trendLabel, ac
       {(trendLabel || subtitle) && (
         <div className="mt-2 flex items-center gap-1.5">
           {trend && trend !== "neutral" && (
-            <span className={`flex items-center ${trend === "up" ? "text-emerald-500" : "text-red-500"}`}>
+            <span className={`flex items-center ${trend === "up" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
               {trendIcons[trend]}
             </span>
           )}

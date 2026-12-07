@@ -297,7 +297,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
               <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900">
                 <span>{t("{n} of {total} selected", { n: picked.size, total: candidates.length })}</span>
                 <span className="flex gap-3">
-                  <button type="button" onClick={() => setPicked(new Set(candidates.map((c) => c.id)))} className="text-emerald-600 hover:underline">{t("Select all")}</button>
+                  <button type="button" onClick={() => setPicked(new Set(candidates.map((c) => c.id)))} className="text-emerald-700 dark:text-emerald-400 hover:underline">{t("Select all")}</button>
                   <button type="button" onClick={() => setPicked(new Set())} className="hover:underline">{t("None")}</button>
                 </span>
               </div>
@@ -305,7 +305,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                 {candidates.map((c) => (
                   <li key={c.id}>
                     <label className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <input type="checkbox" checked={picked.has(c.id)} className="rounded text-emerald-500 focus:ring-emerald-500"
+                      <input type="checkbox" checked={picked.has(c.id)} className="rounded text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500"
                         onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
                       <span className="w-24 shrink-0 text-slate-500">{dateOnly(c.date)}</span>
                       <span className="flex-1 min-w-0 truncate text-slate-700 dark:text-slate-200">{c.description || "—"}{c.wallet && <span className="text-slate-400"> · {c.wallet}</span>}</span>
@@ -355,7 +355,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
 
           <div className="rounded-lg bg-slate-50 dark:bg-slate-800/50 p-3 space-y-3">
             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-              <input type="checkbox" checked={addExpense} onChange={(e) => setAddExpense(e.target.checked)} className="rounded text-emerald-500 focus:ring-emerald-500" />
+              <input type="checkbox" checked={addExpense} onChange={(e) => setAddExpense(e.target.checked)} className="rounded text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500" />
               {t("Also add as an expense in Transactions")}
             </label>
             {addExpense && (
@@ -420,7 +420,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                       {f.source === "transaction" && <span title={t("Linked from Transactions")} className="ml-1">🔗</span>}
                     </td>
                     <td data-label={t("Total")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">
-                      {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-600">✓</span>}
+                      {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-700 dark:text-emerald-400">✓</span>}
                     </td>
                     <td className="m-full px-4 py-2.5 text-slate-500 max-w-48 truncate" title={f.description ?? undefined}>{f.station ?? f.description ?? "—"}</td>
                     <td data-label={t("Liters")} className="px-4 py-2.5 text-right tabular-nums">
@@ -430,7 +430,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                     </td>
                     <td data-label="€/L" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.liters ? eur(f.totalCost / f.liters) : "—"}</td>
                     <td className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">
-                      {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-600">✓</span>}
+                      {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-700 dark:text-emerald-400">✓</span>}
                     </td>
                     <td data-label="km" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
                     <td className="m-actions px-2 py-1 text-right whitespace-nowrap">
@@ -458,7 +458,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                             </div>
                             {Number(cLit.replace(",", ".")) > 0 && <span className="text-xs text-slate-400 pb-2.5">{eur(f.totalCost / Number(cLit.replace(",", ".")))}/L</span>}
                           </div>
-                          {cMsg && <p className={`text-xs ${cMsg.ok ? "text-emerald-600" : "text-amber-600"}`}>{cMsg.text}</p>}
+                          {cMsg && <p className={`text-xs ${cMsg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-600"}`}>{cMsg.text}</p>}
                           <div className="flex gap-2 flex-wrap">
                             <button type="submit" disabled={cSaving || cScanning} className={btnCls}>{cSaving ? t("Saving…") : cFromReceipt ? `✓ ${t("Confirm and save")}` : t("Save")}</button>
                             <button type="button" onClick={() => completePhotoRef.current?.click()} disabled={cScanning} className={ghostCls}>

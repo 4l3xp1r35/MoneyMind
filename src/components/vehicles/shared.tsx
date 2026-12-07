@@ -46,7 +46,7 @@ export const dateInputToIso = (v: string) => { const [y, m, d] = v.split("-").ma
 
 export const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
 export const inputCls = "px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-export const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50";
+export const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50";
 export const ghostCls = "px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50";
 export const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 
@@ -78,7 +78,7 @@ export function SafeStat({ label, value, sub, accent = false }: { label: string;
   return (
     <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
       <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{label}</p>
-      <p className={`text-lg font-bold tabular-nums ${accent ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
+      <p className={`text-lg font-bold tabular-nums ${accent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
       {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
     </div>
   );
@@ -153,7 +153,7 @@ export function BulkBar({ t, total, selectedCount, busy, onDeleteSelected, onDel
       {selectedCount > 0 ? (
         <>
           <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">{t("{n} selected", { n: selectedCount })}</span>
-          <button type="button" onClick={onDeleteSelected} disabled={busy} className={`${danger} bg-red-500 hover:bg-red-600 text-white`}>
+          <button type="button" onClick={onDeleteSelected} disabled={busy} className={`${danger} bg-red-600 hover:bg-red-700 text-white`}>
             <TrashIcon /> {t("Delete selected")}
           </button>
           <button type="button" onClick={onClear} disabled={busy} className="min-h-10 px-3 text-sm text-slate-500 hover:underline">{t("Clear selection")}</button>
@@ -162,7 +162,7 @@ export function BulkBar({ t, total, selectedCount, busy, onDeleteSelected, onDel
         <span className="text-xs text-slate-400">{t("Tick rows to delete several at once.")}</span>
       )}
       <button type="button" onClick={onDeleteAll} disabled={busy}
-        className={`${danger} ml-auto border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40`}>
+        className={`${danger} ml-auto border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40`}>
         {t("Delete all ({n})", { n: total })}
       </button>
     </div>

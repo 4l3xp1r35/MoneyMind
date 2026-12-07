@@ -133,7 +133,7 @@ function SettingsContent() {
 
   const appliesToBadge = (a: "INCOME" | "EXPENSE" | "BOTH") => {
     if (a === "INCOME") return { badge: "Income", color: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" };
-    if (a === "EXPENSE") return { badge: "Expense", color: "bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-300" };
+    if (a === "EXPENSE") return { badge: "Expense", color: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" };
     return { badge: "Both", color: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400" };
   };
 
@@ -194,7 +194,7 @@ function SettingsContent() {
             <div className="flex gap-1">
               {(["BOTH", "INCOME", "EXPENSE"] as const).map((a) => (
                 <button key={a} type="button" onClick={() => setNewTypeAppliesTo(a)}
-                  className={`px-3 py-1 text-xs font-medium rounded-lg border transition-colors ${newTypeAppliesTo === a ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                  className={`px-3 py-1 text-xs font-medium rounded-lg border transition-colors ${newTypeAppliesTo === a ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                   {a === "BOTH" ? t("Both") : a === "INCOME" ? t("Income") : t("Expense")}
                 </button>
               ))}
@@ -210,7 +210,7 @@ function SettingsContent() {
             <p className="text-xs text-slate-500">{t("API keys are encrypted before being stored.")}</p>
             <button
               onClick={() => { setShowConnect(true); setConnectError(""); setTimeout(() => apiKeyRef.current?.focus(), 80); }}
-              className="flex items-center gap-2 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {t("Connect Platform")}
@@ -236,7 +236,7 @@ function SettingsContent() {
                       <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{t(p.label)}</p>
                       <p className="text-xs text-slate-400 capitalize">{p.name}{p.extra?.mode ? ` · ${p.extra.mode}` : ""}</p>
                     </div>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">{t("Connected")}</span>
+                    <span className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">{t("Connected")}</span>
                     <button
                       onClick={() => disconnectPlatform(p.id)}
                       className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors ml-1"
@@ -325,7 +325,7 @@ function SettingsContent() {
                   <div className="flex gap-2">
                     {(["live", "demo"] as const).map((m) => (
                       <button key={m} type="button" onClick={() => setConnectForm(f => ({ ...f, mode: m }))}
-                        className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors capitalize ${connectForm.mode === m ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                        className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors capitalize ${connectForm.mode === m ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                         {m}
                       </button>
                     ))}
@@ -333,11 +333,11 @@ function SettingsContent() {
                 </div>
               )}
 
-              {connectError && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{connectError}</p>}
+              {connectError && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{connectError}</p>}
 
               <div className="flex gap-2 pt-1">
                 <button type="button" onClick={() => setShowConnect(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
-                <button type="submit" disabled={connectSaving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+                <button type="submit" disabled={connectSaving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
                   {connectSaving ? t("Connecting…") : t("Connect")}
                 </button>
               </div>

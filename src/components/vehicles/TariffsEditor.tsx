@@ -92,7 +92,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
         </div>
         {!adding && (
           <button type="button" onClick={startAdding}
-            className={sheet ? "shrink-0 h-11 px-4 rounded-xl bg-emerald-500 text-white font-semibold active:bg-emerald-600" : "shrink-0 px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white"}>
+            className={sheet ? "shrink-0 h-11 px-4 rounded-xl bg-emerald-700 text-white font-semibold active:bg-emerald-800" : "shrink-0 px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white"}>
             + {t("New tariff")}
           </button>
         )}
@@ -110,7 +110,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
               {[false, true].map((v) => (
                 <button key={String(v)} type="button" onClick={() => setDual(v)} aria-pressed={dual === v}
                   className={`${sheet ? "h-12 rounded-xl text-base" : "py-2 rounded-lg text-sm"} font-semibold transition-colors ${dual === v
-                    ? "bg-emerald-500 text-white"
+                    ? "bg-emerald-700 text-white"
                     : sheet ? "bg-slate-700 text-slate-300 active:bg-slate-600" : "border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                   {v ? t("Yes, dual") : t("No, single price")}
                 </button>
@@ -145,10 +145,10 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
               <input id={`tf-price-${variant}`} required inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,16" className={input} />
             </div>
           )}
-          {error && <p className={sheet ? "text-base text-red-400" : "text-sm text-red-500"}>{error}</p>}
+          {error && <p className={sheet ? "text-base text-red-400" : "text-sm text-red-700 dark:text-red-400"}>{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={saving || !price.trim() || (dual && !offPrice.trim())}
-              className={sheet ? "flex-1 py-3.5 rounded-xl bg-emerald-500 text-white font-bold active:bg-emerald-600 disabled:opacity-50" : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50"}>
+              className={sheet ? "flex-1 py-3.5 rounded-xl bg-emerald-700 text-white font-bold active:bg-emerald-800 disabled:opacity-50" : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"}>
               {saving ? t("Saving…") : t("Save tariff")}
             </button>
             <button type="button" onClick={() => setAdding(false)}
@@ -170,7 +170,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
               <div className="flex-1 min-w-0">
                 <p className={muted}>
                   {dayLabel(tf.validFrom) ? t("From {date}", { date: dayLabel(tf.validFrom)! }) : t("Since the start")}
-                  {tf === current && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">{t("current")}</span>}
+                  {tf === current && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">{t("current")}</span>}
                 </p>
                 <p className={text}>{describe(tf)}</p>
               </div>

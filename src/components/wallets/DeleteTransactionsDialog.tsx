@@ -82,7 +82,7 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
             <label key={value} className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
               scope === value ? "border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/20" : "border-slate-200 dark:border-slate-700"
             }`}>
-              <input type="radio" name="deleteScope" checked={scope === value} onChange={() => setScope(value)} className="text-red-500 focus:ring-red-500" />
+              <input type="radio" name="deleteScope" checked={scope === value} onChange={() => setScope(value)} className="text-red-700 dark:text-red-400 focus:ring-red-500" />
               <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t(label)}</span>
             </label>
           ))}
@@ -107,12 +107,12 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
         </p>
 
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type")}{" "}<span className="font-mono font-bold text-red-500">DELETE</span>{" "}{t("to confirm")}</label>
+          <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type")}{" "}<span className="font-mono font-bold text-red-700 dark:text-red-400">DELETE</span>{" "}{t("to confirm")}</label>
           <input autoFocus value={confirm} onChange={(e) => setConfirm(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && canDelete) handleDelete(); }} className={inputCls} />
         </div>
 
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
 
         <div className="flex justify-end gap-2">
           <button onClick={onClose} disabled={deleting}
@@ -120,7 +120,7 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
             {t("Cancel")}
           </button>
           <button onClick={handleDelete} disabled={!canDelete}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
             {deleting ? t("Deleting…") : (count ? t(count === 1 ? "Delete {n} transaction" : "Delete {n} transactions", { n: count }) : t("Delete transactions"))}
           </button>
         </div>

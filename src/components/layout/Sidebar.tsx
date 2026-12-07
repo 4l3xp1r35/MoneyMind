@@ -111,7 +111,7 @@ export default function Sidebar() {
       {/* Logo */}
       <div className="px-6 py-6 border-b border-slate-800">
         <Link href="/dashboard" className="flex items-center gap-2 w-fit hover:opacity-80 transition-opacity">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-sm">M</div>
+          <div className="w-8 h-8 rounded-lg bg-emerald-700 flex items-center justify-center text-white font-bold text-sm">M</div>
           <span className="text-lg font-semibold tracking-tight">MoneyMind</span>
         </Link>
       </div>

@@ -57,7 +57,7 @@ function ResetPasswordForm() {
       {!token ? (
         <>
           <p className="text-sm text-slate-500 mb-6">{t("This reset link is invalid. Please request a new one.")}</p>
-          <Link href="/forgot-password" className="text-sm text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+          <Link href="/forgot-password" className="text-sm text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
             {t("Request a new link")}
           </Link>
         </>
@@ -66,7 +66,7 @@ function ResetPasswordForm() {
           <p className="text-sm text-slate-500 mb-6">{t("Your password has been updated. You can now sign in with your new password.")}</p>
           <Link
             href="/login"
-            className="block w-full text-center py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors"
+            className="block w-full text-center py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors"
           >
             {t("Sign in")}
           </Link>
@@ -103,7 +103,7 @@ function ResetPasswordForm() {
             </div>
 
             {error && (
-              <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
+              <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">
                 {error}{" "}
                 {error.includes("link") && (
                   <Link href="/forgot-password" className="underline font-medium">
@@ -116,7 +116,7 @@ function ResetPasswordForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? t("Saving…") : t("Set new password")}
             </button>

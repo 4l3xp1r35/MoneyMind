@@ -549,13 +549,13 @@ export default function VehiclesPage() {
                                 <td data-label={t("Expense")} className="m-full px-4 py-2.5 text-right whitespace-nowrap">
                                   {posted[k] ? (
                                     <span className="inline-flex items-center gap-2">
-                                      <span className="text-xs text-emerald-600 dark:text-emerald-400" title={t("Already in your transactions")}>✓ {eur(posted[k].amount)}</span>
+                                      <span className="text-xs text-emerald-700 dark:text-emerald-400" title={t("Already in your transactions")}>✓ {eur(posted[k].amount)}</span>
                                       {Math.abs(posted[k].amount - charge) >= 0.01 && <button onClick={() => openPost(k)} className="text-xs text-amber-600 hover:underline">{t("Update")}</button>}
                                       <IconButton kind="delete" label={t("Delete")} onClick={() => void removePosted(k)} />
                                     </span>
                                   ) : charge > 0 ? (
                                     <button onClick={() => openPost(k)}
-                                      className="text-xs font-medium text-emerald-600 hover:underline disabled:text-slate-400 disabled:no-underline">+ {t("Add as expense")}</button>
+                                      className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline disabled:text-slate-400 disabled:no-underline">+ {t("Add as expense")}</button>
                                   ) : <span className="text-xs text-slate-300">—</span>}
                                 </td>
                               )}
@@ -719,6 +719,6 @@ function Notice({ notice }: { notice: { ok: boolean; text: string } }) {
   return (
     <div className={`rounded-xl border px-4 py-3 text-sm ${notice.ok
       ? "border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400"
-      : "border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400"}`}>{notice.text}</div>
+      : "border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400"}`}>{notice.text}</div>
   );
 }

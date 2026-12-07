@@ -21,9 +21,9 @@ interface Props {
 }
 
 const statusStyles = {
-  ok:      { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", badge: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" },
+  ok:      { bar: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400", badge: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" },
   warning: { bar: "bg-amber-400",   text: "text-amber-600 dark:text-amber-400",     badge: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" },
-  over:    { bar: "bg-red-500",     text: "text-red-600 dark:text-red-400",          badge: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" },
+  over:    { bar: "bg-red-500",     text: "text-red-700 dark:text-red-400",          badge: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" },
   unset:   { bar: "bg-slate-300 dark:bg-slate-600", text: "text-slate-500", badge: "bg-slate-100 dark:bg-slate-800 text-slate-500" },
 };
 
@@ -93,13 +93,13 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
               <span className="text-slate-400"> · {t("{amount} left", { amount: fmt(item.remaining) })}</span>
             )}
             {item.remaining !== null && item.remaining < 0 && (
-              <span className="text-red-500 font-medium"> · {t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
+              <span className="text-red-700 dark:text-red-400 font-medium"> · {t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
             )}
           </span>
         ) : (
           <button
             onClick={() => onEdit(item)}
-            className="text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
+            className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
           >
             {t("Set limit →")}
           </button>

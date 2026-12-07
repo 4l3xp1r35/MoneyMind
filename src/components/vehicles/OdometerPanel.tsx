@@ -78,7 +78,7 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
         <button type="submit" disabled={saving || !kmValue.trim()} className={btnCls}>{saving ? t("Saving…") : t("Add")}</button>
       </form>
       {low && <p className="text-xs text-amber-600">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-red-700 dark:text-red-400">{error}</p>}
 
       {readings.length > 0 && (
         <div className="-mx-5 border-t border-slate-100 dark:border-slate-800">

@@ -146,9 +146,9 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   }
 
   const SCOPES: { id: CategoryScope; label: string; on: string }[] = [
-    { id: "EXPENSE", label: t("Expense"), on: "bg-red-500 text-white" },
-    { id: "INCOME", label: t("Income"), on: "bg-emerald-500 text-white" },
-    { id: "BOTH", label: t("Both"), on: "bg-indigo-500 text-white" },
+    { id: "EXPENSE", label: t("Expense"), on: "bg-red-600 text-white" },
+    { id: "INCOME", label: t("Income"), on: "bg-emerald-700 text-white" },
+    { id: "BOTH", label: t("Both"), on: "bg-indigo-600 text-white" },
   ];
   const scopeSwitch = (value: CategoryScope, change: (d: CategoryScope) => void, label: string) => (
     <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
@@ -200,7 +200,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
           <form onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) void createGroup(newGroupName.trim()).then((g) => { if (g) { setNewGroupName(""); setEditingGroup(g); } }); }} className="inline-flex items-center gap-1">
             <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} maxLength={60} placeholder={t("New group…")} aria-label={t("New group…")}
               className="w-36 px-3 py-1.5 text-sm rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            {newGroupName.trim() && <button type="submit" className="px-3 py-1.5 text-sm font-semibold rounded-full bg-emerald-500 text-white">{t("Add")}</button>}
+            {newGroupName.trim() && <button type="submit" className="px-3 py-1.5 text-sm font-semibold rounded-full bg-emerald-700 text-white">{t("Add")}</button>}
           </form>
         </div>
         {editingGroup && (
@@ -213,8 +213,8 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                   className={`w-6 h-6 rounded-full ${editingGroup.color === col ? "ring-2 ring-offset-2 ring-slate-500 dark:ring-offset-slate-900" : ""}`} style={{ backgroundColor: col }} />
               ))}
             </div>
-            <button type="button" onClick={() => void saveGroup(editingGroup)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-500 text-white">{t("Save")}</button>
-            <button type="button" onClick={() => void deleteGroup(editingGroup)} className="px-3 py-1.5 text-sm rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30">{t("Delete")}</button>
+            <button type="button" onClick={() => void saveGroup(editingGroup)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-700 text-white">{t("Save")}</button>
+            <button type="button" onClick={() => void deleteGroup(editingGroup)} className="px-3 py-1.5 text-sm rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">{t("Delete")}</button>
             <button type="button" onClick={() => setEditingGroup(null)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500">{t("Close")}</button>
 
             {/* Which categories belong to this group */}
@@ -252,7 +252,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                     );
                   })}
                 {!pq && others.length > PICK_LIMIT && (
-                  <button type="button" onClick={() => setShowAllPick((v) => !v)} className="px-3 py-1.5 rounded-full text-sm font-medium text-emerald-600 hover:underline">
+                  <button type="button" onClick={() => setShowAllPick((v) => !v)} className="px-3 py-1.5 rounded-full text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
                     {showAllPick ? t("See less") : t("See all ({n})", { n: others.length })}
                   </button>
                 )}
@@ -266,12 +266,12 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                   placeholder={t("New category in “{name}”…", { name: editingGroup.name || "…" })} aria-label={t("New category in “{name}”…", { name: editingGroup.name || "…" })}
                   className="flex-1 min-w-44 px-3 py-1.5 text-sm rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 {scopeSwitch(groupCatScope, setGroupCatScope, t("New category for:"))}
-                <button type="submit" disabled={!groupCatName.trim()} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-500 text-white disabled:opacity-40">+ {t("Create")}</button>
+                <button type="submit" disabled={!groupCatName.trim()} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-700 text-white disabled:opacity-40">+ {t("Create")}</button>
               </form>
             </div>
           </div>
         )}
-        {groupError && <p className="text-xs text-red-500">{groupError}</p>}
+        {groupError && <p className="text-xs text-red-700 dark:text-red-400">{groupError}</p>}
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
@@ -310,7 +310,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
         ))}
       </div>
       {!q && shown.length > LIST_LIMIT && (
-        <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full py-2 text-sm font-medium text-emerald-600 hover:underline">
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full py-2 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
           {showAll ? t("See less") : t("See all ({n})", { n: shown.length })}
         </button>
       )}

@@ -129,17 +129,17 @@ export default function BudgetPage() {
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
             <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Remaining")}</p>
-            <p className={`text-lg font-bold ${totalLimit - totalSpent >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"}`}>
+            <p className={`text-lg font-bold ${totalLimit - totalSpent >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
               {fmt(totalLimit - totalSpent)}
             </p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
             <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Alerts")}</p>
             <p className="text-lg font-bold">
-              {overCount > 0 && <span className="text-red-500">{t("{n} over", { n: overCount })}</span>}
+              {overCount > 0 && <span className="text-red-700 dark:text-red-400">{t("{n} over", { n: overCount })}</span>}
               {overCount > 0 && warningCount > 0 && <span className="text-slate-400"> · </span>}
               {warningCount > 0 && <span className="text-amber-500">{t("{n} near the limit", { n: warningCount })}</span>}
-              {overCount === 0 && warningCount === 0 && <span className="text-emerald-500">{t("All good")}</span>}
+              {overCount === 0 && warningCount === 0 && <span className="text-emerald-700 dark:text-emerald-400">{t("All good")}</span>}
             </p>
           </div>
         </div>

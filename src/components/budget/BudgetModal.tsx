@@ -133,7 +133,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
             <button
               type="button"
               onClick={() => switchMode("fixed")}
-              className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+              className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-700 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
             >
               {t("€ Fixed")}
             </button>
@@ -141,7 +141,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               type="button"
               onClick={() => switchMode("percent")}
               disabled={!hasIncome}
-              className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-500 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+              className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-700 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               title={!hasIncome ? t("No income recorded this month") : undefined}
             >
               {t("% of Income")}
@@ -204,21 +204,21 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               <p className="text-xs text-slate-400 mt-1">{t("Already spent €")}{item.spent.toFixed(2)}{" "}{t("this month")}</p>
             )}
             {mode === "percent" && hasIncome && percent && !isNaN(computedAmount) && (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
                 {t("{p}% of {income} = {amount}", { p: percent, income: formatMoney(monthIncome!), amount: formatMoney(computedAmount) })}
               </p>
             )}
           </div>
 
           {error && (
-            <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>
+            <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>
           )}
 
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               {t("Cancel")}
             </button>
-            <button type="submit" disabled={saving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+            <button type="submit" disabled={saving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
               {saving ? t("Saving…") : t("Save Limit")}
             </button>
           </div>

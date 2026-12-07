@@ -63,7 +63,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
         </div>
 
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-500 text-white font-bold text-xl mb-3">M</div>
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-700 text-white font-bold text-xl mb-3">M</div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("MoneyMind Monthly Report")}</h1>
           <p className="text-slate-500 mt-1">{monthLabel(month)}</p>
         </div>
@@ -77,8 +77,8 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Summary")}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { label: "Income",       value: fmt(data?.currentMonth.income    ?? 0), color: "text-emerald-600" },
-                  { label: "Expenses",     value: fmt(data?.currentMonth.expenses  ?? 0), color: "text-red-500" },
+                  { label: "Income",       value: fmt(data?.currentMonth.income    ?? 0), color: "text-emerald-700 dark:text-emerald-400" },
+                  { label: "Expenses",     value: fmt(data?.currentMonth.expenses  ?? 0), color: "text-red-700 dark:text-red-400" },
                   { label: "Net Savings",  value: fmt(data?.currentMonth.savings   ?? 0), color: "text-blue-600" },
                   { label: "Savings Rate", value: `${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`, color: "text-indigo-600" },
                 ].map((s) => (
@@ -124,7 +124,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
                       <span className="text-sm text-slate-700">{b.categoryName}</span>
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-slate-400">{fmt(b.spent)} / {fmt(b.limit!)}</span>
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.status === "over" ? "bg-red-100 text-red-600" : b.status === "warning" ? "bg-amber-100 text-amber-600" : "bg-emerald-100 text-emerald-600"}`}>
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.status === "over" ? "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400" : b.status === "warning" ? "bg-amber-100 text-amber-600" : "bg-emerald-100 text-emerald-700 dark:text-emerald-400"}`}>
                           {b.status === "over" ? t("Over") : b.status === "warning" ? t("Near limit") : "OK"}
                         </span>
                       </div>
@@ -156,7 +156,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
                         <p className="text-sm text-slate-700 truncate">{t.description}</p>
                         <p className="text-xs text-slate-400">{t.category} · {new Date(t.occurredAt).toLocaleDateString(intlLocale())}</p>
                       </div>
-                      <span className={`text-sm font-semibold shrink-0 ml-4 ${t.direction === "INCOME" ? "text-emerald-600" : "text-red-500"}`}>
+                      <span className={`text-sm font-semibold shrink-0 ml-4 ${t.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                         {t.direction === "INCOME" ? "+" : "-"}{fmt(t.amount)}
                       </span>
                     </div>

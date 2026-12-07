@@ -182,8 +182,8 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
                 className={`flex-1 py-3 text-base font-bold transition-colors ${
                   direction === d
                     ? d === "EXPENSE"
-                      ? "bg-red-500 text-white"
-                      : "bg-emerald-500 text-white"
+                      ? "bg-red-600 text-white"
+                      : "bg-emerald-700 text-white"
                     : "text-slate-500 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800"
                 }`}
               >
@@ -197,7 +197,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-4 rounded-2xl ${
           isExpense ? "bg-red-50 dark:bg-red-950/40" : "bg-emerald-50 dark:bg-emerald-950/40"
         }`}>
-          {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>€</span>}
+          {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
           {/* Text, not type=number: number inputs reject "12,50" from Portuguese keyboards in some browsers */}
           <input
             type="text"
@@ -215,7 +215,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
               isExpense ? "text-red-700 dark:text-red-300 placeholder-red-300 dark:placeholder-red-900" : "text-emerald-700 dark:text-emerald-300 placeholder-emerald-300 dark:placeholder-emerald-900"
             }`}
           />
-          {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>€</span>}
+          {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
         </div>
         {fieldErrors.amount && (
           <p id="tx-amount-error" role="alert" className="-mt-3 mb-4 text-base text-center text-red-700 dark:text-red-400">{fieldErrors.amount}</p>
@@ -249,8 +249,8 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
                 className={`px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
                   categoryId === c.id
                     ? isExpense
-                      ? "bg-red-500 text-white"
-                      : "bg-emerald-500 text-white"
+                      ? "bg-red-600 text-white"
+                      : "bg-emerald-700 text-white"
                     : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
                 }`}
               >
@@ -300,7 +300,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
           onClick={save}
           disabled={saving}
           className={`w-full py-4 rounded-2xl text-white font-bold text-lg transition-colors disabled:opacity-50 ${
-            isExpense ? "bg-red-500 active:bg-red-600" : "bg-emerald-500 active:bg-emerald-600"
+            isExpense ? "bg-red-600 active:bg-red-700" : "bg-emerald-700 active:bg-emerald-800"
           }`}
         >
           {saving ? t("Saving…")

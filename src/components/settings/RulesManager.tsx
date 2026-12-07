@@ -42,7 +42,7 @@ export default function RulesManager() {
         map.set(key, {
           key,
           label: r.transferWalletId ? `⇄ ${w ? `${w.icon} ${w.name}` : "?"}` : cat?.name ?? "?",
-          tone: r.transferWalletId ? "text-indigo-600 dark:text-indigo-400" : cat?.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100",
+          tone: r.transferWalletId ? "text-indigo-600 dark:text-indigo-400" : cat?.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100",
           target: r.transferWalletId ? TRANSFER_OPT + r.transferWalletId : r.categoryId,
           rules: [],
         });
@@ -112,13 +112,13 @@ export default function RulesManager() {
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">⚡ {t("Automatic rules")}</h2>
           <p className="text-xs text-slate-400 mt-0.5">{t("When importing statements, a transaction whose description contains the text gets that category (or becomes a transfer).")}</p>
         </div>
-        <button onClick={() => setCreating(true)} className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white">+ {t("New rule")}</button>
+        <button onClick={() => setCreating(true)} className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950">+ {t("New rule")}</button>
       </div>
 
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search rules…")} aria-label={t("Search rules…")}
         className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
 
       {rules === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : groups.length === 0 ? (
         <p className="text-sm text-slate-400 py-6 text-center">{search ? t("No matching rules.") : t("No rules yet. Create one here or while importing a statement.")}</p>
@@ -139,7 +139,7 @@ export default function RulesManager() {
                     <input autoFocus value={editing.text} onChange={(e) => setEditing({ id: r.id, text: e.target.value })}
                       onKeyDown={(e) => { if (e.key === "Enter") void saveText(); if (e.key === "Escape") setEditing(null); }}
                       className="w-48 px-2 py-1 text-sm font-mono rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-                    <button onClick={() => void saveText()} className="px-2 py-1 text-xs font-semibold rounded-lg bg-emerald-500 text-white">{t("Save")}</button>
+                    <button onClick={() => void saveText()} className="px-2 py-1 text-xs font-semibold rounded-lg bg-emerald-700 text-white">{t("Save")}</button>
                     <button onClick={() => setEditing(null)} className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500">{t("Cancel")}</button>
                   </span>
                 ) : (

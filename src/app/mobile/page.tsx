@@ -139,9 +139,9 @@ function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoin
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-2">
           {[
-            { label: t("Income"), value: eur(income), tone: "text-emerald-600 dark:text-emerald-400" },
-            { label: t("Expenses"), value: eur(expenses), tone: "text-red-600 dark:text-red-400" },
-            { label: t("Saved"), value: eur(saved), tone: saved >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600 dark:text-red-400", sub: rate !== null ? t("{n}% of income", { n: rate }) : undefined },
+            { label: t("Income"), value: eur(income), tone: "text-emerald-700 dark:text-emerald-400" },
+            { label: t("Expenses"), value: eur(expenses), tone: "text-red-700 dark:text-red-400" },
+            { label: t("Saved"), value: eur(saved), tone: saved >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400", sub: rate !== null ? t("{n}% of income", { n: rate }) : undefined },
             { label: t("Average expenses / month"), value: eur(active.length ? expenses / active.length : 0), tone: "text-slate-900 dark:text-slate-100" },
           ].map((c) => (
             <div key={c.label} className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3">
@@ -177,10 +177,10 @@ function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoin
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(d.key)}</p>
                     <p className="text-sm tabular-nums">
-                      <span className="text-emerald-600 dark:text-emerald-400">{formatMoney(d.income, { sign: "always" })}</span> <span className="text-slate-400 dark:text-slate-600">·</span> <span className="text-red-600 dark:text-red-400">{formatMoney(-d.expenses)}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400">{formatMoney(d.income, { sign: "always" })}</span> <span className="text-slate-400 dark:text-slate-600">·</span> <span className="text-red-700 dark:text-red-400">{formatMoney(-d.expenses)}</span>
                     </p>
                   </div>
-                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
+                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
                   <span className="text-xl text-slate-400 dark:text-slate-600">›</span>
                 </button>
               </li>
@@ -497,7 +497,7 @@ export default function MobilePage() {
         <p className="text-slate-500 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
         <button
           onClick={() => signIn(undefined, { callbackUrl: "/mobile" })}
-          className="w-full max-w-xs py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600"
+          className="w-full max-w-xs py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800"
         >
           {t("Sign In")}
         </button>
@@ -561,7 +561,7 @@ export default function MobilePage() {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); }} aria-label={t("Search")}
-              className={`w-11 h-11 rounded-xl flex items-center justify-center ${searchOpen ? "bg-emerald-500 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+              className={`w-11 h-11 rounded-xl flex items-center justify-center ${searchOpen ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
             </button>
             <button onClick={() => setCatSheet(true)} aria-label={t("Manage categories")}
@@ -590,7 +590,7 @@ export default function MobilePage() {
           </span>
           <span className="text-right shrink-0">
             <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Balance")}</span>
-            <span className={`block text-base font-bold tabular-nums ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600 dark:text-red-400"}`}>{eur(activeWallet?.balance ?? totalBalance)}</span>
+            <span className={`block text-base font-bold tabular-nums ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{eur(activeWallet?.balance ?? totalBalance)}</span>
           </span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 dark:text-slate-500 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
         </button>
@@ -603,7 +603,7 @@ export default function MobilePage() {
             {query && !loading && (
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 px-1">
                 {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
-                {" · "}<span className="text-emerald-600 dark:text-emerald-400">{formatMoney(income, { sign: "always" })}</span>{" · "}<span className="text-red-600 dark:text-red-400">{formatMoney(-expense)}</span>
+                {" · "}<span className="text-emerald-700 dark:text-emerald-400">{formatMoney(income, { sign: "always" })}</span>{" · "}<span className="text-red-700 dark:text-red-400">{formatMoney(-expense)}</span>
               </p>
             )}
           </div>
@@ -620,17 +620,17 @@ export default function MobilePage() {
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
             {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
           </p>
-          <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+          <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
             {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
           </p>
           <div className="flex gap-4 mt-3">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Income")}</p>
-              <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{loadError ? "—" : formatMoney(income, { sign: "always" })}</p>
+              <p className="text-base font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">{loadError ? "—" : formatMoney(income, { sign: "always" })}</p>
             </div>
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Expenses")}</p>
-              <p className="text-base font-semibold text-red-600 dark:text-red-400 tabular-nums">{loadError ? "—" : formatMoney(-expense)}</p>
+              <p className="text-base font-semibold text-red-700 dark:text-red-400 tabular-nums">{loadError ? "—" : formatMoney(-expense)}</p>
             </div>
           </div>
         </div>
@@ -731,8 +731,8 @@ export default function MobilePage() {
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
                           tx.isTransfer ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
                           : tx.direction === "INCOME"
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
-                            : "bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400"
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
+                            : "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400"
                         }`}>
                           {tx.isTransfer ? "⇄" : tx.direction === "INCOME" ? "+" : "−"}
                         </div>
@@ -760,7 +760,7 @@ export default function MobilePage() {
 
                         {/* Amount */}
                         <p className={`text-base font-bold tabular-nums shrink-0 ${
-                          tx.isTransfer ? "text-slate-700 dark:text-slate-300" : tx.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                          tx.isTransfer ? "text-slate-700 dark:text-slate-300" : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
                         }`}>
                           {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                         </p>
@@ -792,7 +792,7 @@ export default function MobilePage() {
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting}
-                            className="flex-1 min-h-12 py-3 rounded-xl bg-red-500 text-white text-base font-bold active:bg-red-600 disabled:opacity-50"
+                            className="flex-1 min-h-12 py-3 rounded-xl bg-red-600 text-white text-base font-bold active:bg-red-700 disabled:opacity-50"
                           >
                             {deleting ? t("Deleting…") : t("Delete transfer")}
                           </button>
@@ -840,13 +840,13 @@ export default function MobilePage() {
       <MobileNav>
         <button
           onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-4 rounded-2xl bg-red-500 text-white font-bold text-lg active:bg-red-600 transition-colors"
+          className="flex-1 py-4 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 transition-colors"
         >
           {t("− Expense")}
         </button>
         <button
           onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 transition-colors"
+          className="flex-1 py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 transition-colors"
         >
           {t("+ Income")}
         </button>
@@ -898,8 +898,8 @@ export default function MobilePage() {
                       <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{w.name}</span>
                       {"isDefault" in w && w.isDefault && <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Default account")}</span>}
                     </span>
-                    <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-600 dark:text-red-400"}`}>{eur(w.balance)}</span>
-                    {active && <span className="text-emerald-600 dark:text-emerald-400 text-xl shrink-0">✓</span>}
+                    <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-700 dark:text-red-400"}`}>{eur(w.balance)}</span>
+                    {active && <span className="text-emerald-700 dark:text-emerald-400 text-xl shrink-0">✓</span>}
                   </button>
                 );
               })}

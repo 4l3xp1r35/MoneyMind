@@ -98,7 +98,7 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
             onFocus={() => { if (!until && when) setUntil(when); }}
             className={`${input} ${endBeforeStart ? "ring-2 ring-red-500" : ""}`} />
           <p className={sheet ? "text-sm text-slate-500 mt-1" : "text-xs text-slate-400 mt-1"}>
-            {endBeforeStart ? <span className="text-red-500">{t("The end must be after the start.")}</span>
+            {endBeforeStart ? <span className="text-red-700 dark:text-red-400">{t("The end must be after the start.")}</span>
               : durationMin ? t("Duration: {d}", { d: `${Math.floor(durationMin / 60)}h ${String(durationMin % 60).padStart(2, "0")}m` })
               : t("Used to split off-peak / peak hours.")}
           </p>
@@ -115,12 +115,12 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
             ? t("Charged at home? Leave it empty — the home tariff of that day is used (now {price}/kWh).", { price: eur(vehicle.kwhPrice) })
             : t("Charged at home? Leave it empty and add a tariff in the vehicle's settings.")}
       </p>
-      {error && <p className={sheet ? "text-base text-center text-red-400" : "text-sm text-red-500"}>{error}</p>}
+      {error && <p className={sheet ? "text-base text-center text-red-400" : "text-sm text-red-700 dark:text-red-400"}>{error}</p>}
       <div className={sheet ? "" : "flex gap-2"}>
         <button type="submit" disabled={saving || !kwhValue.trim()}
           className={sheet
-            ? "w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50"
-            : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50"}>
+            ? "w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50"
+            : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"}>
           {saving ? t("Saving…") : session ? t("Save changes") : t("Save charging")}
         </button>
         {onCancel && !sheet && (

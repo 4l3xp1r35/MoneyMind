@@ -62,8 +62,8 @@ export default function RecentTransactions({ transactions }: Props) {
                 </td>
                 <td className={`py-2.5 text-right font-semibold tabular-nums ${
                   tx.direction === "INCOME"
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-500 dark:text-red-400"
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-red-700 dark:text-red-400"
                 }`}>
                   {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                 </td>

@@ -79,9 +79,9 @@ function ItemForm({ initial, lists, onSubmit, onCancel }: {
           </select>
         </div>
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={saving || !name.trim()} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
+        <button type="submit" disabled={saving || !name.trim()} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
         </button>
         <button type="button" onClick={onCancel} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>
@@ -131,12 +131,12 @@ function ListNameForm({ initial, submitLabel, onSubmit, onCancel, big }: {
       <div className="flex gap-2">
         <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!!initial || big}
           aria-label={t("List name")} placeholder={t("e.g. Continente, New house, Christmas presents")} className={`${inputCls} ${big ? "text-base py-2.5" : ""}`} />
-        <button type="submit" disabled={saving || !name.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
+        <button type="submit" disabled={saving || !name.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
           {submitLabel}
         </button>
         {onCancel && <button type="button" onClick={onCancel} className="shrink-0 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>}
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
     </form>
   );
 }
@@ -234,15 +234,15 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
           <input ref={quickRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130}
             aria-label={t("Add an item")} placeholder={t("Type an item and press Enter…")}
             className={`${inputCls} text-base py-2.5`} />
-          <button type="submit" disabled={!draft.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50">
+          <button type="submit" disabled={!draft.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
             + {t("Add")}
           </button>
         </form>
         <p className="text-xs text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click an item to add price, link or notes.")}</p>
-        {addError && <p className="text-sm text-red-500 mt-1">{addError}</p>}
+        {addError && <p className="text-sm text-red-700 dark:text-red-400 mt-1">{addError}</p>}
       </div>
 
-      {error && <p className="text-sm text-red-500">{t(error)}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{t(error)}</p>}
 
       <div className={`${cardCls} overflow-hidden`}>
         {items === null ? (
@@ -263,7 +263,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
               {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-400 font-normal">({bought.length})</span>
             </button>
             <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
-              className="text-sm text-red-500 hover:underline">{t("Clear bought")}</button>
+              className="text-sm text-red-700 dark:text-red-400 hover:underline">{t("Clear bought")}</button>
           </div>
           {showBought && <ul className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">{bought.map(row)}</ul>}
         </div>
@@ -346,7 +346,7 @@ export default function ListsPage() {
               {creating ? (
                 <div className="p-1"><ListNameForm submitLabel={t("Create")} onSubmit={createList} onCancel={() => setCreating(false)} initial={undefined} big /></div>
               ) : (
-                <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
+                <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
                   + {t("New list")}
                 </button>
               )}

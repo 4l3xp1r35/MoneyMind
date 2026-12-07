@@ -61,7 +61,7 @@ export default function DeleteAccount() {
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-red-200 dark:border-red-900/60 shadow-sm p-5">
-        <h2 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-1">{t("Delete account")}</h2>
+        <h2 className="text-sm font-semibold text-red-700 dark:text-red-400 mb-1">{t("Delete account")}</h2>
         <p className="text-sm text-slate-500">
           {t("Permanently deletes your account and everything in it: transactions, accounts, categories, budgets, goals, investments and connected platforms. This cannot be undone.")}
         </p>
@@ -70,7 +70,7 @@ export default function DeleteAccount() {
           <button
             onClick={() => setOpen(true)}
             disabled={!me}
-            className="mt-4 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50"
+            className="mt-4 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-50"
           >
             {t("Delete my account…")}
           </button>
@@ -91,7 +91,7 @@ export default function DeleteAccount() {
                   onKeyDown={(e) => e.key === "Enter" && handleDelete()} className={inputCls} />
               </div>
             )}
-            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+            {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
             <div className="flex gap-2">
               <button onClick={cancel} disabled={deleting}
                 className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">

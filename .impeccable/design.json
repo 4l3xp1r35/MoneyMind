@@ -22,7 +22,7 @@
       "ledger-green-deep": {
         "role": "primary",
         "displayName": "Ledger Green Deep",
-        "canonical": "oklch(59.6% 0.145 163.225)",
+        "canonical": "oklch(50.8% 0.118 165.612)",
         "tonalRamp": [
           "#022c22",
           "#064e3b",
@@ -288,6 +288,51 @@
           "#e2e8f0",
           "#f8fafc"
         ]
+      },
+      "ledger-green-press": {
+        "role": "primary",
+        "displayName": "Ledger Green Press",
+        "canonical": "oklch(43.2% 0.095 166.913)",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "outflow-red-deep": {
+        "role": "secondary",
+        "displayName": "Outflow Red Deep",
+        "canonical": "oklch(57.7% 0.245 27.325)",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      },
+      "outflow-red-ink": {
+        "role": "secondary",
+        "displayName": "Outflow Red Ink",
+        "canonical": "oklch(50.5% 0.213 27.518)",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#b91c1c",
+          "#dc2626",
+          "#ef4444",
+          "#f87171",
+          "#fecaca",
+          "#fef2f2"
+        ]
       }
     },
     "typographyMeta": {
@@ -368,7 +413,7 @@
       "refersTo": "button-primary",
       "description": "The one green action per view on desktop.",
       "html": "<button class=\"ds-btn-primary\">Save transaction</button>",
-      "css": ".ds-btn-primary{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);background:#10b981;color:#fff;padding:8px 16px;font-size:0.875rem;font-weight:500;border:none;border-radius:0.5rem;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:#059669}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #10b981}.ds-btn-primary:disabled{opacity:.5;cursor:not-allowed}"
+      "css": ".ds-btn-primary{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);background:#047857;color:#fff;padding:8px 16px;font-size:0.875rem;font-weight:500;border:none;border-radius:0.5rem;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:#065f46}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #10b981}.ds-btn-primary:disabled{opacity:.5;cursor:not-allowed}"
     },
     {
       "name": "Mobile Primary Button",
@@ -376,7 +421,7 @@
       "refersTo": "button-primary-mobile",
       "description": "Full-width, thumb-sized confirm at the bottom of mobile sheets and screens.",
       "html": "<button class=\"ds-btn-mobile\">Add expense</button>",
-      "css": ".ds-btn-mobile{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);display:block;width:100%;max-width:360px;background:#10b981;color:#fff;padding:16px;font-size:1.125rem;font-weight:700;border:none;border-radius:1rem;cursor:pointer;transition:background-color .15s}.ds-btn-mobile:active{background:#059669}.ds-btn-mobile:focus-visible{outline:2px solid #34d399;outline-offset:2px}"
+      "css": ".ds-btn-mobile{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);display:block;width:100%;max-width:360px;background:#047857;color:#fff;padding:16px;font-size:1.125rem;font-weight:700;border:none;border-radius:1rem;cursor:pointer;transition:background-color .15s}.ds-btn-mobile:active{background:#065f46}.ds-btn-mobile:focus-visible{outline:2px solid #34d399;outline-offset:2px}"
     },
     {
       "name": "Secondary Button",
@@ -400,7 +445,7 @@
       "refersTo": "stat-card",
       "description": "Dashboard headline metric: tinted wash, uppercase label, tabular value, trend.",
       "html": "<div class=\"ds-stat\"><p class=\"ds-stat-label\">Monthly income</p><p class=\"ds-stat-value\">€3,240.50</p><p class=\"ds-stat-trend\"><span class=\"ds-up\">▲</span> +8.2% vs last month</p></div>",
-      "css": ".ds-stat{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#ecfdf5;border:1px solid rgb(255 255 255 / .6);border-radius:.75rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-stat-label{margin:0 0 12px;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#64748b}.ds-stat-value{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#047857}.ds-stat-trend{margin:8px 0 0;font-size:.75rem;color:#64748b}.ds-up{color:#10b981;font-size:.625rem}"
+      "css": ".ds-stat{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#ecfdf5;border:1px solid rgb(255 255 255 / .6);border-radius:.75rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-stat-label{margin:0 0 12px;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#64748b}.ds-stat-value{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#047857}.ds-stat-trend{margin:8px 0 0;font-size:.75rem;color:#64748b}.ds-up{color:#047857;font-size:.625rem}"
     },
     {
       "name": "Content Card",
@@ -408,7 +453,7 @@
       "refersTo": "card",
       "description": "Default container for lists, forms and charts.",
       "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Recent transactions</p><div class=\"ds-row\"><span>Groceries</span><span class=\"ds-neg\">−€42.10</span></div><div class=\"ds-row\"><span>Salary</span><span class=\"ds-pos\">+€2,100.00</span></div></div>",
-      "css": ".ds-card{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:300px;background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-card-title{margin:0 0 12px;font-size:1.125rem;font-weight:600;color:#1e293b}.ds-row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-size:.875rem;color:#1e293b}.ds-neg,.ds-pos{font-weight:600;font-variant-numeric:tabular-nums}.ds-neg{color:#ef4444}.ds-pos{color:#059669}"
+      "css": ".ds-card{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:300px;background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:20px;box-shadow:0 1px 3px 0 rgb(0 0 0 / .1),0 1px 2px -1px rgb(0 0 0 / .1)}.ds-card-title{margin:0 0 12px;font-size:1.125rem;font-weight:600;color:#1e293b}.ds-row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #e2e8f0;font-size:.875rem;color:#1e293b}.ds-neg,.ds-pos{font-weight:600;font-variant-numeric:tabular-nums}.ds-neg{color:#b91c1c}.ds-pos{color:#047857}"
     },
     {
       "name": "Chip",
@@ -424,7 +469,7 @@
       "refersTo": "nav-item-active",
       "description": "Always-dark desktop sidebar; active item gets a green wash.",
       "html": "<nav class=\"ds-nav\"><div class=\"ds-brand\"><span class=\"ds-mark\">M</span>MoneyMind</div><a class=\"ds-nav-item ds-active\" href=\"#\">Dashboard</a><a class=\"ds-nav-item\" href=\"#\">Transactions</a><a class=\"ds-nav-item\" href=\"#\">Investments</a></nav>",
-      "css": ".ds-nav{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#0f172a;color:#f1f5f9;padding:16px 12px;border-radius:.75rem;display:flex;flex-direction:column;gap:4px}.ds-brand{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;letter-spacing:-.025em;padding:4px 12px 16px}.ds-mark{width:32px;height:32px;border-radius:.5rem;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem}.ds-nav-item{display:block;padding:10px 12px;border-radius:.5rem;font-size:.875rem;font-weight:500;color:#94a3b8;text-decoration:none;transition:background-color .15s,color .15s}.ds-nav-item:hover{background:#1e293b;color:#f1f5f9}.ds-nav-item:focus-visible{outline:2px solid #10b981;outline-offset:-2px}.ds-active,.ds-active:hover{background:rgb(16 185 129 / .2);color:#34d399}"
+      "css": ".ds-nav{font-family: var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);width:240px;background:#0f172a;color:#f1f5f9;padding:16px 12px;border-radius:.75rem;display:flex;flex-direction:column;gap:4px}.ds-brand{display:flex;align-items:center;gap:8px;font-size:1.125rem;font-weight:600;letter-spacing:-.025em;padding:4px 12px 16px}.ds-mark{width:32px;height:32px;border-radius:.5rem;background:#047857;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem}.ds-nav-item{display:block;padding:10px 12px;border-radius:.5rem;font-size:.875rem;font-weight:500;color:#94a3b8;text-decoration:none;transition:background-color .15s,color .15s}.ds-nav-item:hover{background:#1e293b;color:#f1f5f9}.ds-nav-item:focus-visible{outline:2px solid #10b981;outline-offset:-2px}.ds-active,.ds-active:hover{background:rgb(16 185 129 / .2);color:#34d399}"
     },
     {
       "name": "Bottom Sheet",
@@ -458,6 +503,11 @@
         "section": "colors"
       },
       {
+        "name": "The Ink Shade Rule",
+        "body": "A hue used for text or under white text is always its 700 (green) or 600/700 (red) shade in light theme and its 400 shade on dark. The 500 shades are for graphics only. A test: if a coloured element has words on or in it, it is not a 500.",
+        "section": "colors"
+      },
+      {
         "name": "The Tag Is Not a Button Rule",
         "body": "Indigo (and the wider chart palette) labels and distinguishes. It never marks an interactive primary action.",
         "section": "colors"
@@ -485,6 +535,7 @@
     ],
     "dos": [
       "Do keep Ledger Green as the only accent and spend it on the one primary action, active state or positive figure per region.",
+      "Do use the ink shades for anything with words: emerald-700 / red-700 text in light, 400 on dark, and emerald-700 / red-600 fills under white text.",
       "Do colour amounts by direction: green for in, red for out. Leave neutral amounts in Ink.",
       "Do set every amount in a list, table or stat with `tabular-nums`.",
       "Do write every surface in both light and dark (`dark:` variant on every colour utility), including new mobile work.",
@@ -493,6 +544,7 @@
       "Do use the uppercase 0.75rem Label style (0.05em tracking, Quiet Text) for stat titles and table headers."
     ],
     "donts": [
+      "Don't put white text on emerald-500, red-500, amber-500 or orange-500.",
       "Don't introduce a second brand hue. Indigo and chart colours are for labelling, never for actions.",
       "Don't use red for anything that isn't an outflow, an over-limit state, an error or a destructive action.",
       "Don't put `shadow-md` or heavier on a card at rest; heavy shadows belong to overlays only.",

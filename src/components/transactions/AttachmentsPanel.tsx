@@ -106,7 +106,7 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
           <p className={sheet ? "text-xs text-slate-500" : "text-xs text-slate-400"}>{t("Saved in your Google Drive ({email}) · folder “MoneyMind - Faturas”", { email: drive.email ?? "" })}</p>
         </>
       )}
-      {error && <p className={sheet ? "text-sm text-red-400" : "text-xs text-red-500"}>{error}</p>}
+      {error && <p className={sheet ? "text-sm text-red-400" : "text-xs text-red-700 dark:text-red-400"}>{error}</p>}
     </div>
   );
 }

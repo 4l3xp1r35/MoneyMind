@@ -3,9 +3,12 @@ name: MoneyMind
 description: Personal finance and investment tracker — every account, holding and cost in one calm ledger.
 colors:
   ledger-green: "#10b981"
-  ledger-green-deep: "#059669"
+  ledger-green-deep: "#047857"
+  ledger-green-press: "#065f46"
   ledger-green-bright: "#34d399"
   outflow-red: "#ef4444"
+  outflow-red-deep: "#dc2626"
+  outflow-red-ink: "#b91c1c"
   outflow-red-bright: "#f87171"
   caution-amber: "#fbbf24"
   caution-amber-deep: "#d97706"
@@ -66,16 +69,16 @@ spacing:
   "8": "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.ledger-green}"
+    backgroundColor: "{colors.ledger-green-deep}"
     textColor: "{colors.surface}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "8px 16px"
   button-primary-hover:
-    backgroundColor: "{colors.ledger-green-deep}"
+    backgroundColor: "{colors.ledger-green-press}"
     textColor: "{colors.surface}"
   button-primary-mobile:
-    backgroundColor: "{colors.ledger-green}"
+    backgroundColor: "{colors.ledger-green-deep}"
     textColor: "{colors.surface}"
     typography: "{typography.title}"
     rounded: "{rounded.xl}"
@@ -135,12 +138,13 @@ Light and dark are both first-class everywhere: a `dark` class on `<html>`, chos
 A cool slate ledger with one green signal and a strict red/amber vocabulary for money and risk.
 
 ### Primary
-- **Ledger Green** (emerald-500): primary buttons, focus rings, active states, income amounts, positive trends, progress toward goals. The colour of money in the black.
-- **Ledger Green Deep** (emerald-600): hover/pressed state of primary buttons; green text on light surfaces where 500 lacks contrast.
-- **Ledger Green Bright** (emerald-400): active sidebar and bottom-nav item, and green text on dark surfaces.
+- **Ledger Green** (emerald-500): the graphic shade, used for focus rings, progress bars, chart bars, legend dots and translucent selection tints (`/15`, `/20`). Never under or as text: white on it is only 2.5:1.
+- **Ledger Green Deep** (emerald-700): the ink shade, used for every solid fill that carries white text (primary buttons, selected chips, the "M" monogram, checked boxes; 5.4:1) and for green text such as income amounts in light theme (≥4.7:1 even on tinted tiles).
+- **Ledger Green Press** (emerald-800): hover and pressed state of Ledger Green Deep fills.
+- **Ledger Green Bright** (emerald-400): green text on dark surfaces, plus the active sidebar and bottom-nav item.
 
 ### Secondary
-- **Outflow Red** (red-500): expenses, negative amounts, downward trends, over-budget, destructive actions. **Outflow Red Bright** (red-400) is its dark-surface form.
+- **Outflow Red** (red-500): expenses, negative amounts, downward trends, over-budget, destructive actions. Like the green, it is split by job: red-500 for graphics (bars, dots), **Outflow Red Deep** (red-600, 4.8:1 under white; red-700 when pressed) for solid fills with white text such as the "− Expense" button, **Outflow Red Ink** (red-700) for red text in light theme, and **Outflow Red Bright** (red-400) for red text on dark.
 - **Caution Amber** (amber-400 / amber-600): budget warnings, near-limit states, pending or attention-needed badges.
 
 ### Tertiary
@@ -163,6 +167,8 @@ A cool slate ledger with one green signal and a strict red/amber vocabulary for 
 **The One Green Rule.** Emerald is the only brand accent. If a new element needs to stand out, it gets green or it gets weight; it never gets a new hue.
 
 **The Money Direction Rule.** Green means money in or on-track; red means money out or over. Never use red for a neutral action or green for a merely decorative highlight, because the user reads colour as a sign of the amount.
+
+**The Ink Shade Rule.** A hue used for text or under white text is always its 700 (green) or 600/700 (red) shade in light theme and its 400 shade on dark. The 500 shades are for graphics only. A test: if a coloured element has words on or in it, it is not a 500.
 
 **The Tag Is Not a Button Rule.** Indigo (and the wider chart palette) labels and distinguishes. It never marks an interactive primary action.
 
@@ -225,11 +231,12 @@ Borders are always 1px hairlines and never decorative. There are no sharp corner
 ### Buttons
 Friendly, solid and unmistakable. There is one green action per view.
 - **Shape:** gently rounded (8px) on desktop; 16px and full-width on mobile.
-- **Primary:** Ledger Green fill, white text, 500–600 weight, 8px × 16px padding (desktop). On mobile: 16px vertical, bold 1.125rem, full width.
-- **Hover / Active:** fills deepen to Ledger Green Deep with `transition-colors`; mobile uses `active:` instead of hover.
+- **Primary:** Ledger Green Deep fill (emerald-700), white text, 500–600 weight, 8px × 16px padding (desktop). On mobile: 16px vertical, bold 1.125rem, full width.
+- **Hover / Active:** fills deepen to Ledger Green Press (emerald-800) with `transition-colors`; mobile uses `active:` instead of hover.
 - **Disabled:** 50% opacity, `cursor-not-allowed`.
 - **Secondary:** hairline-bordered neutral button (Surface / Night Raised fill, Ink text).
-- **Destructive:** Outflow Red text on a transparent ground, with a dark-red wash on press (mobile) or a red fill for confirmations.
+- **Destructive:** Outflow Red Ink text on a transparent ground, with a dark-red wash on press (mobile), or an Outflow Red Deep fill (red-600) for confirmations and the "− Expense" capture button.
+- **Category colours:** fuel actions keep their amber-500 fill with amber-950 text (darkening amber turns it brown), and EV charging uses sky-700 under white.
 
 ### Chips
 - **Style:** pill, 2px × 8px, 0.75rem, neutral fill (slate-100 / slate-800) with Muted Text.
@@ -270,6 +277,7 @@ Entries saved while offline sit above the ledger in a Caution Amber wash (amber-
 ### Do:
 - **Do** keep Ledger Green as the only accent and spend it on the one primary action, active state or positive figure per region.
 - **Do** colour amounts by direction: green for in, red for out. Leave neutral amounts in Ink.
+- **Do** use the ink shades for anything with words: emerald-700 / red-700 text in light, 400 on dark, and emerald-700 / red-600 fills under white text.
 - **Do** set every amount in a list, table or stat with `tabular-nums`.
 - **Do** write every surface in both light and dark (`dark:` variant on every colour utility), including new mobile work.
 - **Do** step radii down when nesting (16 → 12 → 8px) and keep borders at 1px Hairline.
@@ -277,6 +285,7 @@ Entries saved while offline sit above the ledger in a Caution Amber wash (amber-
 - **Do** use the uppercase 0.75rem Label style (0.05em tracking, Quiet Text) for stat titles and table headers.
 
 ### Don't:
+- **Don't** put white text on emerald-500, red-500, amber-500 or orange-500.
 - **Don't** introduce a second brand hue. Indigo and chart colours are for labelling, never for actions.
 - **Don't** use red for anything that isn't an outflow, an over-limit state, an error or a destructive action.
 - **Don't** put `shadow-md` or heavier on a card at rest; heavy shadows belong to overlays only.

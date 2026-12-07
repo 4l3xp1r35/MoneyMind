@@ -69,7 +69,7 @@ function csvParseAmount(raw: string): string {
 
 function signFor(d?: "INCOME" | "EXPENSE") { return d === "EXPENSE" ? "−" : d === "INCOME" ? "+" : ""; }
 function amountTone(d?: "INCOME" | "EXPENSE") {
-  return d === "EXPENSE" ? "text-red-500" : d === "INCOME" ? "text-emerald-600" : "text-slate-700 dark:text-slate-300";
+  return d === "EXPENSE" ? "text-red-700 dark:text-red-400" : d === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300";
 }
 
 /** A leading/trailing minus (or accounting parentheses) marks a debit. */
@@ -994,7 +994,7 @@ export default function ImportPage() {
               onKeyDown={(e) => { if (e.key === "Enter") handleCreateWallet(); if (e.key === "Escape") setNewWalletFor(null); }}
               placeholder={t("Account name (e.g. Revolut USD)")} className={`${selectCls} flex-1 min-w-40`} />
             <button onClick={handleCreateWallet} disabled={!newWalletName.trim() || savingWallet}
-              className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors">
+              className="px-3 py-2 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40 transition-colors">
               {savingWallet ? t("Saving…") : t("Create")}
             </button>
             <button onClick={() => setNewWalletFor(null)} className="text-xs text-slate-400 hover:underline">{t("Cancel")}</button>
@@ -1148,7 +1148,7 @@ export default function ImportPage() {
                     {x.status === "waiting" ? t("Waiting")
                       : x.status === "reading" ? t("Reading and checking duplicates…")
                       : x.status === "importing" ? t("Importing…")
-                      : x.status === "error" ? <span className="text-red-500">{x.error}</span>
+                      : x.status === "error" ? <span className="text-red-700 dark:text-red-400">{x.error}</span>
                       : [t("{n} imported", { n: x.imported }), x.duplicates ? t("{n} duplicates", { n: x.duplicates }) : null, x.skipped ? t("{n} left out", { n: x.skipped }) : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -1165,7 +1165,7 @@ export default function ImportPage() {
 
         {!fast.running && (
           <div className={`flex gap-3 ${big ? "flex-col" : "flex-wrap justify-center"}`}>
-            <Link href={backHref} className={`inline-flex items-center justify-center bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-xl ${big ? "py-4 text-lg" : "px-5 py-2.5 text-sm"}`}>
+            <Link href={backHref} className={`inline-flex items-center justify-center bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl ${big ? "py-4 text-lg" : "px-5 py-2.5 text-sm"}`}>
               {t("View Transactions")}
             </Link>
             <button onClick={() => { setFast(null); reset(); }}
@@ -1210,7 +1210,7 @@ export default function ImportPage() {
                   title={canGo ? t("Go to {0}", { 0: label }) : undefined}
                   className={`flex items-center gap-2 rounded-lg -mx-1 px-1 py-0.5 transition-colors ${canGo ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" : "cursor-default"}`}
                 >
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-500 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
+                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-700 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
                     {stepDone ? "✓" : n}
                   </span>
                   <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : canGo ? "text-slate-600 dark:text-slate-300" : "text-slate-400"}`}>{t(label)}</span>
@@ -1236,7 +1236,7 @@ export default function ImportPage() {
             )}
             <button onClick={() => setStep(1)} className="text-slate-500 hover:underline">{t("All statements")}</button>
             {forwardItem && (
-              <button onClick={() => startItem(forwardItem)} disabled={checkingDups || importing} className="text-emerald-600 hover:underline disabled:opacity-50">
+              <button onClick={() => startItem(forwardItem)} disabled={checkingDups || importing} className="text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50">
                 {currentItem.imported > 0 ? t("Next statement →") : t("Skip to next statement →")}
               </button>
             )}
@@ -1259,7 +1259,7 @@ export default function ImportPage() {
             ) : pdfLoading ? (
               <>
                 <div className="flex justify-center mb-4">
-                  <svg className="animate-spin w-10 h-10 text-emerald-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin w-10 h-10 text-emerald-700 dark:text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
                   </svg>
@@ -1375,7 +1375,7 @@ export default function ImportPage() {
                 )}
                 {nextItem && (
                   <button onClick={() => startItem(nextItem)} disabled={!nextItem.walletId}
-                    className="order-1 sm:order-none px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+                    className="order-1 sm:order-none px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
                     {currentItem ? t("View next statement →") : t("Start import{0} →", { 0: queue.length > 1 ? ` (${queue.filter((q) => q.status === "pending").length} statements)` : "" })}
                   </button>
                 )}
@@ -1383,7 +1383,7 @@ export default function ImportPage() {
               {nextItem && (
                 <p className={`text-xs text-slate-400 ${isMobile ? "text-center" : "text-right"}`}>
                   {skipReview
-                    ? <>{t("Review is skipped — each statement opens straight in Edit.")}{" "}<button onClick={() => setSkipReview(false)} className="text-emerald-600 hover:underline">{t("Show it again")}</button></>
+                    ? <>{t("Review is skipped — each statement opens straight in Edit.")}{" "}<button onClick={() => setSkipReview(false)} className="text-emerald-700 dark:text-emerald-400 hover:underline">{t("Show it again")}</button></>
                     : t("Skipping the review is fine: you can check everything later in Transactions and Settings, when you have more time.")}
                 </p>
               )}
@@ -1395,7 +1395,7 @@ export default function ImportPage() {
             </div>
           )}
           {fileError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+            <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">
               {fileError}
             </div>
           )}
@@ -1407,7 +1407,7 @@ export default function ImportPage() {
         <div className="space-y-5">
           {/* Detection summary */}
           <div className="flex items-center gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-700 dark:text-emerald-400 shrink-0">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
             </svg>
             <div>
@@ -1464,7 +1464,7 @@ export default function ImportPage() {
             </table>
             </div>
             {reviewRows.length > 3 && (
-              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 {showAllPreview ? t("See less") : t("See all {n} transactions", { n: reviewRows.length })}
               </button>
             )}
@@ -1474,7 +1474,7 @@ export default function ImportPage() {
             <button onClick={reset} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
               {t("Upload Different File")}
             </button>
-            <button onClick={continueToReview} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60">
+            <button onClick={continueToReview} disabled={checkingDups} className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-60">
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
           </div>
@@ -1538,7 +1538,7 @@ export default function ImportPage() {
             </table>
             </div>
             {csvRaw.length > 5 && (
-              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <button onClick={() => setShowAllPreview((v) => !v)} className="w-full px-4 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 {showAllPreview ? t("See less") : t("See all {n} transactions", { n: csvRaw.length })}
               </button>
             )}
@@ -1549,7 +1549,7 @@ export default function ImportPage() {
             <button
               onClick={continueToReview}
               disabled={checkingDups}
-              className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-60"
+              className="px-5 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-60"
             >
               {checkingDups ? t("Checking for duplicates…") : editRowsLabel}
             </button>
@@ -1614,7 +1614,7 @@ export default function ImportPage() {
                 </p>
               </div>
               <button onClick={() => setRuleDialog({ pattern: search.trim() })}
-                className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white">+ {t("New rule")}</button>
+                className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950">+ {t("New rule")}</button>
               {rules.length > 0 && (
                 <button onClick={() => setShowRules((v) => !v)}
                   className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
@@ -1625,7 +1625,7 @@ export default function ImportPage() {
             {ruleNotice && (
               <div className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
                 <span className="flex-1">✓ {ruleNotice}</span>
-                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-600">✕</button>
+                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-700 dark:text-emerald-400">✕</button>
               </div>
             )}
             {showRules && (
@@ -1656,14 +1656,14 @@ export default function ImportPage() {
                   <button
                     onClick={addPanelRule}
                     disabled={!newRulePattern.trim() || !newRuleCat || savingRule}
-                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
+                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40 transition-colors"
                   >
                     {t("Add rule")}
                   </button>
                   <button
                     onClick={() => setReviewRows((rows) => applyRules(rows))}
                     disabled={rules.length === 0}
-                    className="text-xs text-emerald-600 hover:underline disabled:opacity-40"
+                    className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-40"
                   >
                     {t("Re-apply rules")}
                   </button>
@@ -1676,7 +1676,7 @@ export default function ImportPage() {
                       <div key={g.key} className="flex items-start gap-2 text-xs">
                         <span className={`shrink-0 w-32 truncate pt-0.5 font-medium ${
                           g.transferWalletId ? "text-indigo-600 dark:text-indigo-400"
-                          : g.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"
+                          : g.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"
                         }`} title={g.label}>
                           {g.label}
                         </span>
@@ -1730,7 +1730,7 @@ export default function ImportPage() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 <span>{t(lastBatch === 1 ? "{n} transaction imported · {total} total so far" : "{n} transactions imported · {total} total so far", { n: lastBatch, total: totalImported })}</span>
               </div>
-              <button onClick={() => setLastBatch(null)} className="text-emerald-500 hover:text-emerald-700">
+              <button onClick={() => setLastBatch(null)} className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-700">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -1765,7 +1765,7 @@ export default function ImportPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={() => setDuplicateAction("replace")} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition-colors">
+                <button onClick={() => setDuplicateAction("replace")} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950 transition-colors">
                   {t("Replace existing")}
                 </button>
                 <button onClick={() => setDuplicateAction("skip")} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40 transition-colors">
@@ -1797,13 +1797,13 @@ export default function ImportPage() {
                 <p className="text-xs text-slate-400 mt-0.5">{t("Select rows, pick a category above, then click Apply")}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => toggleAll(true)} className="text-xs text-emerald-600 hover:underline">{t("Select all")}</button>
+                <button onClick={() => toggleAll(true)} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">{t("Select all")}</button>
                 <span className="text-slate-300 text-xs">·</span>
                 <button onClick={() => toggleAll(false)} className="text-xs text-slate-500 hover:underline">{t("None")}</button>
                 {selectedRows.length > 0 && (
                   <>
                     <span className="text-slate-300 text-xs">·</span>
-                    <button onClick={removeSelected} className="text-xs text-red-500 hover:underline">
+                    <button onClick={removeSelected} className="text-xs text-red-700 dark:text-red-400 hover:underline">
                       {t("Remove {n} selected", { n: selectedRows.length })}
                     </button>
                   </>
@@ -1845,7 +1845,7 @@ export default function ImportPage() {
                     ));
                   }}
                   disabled={!categoryId || bulkTargets === 0}
-                  className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   {bulkDir === "INCOME" ? t(bulkTargets === 1 ? "Apply to {n} income row" : "Apply to {n} income rows", { n: bulkTargets }) : bulkDir === "EXPENSE" ? t(bulkTargets === 1 ? "Apply to {n} expense row" : "Apply to {n} expense rows", { n: bulkTargets }) : t(bulkTargets === 1 ? "Apply to {n} row" : "Apply to {n} rows", { n: bulkTargets })}
                 </button>
@@ -1901,7 +1901,7 @@ export default function ImportPage() {
                   <button
                     onClick={handleCreateCategory}
                     disabled={!newCatName.trim() || savingCat}
-                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40 transition-colors"
+                    className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40 transition-colors"
                   >
                     {savingCat ? t("Saving…") : t("Create")}
                   </button>
@@ -1996,13 +1996,13 @@ export default function ImportPage() {
                       {/* Checkbox */}
                       <td className="m-select px-3 py-1.5 align-middle">
                         {r.imported ? (
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-700 dark:text-emerald-400"><polyline points="20 6 9 17 4 12"/></svg>
                         ) : (
                           <input
                             type="checkbox"
                             checked={r.selected}
                             onChange={(e) => updateRow(i, "selected", e.target.checked)}
-                            className="rounded border-slate-300 dark:border-slate-600 text-emerald-500 focus:ring-emerald-500"
+                            className="rounded border-slate-300 dark:border-slate-600 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500"
                           />
                         )}
                       </td>
@@ -2026,8 +2026,8 @@ export default function ImportPage() {
                             title={t("{0}{1} — click to switch", { 0: r.direction === "EXPENSE" ? "Expense" : "Income", 1: r.detectedDirection ? " (read from the statement)" : "" })}
                             className={`m-dir shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
                               r.direction === "EXPENSE"
-                                ? "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100"
-                                : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100"
+                                ? "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100"
+                                : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
                             }`}
                           >
                             {r.direction === "EXPENSE" ? "−" : "+"}
@@ -2040,7 +2040,7 @@ export default function ImportPage() {
                               step="0.01"
                               value={r.amount}
                               onChange={(e) => updateRow(i, "amount", e.target.value)}
-                              className={`${inputCls} pl-5 ${r.direction === "EXPENSE" ? "!text-red-600 dark:!text-red-400" : "!text-emerald-600 dark:!text-emerald-400"}`}
+                              className={`${inputCls} pl-5 ${r.direction === "EXPENSE" ? "!text-red-700 dark:!text-red-400" : "!text-emerald-700 dark:text-emerald-400 dark:!text-emerald-400"}`}
                             />
                           </div>
                         </div>
@@ -2210,7 +2210,7 @@ export default function ImportPage() {
             <button
               onClick={() => void handleImport()}
               disabled={importing || !selectedRows.some(hasCategory)}
-              className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {importing ? t("Importing…") : t("Import {0} Selected", { 0: selectedRows.length })}
             </button>
@@ -2280,7 +2280,7 @@ export default function ImportPage() {
               {t("Back to Review")}
             </button>
             {nextItem ? (
-              <button onClick={() => startItem(nextItem)} className="px-5 py-2.5 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+              <button onClick={() => startItem(nextItem)} className="px-5 py-2.5 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors">
                 {t("Next statement:")}{" "}{nextItem.path} →
               </button>
             ) : (
@@ -2288,7 +2288,7 @@ export default function ImportPage() {
                 {t("Import More Files")}
               </button>
             )}
-            <Link href={backHref} className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
+            <Link href={backHref} className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors">
               {t("View Transactions")}
             </Link>
           </div>

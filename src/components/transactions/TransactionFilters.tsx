@@ -170,9 +170,9 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
             className={`px-3 py-2 font-medium transition-colors ${
               filters.direction === val
                 ? val === "INCOME"
-                  ? "bg-emerald-500 text-white"
+                  ? "bg-emerald-700 text-white"
                   : val === "EXPENSE"
-                  ? "bg-red-500 text-white"
+                  ? "bg-red-600 text-white"
                   : "bg-slate-700 text-white"
                 : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}

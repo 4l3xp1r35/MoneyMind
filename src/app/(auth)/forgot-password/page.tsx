@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
           </p>
           <Link
             href="/login"
-            className="block w-full text-center py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors"
+            className="block w-full text-center py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors"
           >
             {t("Back to sign in")}
           </Link>
@@ -70,13 +70,13 @@ export default function ForgotPasswordPage() {
             </div>
 
             {error && (
-              <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>
+              <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? t("Sending…") : t("Send reset link")}
             </button>
@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
 
           <p className="mt-5 text-center text-xs text-slate-500">
             {t("Remembered it?")}{" "}
-            <Link href="/login" className="text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
+            <Link href="/login" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
               {t("Sign in")}
             </Link>
           </p>

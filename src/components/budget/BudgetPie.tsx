@@ -106,7 +106,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
         <div>
           {current ? (
             <div className="flex items-center gap-2 text-sm">
-              <button onClick={() => setOpenGroup(null)} className="font-semibold text-emerald-600 hover:underline">← {t("All groups")}</button>
+              <button onClick={() => setOpenGroup(null)} className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">← {t("All groups")}</button>
               <span className="text-slate-300">/</span>
               <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 <span className="w-3 h-3 rounded-full" style={{ backgroundColor: current.color }} /> {current.name}
@@ -150,7 +150,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <p className="text-xs text-slate-400">{current ? current.name : t("Budget")}</p>
             <p className="text-2xl font-bold text-slate-800 dark:text-slate-100 tabular-nums">{fmt(totalLimit)}</p>
-            <p className={`text-sm tabular-nums ${totalLimit && totalSpent > totalLimit ? "text-red-500 font-semibold" : "text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
+            <p className={`text-sm tabular-nums ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
           </div>
         </div>
 
@@ -166,7 +166,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
                       <span className="text-sm text-slate-700 dark:text-slate-200 truncate">{i.categoryName}</span>
                     </span>
                     <span className="text-sm text-slate-500 tabular-nums shrink-0">
-                      {fmt(i.spent)} / <span className={i.limit !== null ? "font-semibold text-slate-700 dark:text-slate-200" : "text-emerald-600"}>{i.limit !== null ? fmt(i.limit) : t("Set")}</span>
+                      {fmt(i.spent)} / <span className={i.limit !== null ? "font-semibold text-slate-700 dark:text-slate-200" : "text-emerald-700 dark:text-emerald-400"}>{i.limit !== null ? fmt(i.limit) : t("Set")}</span>
                     </span>
                   </button>
                 </li>
@@ -182,7 +182,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
                       <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{g.name}</span>
                       <span className="text-xs text-slate-400">{g.items.length}</span>
                     </span>
-                    <span className={`text-sm tabular-nums shrink-0 ${g.limit && g.spent > g.limit ? "text-red-500 font-semibold" : "text-slate-500"}`}>
+                    <span className={`text-sm tabular-nums shrink-0 ${g.limit && g.spent > g.limit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-500"}`}>
                       {fmt(g.spent)} / {g.limit ? fmt(g.limit) : "—"} <span className="text-slate-300">›</span>
                     </span>
                   </button>

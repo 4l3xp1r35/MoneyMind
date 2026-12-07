@@ -23,7 +23,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
-const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50";
+const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50";
 const ghostCls = "px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";
 const NEW_CATEGORY = "__new__";
 
@@ -63,7 +63,7 @@ function NewDebtForm({ onCreated, onCancel }: { onCreated: () => void; onCancel?
       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 max-w-md">
         {(["I_OWE", "OWED_TO_ME"] as DebtKind[]).map((k) => (
           <button key={k} type="button" onClick={() => setKind(k)}
-            className={`py-2 rounded-lg text-sm font-semibold transition-colors ${kind === k ? "bg-white dark:bg-slate-900 shadow-sm " + (k === "I_OWE" ? "text-red-600" : "text-emerald-600") : "text-slate-500"}`}>
+            className={`py-2 rounded-lg text-sm font-semibold transition-colors ${kind === k ? "bg-white dark:bg-slate-900 shadow-sm " + (k === "I_OWE" ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400") : "text-slate-500"}`}>
             {k === "I_OWE" ? t("I owe") : t("Owed to me")}
           </button>
         ))}
@@ -83,7 +83,7 @@ function NewDebtForm({ onCreated, onCancel }: { onCreated: () => void; onCancel?
         <input id="debt-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Rate, due date, contract…")} className={inputCls} />
       </div>
       <p className="text-xs text-slate-400">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !name.trim()} className={btnCls}>{saving ? t("Saving…") : t("Create")}</button>
         {onCancel && <button type="button" onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>}
@@ -163,7 +163,7 @@ function EntryForm({ debt, role, categories, wallets, onCategoryCreated, onDone,
         <input id="de-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={`${role === "DECREASE" ? "↓" : "↑"} ${debt.name}`} className={inputCls} />
       </div>
       <p className="text-xs text-slate-500">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !amount.trim()} className={btnCls}>{saving ? t("Saving…") : t("Save")}</button>
         <button type="button" onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>
@@ -242,7 +242,7 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
                     <option value="INCREASE">↑ {t(labels.increasedLabel)}</option>
                   </select>
                 )}
-                <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-600" : "text-slate-700 dark:text-slate-200"}`}>
+                <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"}`}>
                   {r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}
                 </span>
               </li>
@@ -320,7 +320,7 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
           </div>
           <div className="text-right shrink-0">
             <p className="text-xs text-slate-400">{owe ? t("Still to pay") : t("Still to receive")}</p>
-            <p className={`text-xl font-bold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
+            <p className={`text-xl font-bold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
           </div>
         </div>
         {total > 0 && (
@@ -357,7 +357,7 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
                 {entries.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 py-2">
                     <button onClick={() => void flip(e)} title={t("Click to switch between increases and pays down")}
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
                       {e.role === "DECREASE" ? "↓" : "↑"}
                     </button>
                     <div className="flex-1 min-w-0">
@@ -410,7 +410,7 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
             {confirmDel ? (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 px-4 py-3">
                 <p className="flex-1 min-w-48 text-sm text-slate-600 dark:text-slate-300">{t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })}</p>
-                <button onClick={() => void del()} className="px-4 py-2 text-sm font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white">{t("Delete")}</button>
+                <button onClick={() => void del()} className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white">{t("Delete")}</button>
                 <button onClick={() => setConfirmDel(false)} className={ghostCls}>{t("Cancel")}</button>
               </div>
             ) : panel !== "edit" && (
@@ -419,7 +419,7 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
                   ✏️ {t("Edit debt")}
                 </button>
                 <span className="flex-1" />
-                <button onClick={() => setConfirmDel(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30">
+                <button onClick={() => setConfirmDel(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">
                   🗑 {t("Delete debt")}
                 </button>
               </div>
@@ -478,11 +478,11 @@ export default function DebtsPage() {
       <div className="grid grid-cols-2 gap-3">
         <div className={`${cardCls} px-5 py-4`}>
           <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("I owe")}</p>
-          <p className="text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">{eur(iOwe)}</p>
+          <p className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
         </div>
         <div className={`${cardCls} px-5 py-4`}>
           <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("Owed to me")}</p>
-          <p className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{eur(owedToMe)}</p>
+          <p className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
         </div>
       </div>
 

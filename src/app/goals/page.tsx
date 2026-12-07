@@ -107,11 +107,11 @@ function GoalModal({ initial, onClose, onSaved }: { initial: Goal | null; onClos
             </div>
           </div>
 
-          {error && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+            <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
               {saving ? t("Saving…") : initial ? t("Save Changes") : t("Create Goal")}
             </button>
           </div>
@@ -137,9 +137,9 @@ function GoalCard({ goal, onEdit, onDelete }: { goal: Goal; onEdit: (g: Goal) =>
           <div>
             <p className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{goal.name}</p>
             {done ? (
-              <span className="text-[10px] font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">{t("Completed!")}</span>
+              <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">{t("Completed!")}</span>
             ) : days !== null ? (
-              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${overdue ? "text-red-500 bg-red-50 dark:bg-red-950/30" : "text-slate-500 bg-slate-100 dark:bg-slate-800"}`}>
+              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${overdue ? "text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30" : "text-slate-500 bg-slate-100 dark:bg-slate-800"}`}>
                 {overdue ? t("{0}d overdue", { 0: Math.abs(days) }) : t("{0}d left", { 0: days })}
               </span>
             ) : null}
@@ -210,7 +210,7 @@ export default function GoalsPage() {
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Financial Goals")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Track your savings targets")}</p>
         </div>
-        <button onClick={() => setModal(true)} className="flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors shadow-sm">
+        <button onClick={() => setModal(true)} className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors shadow-sm">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {t("New Goal")}
         </button>
@@ -220,7 +220,7 @@ export default function GoalsPage() {
       {!loading && goals.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-6">
           {[
-            { label: "Total Saved",   value: fmt(totalSaved),  color: "text-emerald-600 dark:text-emerald-400" },
+            { label: "Total Saved",   value: fmt(totalSaved),  color: "text-emerald-700 dark:text-emerald-400" },
             { label: "Total Target",  value: fmt(totalTarget), color: "text-slate-700 dark:text-slate-200" },
             { label: "Goals Reached", value: `${doneCount} / ${goals.length}`, color: "text-indigo-600 dark:text-indigo-400" },
           ].map((s) => (
@@ -241,7 +241,7 @@ export default function GoalsPage() {
           <div className="text-5xl mb-4">🎯</div>
           <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("No goals yet")}</p>
           <p className="text-sm text-slate-400 mt-1 mb-6">{t("Set a savings target and track your progress")}</p>
-          <button onClick={() => setModal(true)} className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors">
+          <button onClick={() => setModal(true)} className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors">
             {t("Create your first goal")}
           </button>
         </div>

@@ -51,13 +51,13 @@ export default function IntegrationsSettings() {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-sm text-emerald-700 dark:text-emerald-400">✓ {t("Connected")}{drive.email ? ` · ${drive.email}` : ""}</p>
             <button onClick={() => void disconnect()} disabled={busy}
-              className="px-4 py-2 text-sm rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50">
+              className="px-4 py-2 text-sm rounded-lg border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50">
               {t("Disconnect")}
             </button>
           </div>
         ) : (
           <a href="/api/integrations/google-drive/connect?returnTo=%2Fsettings%3Ftab%3Dintegrations"
-            className="inline-flex px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white">
+            className="inline-flex px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white">
             {t("Connect Google Drive")}
           </a>
         )}

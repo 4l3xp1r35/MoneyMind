@@ -187,8 +187,8 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
                   className={`flex-1 py-2 text-sm font-semibold transition-colors ${
                     direction === d
                       ? d === "BUY"
-                        ? "bg-emerald-500 text-white"
-                        : "bg-red-500 text-white"
+                        ? "bg-emerald-700 text-white"
+                        : "bg-red-600 text-white"
                       : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
@@ -279,11 +279,11 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
             </p>
           )}
 
-          {error && <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>}
+          {error && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 px-3 py-2 rounded-lg">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50">
+            <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
               {saving ? t("Saving…") : initial ? t("Save Changes") : t("Log Trade")}
             </button>
           </div>
@@ -321,7 +321,7 @@ function CostBasisPanel({ items }: { items: CostBasis[] }) {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">{t("Realized P&L")}</span>
-                  <span className={`font-semibold ${cb.realizedPnL >= 0 ? "text-emerald-500" : "text-red-500"}`}>
+                  <span className={`font-semibold ${cb.realizedPnL >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                     {cb.realizedPnL >= 0 ? "+" : ""}{fmt(cb.realizedPnL)}
                   </span>
                 </div>
@@ -469,7 +469,7 @@ export default function TradesTab() {
               onClick={() => setFilterDirection(d)}
               className={`px-3 py-1.5 font-medium transition-colors ${
                 filterDirection === d
-                  ? d === "BUY" ? "bg-emerald-500 text-white" : d === "SELL" ? "bg-red-500 text-white" : "bg-slate-700 text-white"
+                  ? d === "BUY" ? "bg-emerald-700 text-white" : d === "SELL" ? "bg-red-600 text-white" : "bg-slate-700 text-white"
                   : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
               }`}
             >
@@ -498,7 +498,7 @@ export default function TradesTab() {
 
         <button
           onClick={() => setModal("add")}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors"
+          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors"
         >
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           {t("Log Trade")}

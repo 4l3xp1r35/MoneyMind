@@ -64,7 +64,7 @@ function NewDebtSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-200/60 dark:bg-slate-800">
           {(["I_OWE", "OWED_TO_ME"] as DebtKind[]).map((k) => (
             <button key={k} type="button" onClick={() => setKind(k)}
-              className={`h-12 rounded-xl text-base font-bold ${kind === k ? (k === "I_OWE" ? "bg-red-500 text-white" : "bg-emerald-500 text-white") : "text-slate-500 dark:text-slate-400"}`}>
+              className={`h-12 rounded-xl text-base font-bold ${kind === k ? (k === "I_OWE" ? "bg-red-600 text-white" : "bg-emerald-700 text-white") : "text-slate-500 dark:text-slate-400"}`}>
               {k === "I_OWE" ? t("I owe") : t("Owed to me")}
             </button>
           ))}
@@ -83,8 +83,8 @@ function NewDebtSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
           <label htmlFor="m-debt-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
           <input id="m-debt-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Rate, due date, contract…")} className={sheetInputCls} />
         </div>
-        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+        {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : t("Create")}
         </button>
       </form>
@@ -134,7 +134,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
     <Sheet onClose={onClose} title={`${role === "DECREASE" ? "↓" : "↑"} ${t(l[role])} · ${debt.name}`}>
       <form onSubmit={save} className="space-y-4">
         <div className={`flex items-center justify-center gap-2 px-4 py-4 rounded-2xl ${role === "DECREASE" ? "bg-emerald-50 dark:bg-emerald-950/40" : "bg-amber-50 dark:bg-amber-950/40"}`}>
-          <span className={`text-3xl font-bold ${role === "DECREASE" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>€</span>
+          <span className={`text-3xl font-bold ${role === "DECREASE" ? "text-emerald-700 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>€</span>
           <input required autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00"
             className={`w-full text-4xl font-bold bg-transparent outline-none text-center tabular-nums ${role === "DECREASE" ? "text-emerald-700 dark:text-emerald-300 placeholder-emerald-300 dark:placeholder-emerald-900" : "text-amber-700 dark:text-amber-300 placeholder-amber-300 dark:placeholder-amber-900"}`} />
         </div>
@@ -156,7 +156,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
           <div className="flex flex-wrap gap-2">
             {cats.map((c) => (
               <button key={c.id} type="button" onClick={() => setCategoryId(c.id)}
-                className={`px-4 py-2.5 rounded-xl text-base font-medium ${categoryId === c.id ? "bg-emerald-500 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>{c.name}</button>
+                className={`px-4 py-2.5 rounded-xl text-base font-medium ${categoryId === c.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>{c.name}</button>
             ))}
             {!cats.some((c) => c.name === newCatName) && (
               <button type="button" onClick={() => setCategoryId(NEW_CATEGORY)}
@@ -175,8 +175,8 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
           </div>
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-500 text-center">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
-        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !amount.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+        {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !amount.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
         </button>
       </form>
@@ -229,14 +229,14 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                 <div key={r.id} className={`rounded-2xl border-2 ${role ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-transparent bg-slate-200/60 dark:bg-slate-800"}`}>
                   <button type="button" onClick={() => setPicked((m) => { const n = new Map(m); if (n.has(r.id)) n.delete(r.id); else n.set(r.id, r.suggestedRole); return n; })}
                     className="w-full flex items-center gap-3 px-3 py-3 text-left">
-                    <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 ${role ? "bg-emerald-500 border-emerald-500" : "border-slate-400 dark:border-slate-500"}`}>
+                    <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 ${role ? "bg-emerald-700 border-emerald-700" : "border-slate-400 dark:border-slate-500"}`}>
                       {role && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-base font-medium text-slate-900 dark:text-slate-100 truncate">{r.description || r.category}</span>
                       <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
                     </span>
-                    <span className={`text-base font-bold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
+                    <span className={`text-base font-bold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
                   </button>
                   {role && (
                     <div className="grid grid-cols-2 gap-1 mx-3 mb-3 p-1 rounded-xl bg-white dark:bg-slate-900">
@@ -253,7 +253,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
             })}
           </div>
         )}
-        <button onClick={() => void link()} disabled={saving || picked.size === 0} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-40">
+        <button onClick={() => void link()} disabled={saving || picked.size === 0} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-40">
           {saving ? t("Saving…") : t("Link {n}", { n: picked.size })}
         </button>
       </div>
@@ -311,7 +311,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
       <div className="space-y-5">
         <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800 px-4 py-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">{owe ? t("I owe") : t("Owed to me")} · {t(l.left)}</p>
-          <p className={`text-3xl font-bold tabular-nums ${isSettled(debt) ? "text-slate-500 dark:text-slate-400" : owe ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
+          <p className={`text-3xl font-bold tabular-nums ${isSettled(debt) ? "text-slate-500 dark:text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
           {total > 0 && (
             <>
               <div className="mt-3 h-2.5 rounded-full bg-slate-300/70 dark:bg-slate-700 overflow-hidden">
@@ -324,7 +324,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => onAction({ type: "move", id: debt.id, role: "DECREASE" })} className="h-14 rounded-2xl bg-emerald-500 text-white text-base font-bold active:bg-emerald-600">↓ {t(l.DECREASE)}</button>
+          <button onClick={() => onAction({ type: "move", id: debt.id, role: "DECREASE" })} className="h-14 rounded-2xl bg-emerald-700 text-white text-base font-bold active:bg-emerald-800">↓ {t(l.DECREASE)}</button>
           <button onClick={() => onAction({ type: "move", id: debt.id, role: "INCREASE" })} className="h-14 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-bold active:bg-slate-300/70 dark:active:bg-slate-700">↑ {t(l.INCREASE)}</button>
         </div>
         <button onClick={() => onAction({ type: "link", id: debt.id })} className="w-full h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base font-semibold active:bg-indigo-100 dark:active:bg-indigo-900/60">🔗 {t("Link existing transactions")}</button>
@@ -338,7 +338,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
               {entries.map((e) => (
                 <div key={e.id} className="flex items-center gap-3 bg-slate-200/60 dark:bg-slate-800/60 rounded-2xl pl-2 pr-1 py-2">
                   <button onClick={() => void flip(e)} aria-label={t("Click to switch between increases and pays down")}
-                    className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"}`}>
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"}`}>
                     {e.role === "DECREASE" ? "↓" : "↑"}
                   </button>
                   {/* Tap to edit the transaction */}
@@ -379,9 +379,9 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
               <label htmlFor="m-ed-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
               <input id="m-ed-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} className={sheetInputCls} />
             </div>
-            {editError && <p className="text-base text-center text-red-600 dark:text-red-400">{editError}</p>}
+            {editError && <p className="text-base text-center text-red-700 dark:text-red-400">{editError}</p>}
             <div className="flex gap-2">
-              <button type="submit" disabled={!name.trim()} className="flex-1 min-h-12 rounded-xl bg-emerald-500 text-white text-base font-bold active:bg-emerald-600 disabled:opacity-50">{t("Save")}</button>
+              <button type="submit" disabled={!name.trim()} className="flex-1 min-h-12 rounded-xl bg-emerald-700 text-white text-base font-bold active:bg-emerald-800 disabled:opacity-50">{t("Save")}</button>
               <button type="button" onClick={() => setEditing(false)} className="flex-1 min-h-12 rounded-xl bg-slate-300/70 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-base font-medium">{t("Cancel")}</button>
             </div>
           </form>
@@ -389,7 +389,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           <div className="space-y-2">
             <p className="text-sm text-center text-slate-500 dark:text-slate-400">{t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })}</p>
             <div className="flex gap-2">
-              <button onClick={() => void del()} className="flex-1 min-h-12 rounded-xl bg-red-500 text-white text-base font-bold active:bg-red-600">{t("Delete")}</button>
+              <button onClick={() => void del()} className="flex-1 min-h-12 rounded-xl bg-red-600 text-white text-base font-bold active:bg-red-700">{t("Delete")}</button>
               <button onClick={() => setConfirmDelete(false)} className="flex-1 min-h-12 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-base font-medium">{t("Cancel")}</button>
             </div>
           </div>
@@ -397,7 +397,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           <div className="grid grid-cols-2 gap-2 border-t border-slate-200 dark:border-slate-800 pt-4">
             <button onClick={() => { setName(debt.name); setInitial(String(debt.initialAmount).replace(".", ",")); setNotes(debt.notes ?? ""); setEditError(null); setEditing(true); }}
               className="min-h-12 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold active:bg-slate-300/70 dark:active:bg-slate-700">✏️ {t("Edit debt")}</button>
-            <button onClick={() => setConfirmDelete(true)} className="min-h-12 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">🗑 {t("Delete debt")}</button>
+            <button onClick={() => setConfirmDelete(true)} className="min-h-12 rounded-2xl bg-red-500/10 text-red-700 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">🗑 {t("Delete debt")}</button>
           </div>
         )}
       </div>
@@ -439,14 +439,14 @@ export default function MobileDebtsPage() {
       <button key={d.id} onClick={() => setView({ type: "debt", id: d.id })}
         className={`w-full text-left bg-white dark:bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-200/60 dark:active:bg-slate-800 ${isSettled(d) ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-3">
-          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-xl ${owe ? "bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"}`}>
+          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-xl ${owe ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"}`}>
             {owe ? "↗" : "↙"}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{d.name}</p>
             <p className="text-sm text-slate-500 dark:text-slate-500 truncate">{isSettled(d) ? `✓ ${t("Settled")}` : d.lastActivity ? t("Last movement {date}", { date: day(d.lastActivity) }) : t("No movements yet")}</p>
           </div>
-          <p className={`text-lg font-bold tabular-nums shrink-0 ${isSettled(d) ? "text-slate-500 dark:text-slate-500" : owe ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{eur(Math.max(0, d.remaining))}</p>
+          <p className={`text-lg font-bold tabular-nums shrink-0 ${isSettled(d) ? "text-slate-500 dark:text-slate-500" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, d.remaining))}</p>
         </div>
         {total > 0 && (
           <div className="mt-3 h-2 rounded-full bg-slate-200/60 dark:bg-slate-800 overflow-hidden">
@@ -467,11 +467,11 @@ export default function MobileDebtsPage() {
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-4">
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("I owe")}</p>
-            <p className="text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">{eur(iOwe)}</p>
+            <p className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
           </div>
           <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-4">
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("Owed to me")}</p>
-            <p className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{eur(owedToMe)}</p>
+            <p className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
           </div>
         </div>
       </div>
@@ -510,7 +510,7 @@ export default function MobileDebtsPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setView({ type: "new" })} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">
+        <button onClick={() => setView({ type: "new" })} className="flex-1 py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
           + {t("New debt")}
         </button>
       </MobileNav>

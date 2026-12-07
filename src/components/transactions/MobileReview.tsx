@@ -243,7 +243,7 @@ export default function MobileReview(p: MobileReviewProps) {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
             <p className="flex-1 text-lg font-bold text-slate-800 dark:text-slate-100">{t("{n} selected", { n: picked.size })}</p>
-            <button onClick={() => setPicked(new Set(visible.map((v) => v.i)))} className="px-3 h-11 rounded-xl text-sm font-semibold text-emerald-600 active:bg-emerald-50 dark:active:bg-emerald-950/40">{t("Select all")}</button>
+            <button onClick={() => setPicked(new Set(visible.map((v) => v.i)))} className="px-3 h-11 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:bg-emerald-50 dark:active:bg-emerald-950/40">{t("Select all")}</button>
           </div>
         ) : (
           <div className="flex items-center gap-1 px-2 h-16">
@@ -296,7 +296,7 @@ export default function MobileReview(p: MobileReviewProps) {
           <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-4 py-3">
             <span className="text-xl">✅</span>
             <p className="flex-1 text-sm text-emerald-800 dark:text-emerald-300">{t(p.lastBatch === 1 ? "{n} transaction imported · {total} total so far" : "{n} transactions imported · {total} total so far", { n: p.lastBatch, total: p.totalImported })}</p>
-            <button onClick={p.onDismissBatch} aria-label={t("Close")} className="w-10 h-10 -mr-2 rounded-xl text-emerald-600 active:bg-emerald-100 dark:active:bg-emerald-900/40">✕</button>
+            <button onClick={p.onDismissBatch} aria-label={t("Close")} className="w-10 h-10 -mr-2 rounded-xl text-emerald-700 dark:text-emerald-400 active:bg-emerald-100 dark:active:bg-emerald-900/40">✕</button>
           </div>
         )}
 
@@ -318,7 +318,7 @@ export default function MobileReview(p: MobileReviewProps) {
           <div className="rounded-2xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 px-4 py-3 space-y-3">
             <p className="text-sm text-orange-900 dark:text-orange-200">{t("These already exist in this account (same date and amount), so they won't be imported. Tap one to replace the existing transaction instead.")}</p>
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => p.onDuplicateAction("replace")} className="h-11 rounded-xl bg-orange-500 text-white text-sm font-semibold active:bg-orange-600">{t("Replace all")}</button>
+              <button onClick={() => p.onDuplicateAction("replace")} className="h-11 rounded-xl bg-orange-500 text-orange-950 text-sm font-semibold active:bg-orange-600">{t("Replace all")}</button>
               <button onClick={() => p.onDuplicateAction("remove")} className="h-11 rounded-xl border border-orange-300 dark:border-orange-800 text-orange-800 dark:text-orange-200 text-sm font-semibold active:bg-orange-100 dark:active:bg-orange-950/40">{t("Remove from list")}</button>
             </div>
           </div>
@@ -396,7 +396,7 @@ export default function MobileReview(p: MobileReviewProps) {
                 </button>
               )}
               <button onClick={p.onImport} disabled={p.importing || counts.ready === 0}
-                className="flex-1 h-14 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-40 flex items-center justify-center gap-2">
+                className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-40 flex items-center justify-center gap-2">
                 {p.importing ? t("Importing…") : counts.ready === 0 ? t("Nothing ready to import") : (
                   <>
                     {t(counts.ready === 1 ? "Import {n} transaction" : "Import {n} transactions", { n: counts.ready })}
@@ -500,7 +500,7 @@ function FeedRow({ r, t, categories, wallets, walletOf, rows, selecting, picked,
     <button type="button" {...press}
       className={`w-full flex items-center gap-3 px-4 py-3.5 min-h-[4.5rem] text-left select-none transition-colors ${picked ? "bg-emerald-50 dark:bg-emerald-950/30" : "active:bg-slate-50 dark:active:bg-slate-800/60"} ${r.imported ? "opacity-50" : ""}`}>
       {selecting ? (
-        <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border-2 ${picked ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>
+        <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border-2 ${picked ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-300 dark:border-slate-600"}`}>
           {picked && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
         </span>
       ) : <Avatar r={r} categories={categories} />}
@@ -513,7 +513,7 @@ function FeedRow({ r, t, categories, wallets, walletOf, rows, selecting, picked,
           </span>
         )}
       </span>
-      <span className={`shrink-0 text-base font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-600 dark:text-emerald-400"}`}>
+      <span className={`shrink-0 text-base font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
         {r.direction === "EXPENSE" ? "−" : "+"}{money(amount)}
       </span>
     </button>
@@ -558,7 +558,7 @@ function NewCategory({ direction, t, onCreate }: { direction: Dir; t: T; onCreat
       <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name…")}
         className="flex-1 min-w-0 px-4 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <button type="button" disabled={!name.trim() || busy} onClick={async () => { setBusy(true); try { await onCreate(name); setName(""); setOpen(false); } finally { setBusy(false); } }}
-        className="h-12 px-4 rounded-2xl bg-emerald-500 text-white text-sm font-bold disabled:opacity-40">{busy ? "…" : t("Create")}</button>
+        className="h-12 px-4 rounded-2xl bg-emerald-700 text-white text-sm font-bold disabled:opacity-40">{busy ? "…" : t("Create")}</button>
     </div>
   );
 }
@@ -613,7 +613,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             <p className="text-xs text-slate-500">{r.date}</p>
             <p className="text-lg font-bold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">{r.description || t("(no description)")}</p>
           </div>
-          <p className={`shrink-0 text-2xl font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-600 dark:text-emerald-400"}`}>
+          <p className={`shrink-0 text-2xl font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
             {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
           </p>
         </div>
@@ -627,7 +627,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
           ) : (
             <button onClick={() => p.updateRow(i, "selected", true)} className="h-14 px-4 rounded-2xl border border-emerald-300 dark:border-emerald-800 text-sm font-semibold text-emerald-700 dark:text-emerald-400">{t("Include")}</button>
           )}
-          <button onClick={() => void done()} className="flex-1 h-14 rounded-2xl bg-emerald-500 text-white text-lg font-bold active:bg-emerald-600">{t("Done")}</button>
+          <button onClick={() => void done()} className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white text-lg font-bold active:bg-emerald-800">{t("Done")}</button>
         </div>
       )}>
       <div className="space-y-5 pt-3">
@@ -642,9 +642,9 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             {r.duplicate.replaceable && !r.pairId ? (
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => patch(i, (x) => ({ ...x, replace: false, selected: false }))}
-                  className={`h-11 rounded-xl text-sm font-semibold ${!r.replace ? "bg-orange-500 text-white" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Keep existing")}</button>
+                  className={`h-11 rounded-xl text-sm font-semibold ${!r.replace ? "bg-orange-500 text-orange-950" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Keep existing")}</button>
                 <button onClick={() => patch(i, (x) => ({ ...x, replace: true, selected: true }))}
-                  className={`h-11 rounded-xl text-sm font-semibold ${r.replace ? "bg-orange-500 text-white" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Replace it")}</button>
+                  className={`h-11 rounded-xl text-sm font-semibold ${r.replace ? "bg-orange-500 text-orange-950" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Replace it")}</button>
               </div>
             ) : <p className="text-xs text-orange-700 dark:text-orange-300">{t("Transfers and recurring transactions can't be replaced from an import")}</p>}
           </div>
@@ -656,7 +656,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             {(["EXPENSE", "INCOME"] as Dir[]).map((d) => (
               <button key={d} onClick={() => r.direction !== d && p.toggleDirection(i)}
                 className={`h-12 rounded-xl text-base font-bold transition-colors ${r.direction === d
-                  ? d === "EXPENSE" ? "bg-white dark:bg-slate-900 text-red-600 shadow-sm" : "bg-white dark:bg-slate-900 text-emerald-600 shadow-sm"
+                  ? d === "EXPENSE" ? "bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-sm" : "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm"
                   : "text-slate-500"}`}>
                 {d === "EXPENSE" ? `− ${t("Expense")}` : `+ ${t("Income")}`}
               </button>
@@ -687,7 +687,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         {!isLinked(r) && !r.pairId && !locked && (
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{t("Category")}</p>
-            {r.rule && r.categoryId && <p className="text-xs text-emerald-600 dark:text-emerald-400 mb-2">⚡ {t("Auto: description contains \"{0}\"", { 0: r.rule })}</p>}
+            {r.rule && r.categoryId && <p className="text-xs text-emerald-700 dark:text-emerald-400 mb-2">⚡ {t("Auto: description contains \"{0}\"", { 0: r.rule })}</p>}
             <CategoryGrid categories={cats} selectedId={r.categoryId} onPick={(c) => assignCategory(i, c.id)} />
             <NewCategory direction={r.direction} t={t} onCreate={async (name) => { const c = await createCategory(name, r.direction); if (c) assignCategory(i, c.id); }} />
             <button type="button" onClick={onManageCategories} className="mt-2 w-full h-11 rounded-xl text-sm font-semibold text-slate-500 active:bg-slate-100 dark:active:bg-slate-800">
@@ -745,7 +745,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
                   <input value={r.description} onChange={(e) => p.updateRow(i, "description", e.target.value)}
                     className="mt-1 w-full px-3 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </label>
-                <button onClick={onRemove} className="col-span-2 h-12 rounded-xl text-sm font-semibold text-red-600 bg-red-50 dark:bg-red-950/30 active:bg-red-100">{t("Remove from this import")}</button>
+                <button onClick={onRemove} className="col-span-2 h-12 rounded-xl text-sm font-semibold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 active:bg-red-100">{t("Remove from this import")}</button>
               </div>
             )}
           </div>
@@ -840,9 +840,9 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
               : t("Every transaction you went through now has a category.")}
           </p>
           {later > 0 && (
-            <button onClick={() => setPos(0)} className="mt-4 w-full max-w-xs h-14 rounded-2xl bg-amber-500 text-white text-lg font-bold active:bg-amber-600">{t("Go through them again")}</button>
+            <button onClick={() => setPos(0)} className="mt-4 w-full max-w-xs h-14 rounded-2xl bg-amber-500 text-amber-950 text-lg font-bold active:bg-amber-600">{t("Go through them again")}</button>
           )}
-          <button onClick={onDone} className={`${later ? "" : "mt-4 "}w-full max-w-xs h-14 rounded-2xl bg-emerald-500 text-white text-lg font-bold active:bg-emerald-600`}>{t("Back to the list")}</button>
+          <button onClick={onDone} className={`${later ? "" : "mt-4 "}w-full max-w-xs h-14 rounded-2xl bg-emerald-700 text-white text-lg font-bold active:bg-emerald-800`}>{t("Back to the list")}</button>
         </div>
       ) : (
         <>
@@ -856,7 +856,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
                 {r.date ? new Date(`${r.date}T12:00:00`).toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long" }) : ""}
               </p>
               <p className="mt-2 text-xl font-bold text-slate-800 dark:text-slate-100 break-words">{r.description || t("(no description)")}</p>
-              <p className={`mt-4 text-4xl font-extrabold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-900 dark:text-white" : "text-emerald-600 dark:text-emerald-400"}`}>
+              <p className={`mt-4 text-4xl font-extrabold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-900 dark:text-white" : "text-emerald-700 dark:text-emerald-400"}`}>
                 {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
               </p>
               <button onClick={() => p.toggleDirection(current!)} className="mt-3 h-10 px-4 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-slate-300">

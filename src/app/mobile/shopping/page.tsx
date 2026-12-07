@@ -47,12 +47,12 @@ function ListSheet({ list, onClose, onSave, onDelete }: {
             ))}
           </div>
         </div>
-        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+        {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : list ? t("Save") : t("Create list")}
         </button>
         {onDelete && (
-          <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-600 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete list")}</button>
+          <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-700 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete list")}</button>
         )}
       </form>
     </Sheet>
@@ -128,16 +128,16 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
             <div className="flex gap-2 overflow-x-auto -mx-5 px-5 no-scrollbar">
               {lists.map((l) => (
                 <button key={l.id} type="button" onClick={() => setListId(l.id)}
-                  className={`shrink-0 h-11 px-4 rounded-xl text-sm font-semibold ${listId === l.id ? "bg-emerald-500 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{l.icon} {l.name}</button>
+                  className={`shrink-0 h-11 px-4 rounded-xl text-sm font-semibold ${listId === l.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{l.icon} {l.name}</button>
               ))}
             </div>
           </div>
         )}
-        {error && <p className="text-base text-center text-red-600 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600 disabled:opacity-50">
+        {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
         </button>
-        <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-600 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete from list")}</button>
+        <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-700 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete from list")}</button>
       </form>
     </Sheet>
   );
@@ -171,7 +171,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
       <div key={i.id} className="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl pl-2 pr-4 py-2 min-h-[4.5rem]">
         <button onClick={() => void update(i.id, { bought: !i.bought })} aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
           className="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl active:bg-slate-200/60 dark:active:bg-slate-800">
-          <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${i.bought ? "bg-emerald-500 border-emerald-500" : "border-slate-400 dark:border-slate-500"}`}>
+          <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${i.bought ? "bg-emerald-700 border-emerald-700" : "border-slate-400 dark:border-slate-500"}`}>
             {i.bought && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
           </span>
         </button>
@@ -197,7 +197,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       <div className="bg-white dark:bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center justify-between gap-2 mb-4">
-          <button onClick={onBack} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-600 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">‹ {t("nav.shopping")}</button>
+          <button onClick={onBack} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">‹ {t("nav.shopping")}</button>
           <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-2xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
         </div>
         <div className="flex items-end justify-between gap-3">
@@ -205,7 +205,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
           {total > 0 && (
             <p className="text-right shrink-0">
               <span className="block text-xs text-slate-500 dark:text-slate-500">{t("Estimated")}</span>
-              <span className="block text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{eur(total)}</span>
+              <span className="block text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(total)}</span>
             </p>
           )}
         </div>
@@ -233,7 +233,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
                   </button>
                   {showBought && (
                     <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
-                      className="h-11 px-3 text-sm font-semibold text-red-600 dark:text-red-400">{t("Clear bought")}</button>
+                      className="h-11 px-3 text-sm font-semibold text-red-700 dark:text-red-400">{t("Clear bought")}</button>
                   )}
                 </div>
                 {showBought && <div className="space-y-2">{bought.map(row)}</div>}
@@ -249,10 +249,10 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
             aria-label={t("Add an item")} placeholder={t("Add an item…")}
             className="flex-1 min-w-0 h-14 px-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
           <button type="submit" disabled={!draft.trim()} aria-label={t("Add")}
-            className="shrink-0 w-14 h-14 rounded-2xl bg-emerald-500 text-white text-3xl font-bold active:bg-emerald-600 disabled:opacity-40">+</button>
+            className="shrink-0 w-14 h-14 rounded-2xl bg-emerald-700 text-white text-3xl font-bold active:bg-emerald-800 disabled:opacity-40">+</button>
         </form>
       </MobileNav>
-      {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-600 dark:text-red-400 bg-white dark:bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
+      {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
 
       {editing && (
         <ItemSheet
@@ -358,7 +358,7 @@ export default function MobileListsPage() {
                 <span className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight line-clamp-2">{l.name}</span>
                 <span className="mt-auto text-sm text-slate-500 dark:text-slate-400 tabular-nums">
                   {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
-                  {l.estimate > 0 && <span className="block text-emerald-600 dark:text-emerald-400 font-semibold">{eur(l.estimate)}</span>}
+                  {l.estimate > 0 && <span className="block text-emerald-700 dark:text-emerald-400 font-semibold">{eur(l.estimate)}</span>}
                 </span>
               </button>
             ))}
@@ -367,7 +367,7 @@ export default function MobileListsPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-500 text-white font-bold text-lg active:bg-emerald-600">
+        <button onClick={() => setSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
           + {t("New list")}
         </button>
       </MobileNav>

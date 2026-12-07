@@ -12,6 +12,7 @@ import {
 
 import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
+import { formatMoney, formatMoneyCompact } from "@/lib/money";
 interface DataPoint {
   month: string;
   invested: number;
@@ -22,8 +23,7 @@ interface Props {
 }
 
 function formatCurrency(value: number) {
-  if (Math.abs(value) >= 1000) return `€${(value / 1000).toFixed(1)}k`;
-  return `€${value.toFixed(0)}`;
+  return formatMoneyCompact(value);
 }
 
 export default function PortfolioChart({ data }: Props) {
@@ -64,7 +64,7 @@ export default function PortfolioChart({ data }: Props) {
               width={46}
             />
             <Tooltip
-              formatter={(value) => [`€${Number(value).toFixed(2)}`, tr("Invested")]}
+              formatter={(value) => [formatMoney(Number(value)), tr("Invested")]}
               contentStyle={{
                 borderRadius: "8px",
                 border: "1px solid #e2e8f0",

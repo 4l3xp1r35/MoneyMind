@@ -12,7 +12,7 @@ import TransactionFilters, {
 import TransactionList, { Transaction } from "@/components/transactions/TransactionList";
 
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface Category {
   id: string;
   name: string;
@@ -35,11 +35,7 @@ interface ApiResponse {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 2,
-  }).format(n);
+  return formatMoney(n);
 }
 
 export default function TransactionsPage() {

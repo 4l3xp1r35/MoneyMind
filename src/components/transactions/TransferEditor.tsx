@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 
 interface WalletRef { id: string; name: string; icon: string }
 interface TransferView {
@@ -13,7 +13,7 @@ interface TransferView {
   in: { id: string; amount: number; occurredAt: string; description: string | null };
 }
 
-const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const eur = (n: number) => formatMoney(n);
 const dec = (n: number) => n.toFixed(2).replace(".", ",");
 const num = (v: string) => Number(v.replace(",", "."));
 

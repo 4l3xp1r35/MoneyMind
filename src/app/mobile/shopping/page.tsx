@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
+import { formatMoney } from "@/lib/money";
 
-const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const eur = (n: number) => formatMoney(n);
 
 const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
 

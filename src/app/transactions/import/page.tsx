@@ -19,6 +19,7 @@ import MobileReview from "@/components/transactions/MobileReview";
 const DEFAULT_CATEGORY_NAMES = ["Unknown", "Desconhecido", "To categorize", "Por categorizar"];
 import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
 import CategoryManager from "@/components/settings/CategoryManager";
+import { formatMoney } from "@/lib/money";
 
 /** One statement in a multi-file import, with the account it belongs to. */
 interface QueueItem {
@@ -1455,7 +1456,7 @@ export default function ImportPage() {
                 {(showAllPreview ? reviewRows : reviewRows.slice(0, 3)).map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{r.date ? new Date(r.date).toLocaleDateString(intlLocale()) : <span className="text-red-400">—</span>}</td>
-                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{parseFloat(r.amount || "0").toFixed(2)}</td>
+                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}{formatMoney(parseFloat(r.amount || "0") || 0, { sign: "never" })}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
                 ))}
@@ -1529,7 +1530,7 @@ export default function ImportPage() {
                 {csvPreview.map((r, i) => (
                   <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">{r.date ? new Date(r.date).toLocaleDateString(intlLocale()) : <span className="text-red-400">{t("invalid")}</span>}</td>
-                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}€{r.amount}</td>
+                    <td className={`px-4 py-2.5 text-xs font-medium tabular-nums ${amountTone(r.detectedDirection)}`}>{signFor(r.detectedDirection)}{formatMoney(parseFloat(r.amount || "0") || 0, { sign: "never" })}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 truncate max-w-xs">{r.description || "—"}</td>
                   </tr>
                 ))}

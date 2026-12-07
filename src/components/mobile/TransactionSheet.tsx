@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
+import { amountToInput, currencyAfterAmount, parseAmount } from "@/lib/money";
+import { useOnline } from "@/hooks/useOnline";
+import { addToOutbox, type OutboxPayload } from "@/lib/outbox";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
@@ -33,9 +36,11 @@ interface SheetProps {
   defaultWalletId: string;
   onClose: () => void;
   onSaved: () => void;
+  /** A new entry made offline was kept on this phone, to be sent when the connection returns */
+  onQueued?: () => void;
 }
 
-export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved }: SheetProps) {
+export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued }: SheetProps) {
   const { t } = useI18n();
   const isEdit = mode?.type === "edit";
   const tx = isEdit ? (mode as { type: "edit"; tx: EditableTransaction }).tx : null;
@@ -43,7 +48,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
     tx?.direction ?? (mode as { type: "add"; direction: "INCOME" | "EXPENSE" })?.direction ?? "EXPENSE";
 
   const [direction, setDirection] = useState<"INCOME" | "EXPENSE">(initDir);
-  const [amount, setAmount]       = useState(tx ? tx.amount.toFixed(2) : "");
+  const [amount, setAmount]       = useState(tx ? amountToInput(tx.amount) : "");
   const [categoryId, setCatId]    = useState(tx?.category.id ?? "");
   const [description, setDesc]    = useState(tx?.description ?? "");
   const [date, setDate]           = useState(
@@ -53,6 +58,8 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   const [walletId, setWalletId] = useState(tx?.wallet?.id ?? (tx ? wallets.find((w) => w.isDefault)?.id : defaultWalletId) ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ amount?: string; category?: string }>({});
+  const online = useOnline();
 
   const filteredCats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
 
@@ -64,11 +71,43 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [direction]);
 
+  /** A message the user can act on, in their language; the server's own text is never shown. */
+  function saveFailure(status: number, serverError: string): string {
+    if (status === 401) return t("Your session has expired. Sign in again, then save.");
+    if (status === 404 && serverError === "Wallet not found") return t("That account no longer exists. Pick another account and save again.");
+    if (status === 404) return t("This transaction no longer exists. It may have been deleted on another device.");
+    if (status === 400 && serverError.startsWith("Transfers can't be edited")) return t("Transfers can't be edited here. Open the transfer to change it.");
+    if (status === 400) return t("Some details weren't accepted. Check the amount, category and date, then save again.");
+    if (status === 429) return t("Too many saves in a row. Wait a moment, then save again.");
+    return t("The server couldn't save this right now. Your entry is still here, so try again in a moment.");
+  }
+
   async function save() {
     setError("");
-    const amt = parseFloat(amount);
-    if (!amt || amt <= 0) return setError(t("Enter a valid amount."));
-    if (!categoryId) return setError(t("Select a category."));
+    const parsed = parseAmount(amount);
+    const errs: { amount?: string; category?: string } = {};
+    if (!parsed.ok) {
+      errs.amount = parsed.reason === "empty" ? t("Enter the amount.")
+        : parsed.reason === "zero" ? t("The amount must be more than zero.")
+        : parsed.reason === "decimals" ? t("Use at most 2 decimal places.")
+        : t("That isn't an amount. Type digits, for example {example}.", { example: amountToInput(12.5) });
+    }
+    if (!categoryId) errs.category = t("Choose a category.");
+    setFieldErrors(errs);
+    if (!parsed.ok || errs.category) return;
+    const payload: OutboxPayload = {
+      amount: parsed.value,
+      direction,
+      categoryId,
+      description: description.trim() || null,
+      occurredAt: date,
+      ...(walletId ? { walletId } : {}),
+    };
+    // Clearly offline: keep a new entry on the phone instead of failing (edits still need the server)
+    if (!isEdit && !navigator.onLine && onQueued) {
+      if (addToOutbox(payload, categories.find((c) => c.id === categoryId)?.name ?? "")) return onQueued();
+      return setError(t("You're offline and this phone can't store the entry. Save again when you're back online."));
+    }
     setSaving(true);
     try {
       const url    = isEdit ? `/api/transactions/${tx!.id}` : "/api/transactions";
@@ -76,22 +115,20 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: amt,
-          direction,
-          categoryId,
-          description: description.trim() || null,
-          occurredAt: date,
-          ...(walletId ? { walletId } : {}),
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const j = await res.json();
-        throw new Error(j.error ?? "Failed to save");
+        // Error bodies may not be JSON (e.g. a proxy's 502 page)
+        const body = await res.json().catch(() => ({})) as { error?: unknown };
+        setError(saveFailure(res.status, typeof body.error === "string" ? body.error : ""));
+        return;
       }
       onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("Unknown error"));
+    } catch {
+      // fetch only throws when the request never reached the server
+      setError(navigator.onLine
+        ? t("Couldn't reach MoneyMind. Check your connection; your entry is still here.")
+        : t("You're offline. Your entry is still here, so save again when you're back online."));
     } finally {
       setSaving(false);
     }
@@ -139,21 +176,29 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-4 rounded-2xl ${
           isExpense ? "bg-red-50 dark:bg-red-950/40" : "bg-emerald-50 dark:bg-emerald-950/40"
         }`}>
-          <span className={`text-3xl font-bold ${isExpense ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>€</span>
+          {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>€</span>}
+          {/* Text, not type=number: number inputs reject "12,50" from Portuguese keyboards in some browsers */}
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
-            step="0.01"
-            min="0"
-            placeholder="0.00"
+            autoComplete="off"
+            enterKeyHint="done"
+            aria-label={t("Amount in euros")}
+            aria-invalid={!!fieldErrors.amount}
+            aria-describedby={fieldErrors.amount ? "tx-amount-error" : undefined}
+            placeholder={amountToInput(0)}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => { setAmount(e.target.value.replace(/[^\d.,\s]/g, "")); if (fieldErrors.amount) setFieldErrors((f) => ({ ...f, amount: undefined })); }}
             autoFocus
-            className={`w-full text-4xl font-bold bg-transparent outline-none text-center ${
+            className={`w-full min-w-0 text-4xl font-bold tabular-nums bg-transparent outline-none text-center ${
               isExpense ? "text-red-700 dark:text-red-300 placeholder-red-300 dark:placeholder-red-900" : "text-emerald-700 dark:text-emerald-300 placeholder-emerald-300 dark:placeholder-emerald-900"
             }`}
           />
+          {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>€</span>}
         </div>
+        {fieldErrors.amount && (
+          <p id="tx-amount-error" role="alert" className="-mt-3 mb-4 text-base text-center text-red-700 dark:text-red-400">{fieldErrors.amount}</p>
+        )}
 
         {/* Account */}
         {wallets.length > 1 && (
@@ -179,7 +224,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             {filteredCats.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setCatId(c.id)}
+                onClick={() => { setCatId(c.id); if (fieldErrors.category) setFieldErrors((f) => ({ ...f, category: undefined })); }}
                 className={`px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
                   categoryId === c.id
                     ? isExpense
@@ -192,6 +237,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
               </button>
             ))}
           </div>
+          {fieldErrors.category && <p role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">{fieldErrors.category}</p>}
         </div>
 
         {/* Note + Date */}
@@ -220,8 +266,12 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {/* Invoice PDFs in the user's Google Drive (existing transactions only) */}
         {isEdit && tx && <div className="mb-4"><AttachmentsPanel transactionId={tx.id} variant="sheet" /></div>}
 
-        {error && (
-          <p className="text-red-600 dark:text-red-400 text-base text-center mb-3">{error}</p>
+        {error ? (
+          <p role="alert" className="text-red-700 dark:text-red-400 text-base text-center mb-3">{error}</p>
+        ) : !online && (
+          <p role="status" className="text-amber-700 dark:text-amber-400 text-base text-center mb-3">{isEdit || !onQueued
+            ? t("You're offline. Saving will work again once you reconnect.")
+            : t("You're offline. This entry will be kept on this phone and sent when you reconnect.")}</p>
         )}
 
         {/* Save */}

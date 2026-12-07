@@ -7,6 +7,7 @@ import { intlLocale } from "@/lib/i18n/dictionaries";
 import { IconButton } from "@/components/vehicles/shared";
 import TransactionModal, { type TransactionFormData } from "@/components/transactions/TransactionModal";
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
+import { formatMoney } from "@/lib/money";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
@@ -15,7 +16,7 @@ interface Candidate {
   category: string; wallet: { name: string; icon: string } | null; otherDebt: string | null; suggestedRole: DebtRole;
 }
 
-const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const eur = (n: number) => formatMoney(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" });
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 

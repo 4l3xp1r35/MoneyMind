@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface Goal {
   id: string;
   name: string;
@@ -17,7 +17,7 @@ interface Goal {
 const PRESET_COLORS = ["#6366f1","#10b981","#f59e0b","#ef4444","#3b82f6","#8b5cf6","#ec4899","#14b8a6"];
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return formatMoney(n);
 }
 
 function daysLeft(deadline: string) {

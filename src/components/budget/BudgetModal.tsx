@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
+import { formatMoney } from "@/lib/money";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -150,7 +151,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
           {/* Income context */}
           {hasIncome && (
             <p className="text-xs text-slate-400">
-              {t("Last month's income:")}{" "}<span className="font-medium text-slate-600 dark:text-slate-300">€{monthIncome!.toFixed(2)}</span>
+              {t("Last month's income:")}{" "}<span className="font-medium text-slate-600 dark:text-slate-300">{formatMoney(monthIncome!)}</span>
             </p>
           )}
           {!hasIncome && mode === "percent" && (
@@ -204,7 +205,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
             )}
             {mode === "percent" && hasIncome && percent && !isNaN(computedAmount) && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-                {percent}{t("% of €")}{monthIncome!.toFixed(2)} = €{computedAmount.toFixed(2)}
+                {t("{p}% of {income} = {amount}", { p: percent, income: formatMoney(monthIncome!), amount: formatMoney(computedAmount) })}
               </p>
             )}
           </div>

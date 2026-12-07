@@ -1,8 +1,8 @@
 "use client";
 
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
 import { tr } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -30,7 +30,7 @@ const statusStyles = {
 const statusLabel = { ok: "On track", warning: "Approaching", over: "Over budget", unset: "No limit" };
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return formatMoney(n);
 }
 
 export default function BudgetCard({ item, onEdit, onDelete }: Props) {

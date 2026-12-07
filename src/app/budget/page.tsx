@@ -7,6 +7,7 @@ import BudgetPie from "@/components/budget/BudgetPie";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -44,7 +45,7 @@ function nextMonth(m: string) {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return formatMoney(n);
 }
 
 export default function BudgetPage() {

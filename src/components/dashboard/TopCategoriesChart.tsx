@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { useI18n } from "@/components/I18nProvider";
+import { formatMoney } from "@/lib/money";
 
 interface CategoryData {
   name: string;
@@ -69,7 +70,7 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value, name) => [`€${Number(value).toFixed(2)}`, String(name)]}
+                formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
                 contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px" }}
               />
             </PieChart>
@@ -89,7 +90,7 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
                       {expandable && <span className="text-slate-400">{isOpen ? "▾" : "▸"}</span>}
                     </span>
                     <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400 shrink-0">
-                      <span>€{item.amount.toFixed(0)}</span>
+                      <span className="tabular-nums">{formatMoney(item.amount)}</span>
                       <span className="text-slate-400 w-8 text-right">{item.percentage}%</span>
                     </span>
                   </button>
@@ -98,7 +99,7 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
                       {[...item.children].sort((a, b) => b.amount - a.amount).map((c) => (
                         <li key={c.name} className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 py-0.5">
                           <span className="truncate">{c.name}</span>
-                          <span className="tabular-nums">€{c.amount.toFixed(0)}</span>
+                          <span className="tabular-nums">{formatMoney(c.amount)}</span>
                         </li>
                       ))}
                     </ul>

@@ -6,6 +6,7 @@ import { TransferModal } from "./TransferEditor";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 export interface Transaction {
   id: string;
   description: string | null;
@@ -285,7 +286,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-red-500 dark:text-red-400"
                   }`}>
-                    {tx.direction === "INCOME" ? "+" : "-"}€{tx.amount.toFixed(2)}
+                    {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                   </td>
                   <td className="py-3 pr-4 text-xs text-slate-400 whitespace-nowrap">
                     {tx.wallet ? (

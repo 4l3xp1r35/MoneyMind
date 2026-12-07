@@ -259,6 +259,12 @@ The dashboard's headline unit: a 12px-rounded tile washed in a tinted accent (em
 ### Bottom Sheet (mobile signature)
 It rises from the bottom on a blurred black scrim. Surface in light, Night Surface in dark, 24px top corners, a slate-700 pill grabber, a bold 1.125rem title, and at most 90vh with internal scroll. All create and edit flows on phone happen here, not in centred modals.
 
+### Notice (mobile)
+A short message that floats 8px above the bottom bar, inset 16px each side. It is inverted against the page (Night Surface with white text in light theme, Night Ink with slate-900 text in dark), 16px radius, Floating shadow, at least 56px tall. It confirms what just happened ("Deleted “Galp”", "Saved on this phone…") and carries at most one action, an 44px-tall bold **Undo** in Ledger Green (emerald-400 on dark, emerald-700 on light). Plain notices leave after 4s; an Undo notice stays for the 6s undo window.
+
+### Outbox Card (mobile)
+Entries saved while offline sit above the ledger in a Caution Amber wash (amber-50 / amber-950 at 40%), 16px radius, with a heading that says whether they are waiting or sending and a line stating they are not yet in the totals. A refused entry shows its reason in red with **Try again** and **Discard**.
+
 ## Do's and Don'ts
 
 ### Do:

@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
 import { IconButton } from "@/components/vehicles/shared";
 import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
+import { formatMoney } from "@/lib/money";
 
-const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";

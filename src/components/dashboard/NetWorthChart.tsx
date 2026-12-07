@@ -4,13 +4,13 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 
 import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
+import { formatMoney, formatMoneyCompact } from "@/lib/money";
 interface Props {
   data: { month: string; netWorth: number }[];
 }
 
 function formatCurrency(value: number) {
-  if (Math.abs(value) >= 1000) return `€${(value / 1000).toFixed(1)}k`;
-  return `€${value.toFixed(0)}`;
+  return formatMoneyCompact(value);
 }
 
 export default function NetWorthChart({ data }: Props) {
@@ -36,7 +36,7 @@ export default function NetWorthChart({ data }: Props) {
             <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
             <YAxis tickFormatter={formatCurrency} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={46} />
             <Tooltip
-              formatter={(v) => [`€${Number(v).toFixed(2)}`, tr("Net Worth")]}
+              formatter={(v) => [formatMoney(Number(v)), tr("Net Worth")]}
               contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px" }}
             />
             <Area type="monotone" dataKey="netWorth" stroke="#10b981" strokeWidth={2.5} fill="url(#nwGrad)" dot={false} activeDot={{ r: 4 }} />

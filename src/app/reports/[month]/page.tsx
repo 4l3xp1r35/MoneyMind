@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface ReportData {
   currentMonth: { income: number; expenses: number; savings: number; savingsRate: number };
   topCategories: { name: string; amount: number; percentage: number }[];
@@ -14,7 +15,7 @@ interface BudgetItem { categoryName: string; limit: number | null; spent: number
 interface Holding { symbol: string; name: string; assetClass: string; quantity: number; avgCost: number }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);
+  return formatMoney(n);
 }
 function monthLabel(m: string) {
   const [y, mo] = m.split("-").map(Number);

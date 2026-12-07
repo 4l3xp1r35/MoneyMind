@@ -14,6 +14,7 @@ import {
 
 import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
+import { formatMoney, formatMoneyCompact } from "@/lib/money";
 interface MonthData {
   month: string;
   income: number;
@@ -26,8 +27,7 @@ interface Props {
 }
 
 function formatCurrency(value: number) {
-  if (Math.abs(value) >= 1000) return `€${(value / 1000).toFixed(1)}k`;
-  return `€${value.toFixed(0)}`;
+  return formatMoneyCompact(value);
 }
 
 export default function IncomeExpenseChart({ data }: Props) {
@@ -72,7 +72,7 @@ export default function IncomeExpenseChart({ data }: Props) {
             />
             <Tooltip
               formatter={(value, name) => [
-                `€${Number(value).toFixed(2)}`,
+                formatMoney(Number(value)),
                 tr(name === "income" ? "Income" : name === "expenses" ? "Expenses" : "Savings"),
               ]}
               contentStyle={{

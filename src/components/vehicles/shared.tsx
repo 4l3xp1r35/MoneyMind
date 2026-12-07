@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 
 export type Energy = "ELECTRIC" | "GASOLINE" | "DIESEL" | "LPG" | "HYBRID";
 
@@ -26,7 +27,7 @@ export const ENERGY_META: Record<Energy, { label: string; icon: string; charging
   HYBRID:   { label: "Plug-in hybrid", icon: "🔌", charging: true, fuel: true },
 };
 
-export const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);
+export const eur = (n: number) => formatMoney(n);
 export const num = (n: number, d = 2) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: d }).format(n);
 export const kwh = (n: number) => `${num(n)} kWh`;
 export const liters = (n: number) => `${num(n)} L`;

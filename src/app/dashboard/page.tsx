@@ -14,6 +14,7 @@ import SetupChecklist from "@/components/onboarding/SetupChecklist";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 const CLASS_META: Record<string, { label: string; color: string }> = {
   CRYPTO:    { label: "Crypto",    color: "#f7a600" },
   STOCK:     { label: "Stock",     color: "#6366f1" },
@@ -45,7 +46,7 @@ interface Holding {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);
+  return formatMoney(n);
 }
 function monthLabel(d: Date) {
   return d.toLocaleString(intlLocale(), { month: "long", year: "numeric" });

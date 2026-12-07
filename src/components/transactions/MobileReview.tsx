@@ -9,6 +9,7 @@ import {
   hasCategory, isLinked, isManualTransfer, isTransferRow, suggestRulePattern, syncPairs,
   type Category, type ReviewRow, type Wallet,
 } from "@/lib/importReview";
+import { formatMoney } from "@/lib/money";
 
 /**
  * Mobile review step of the statement import: a bank-app style feed grouped by day,
@@ -72,7 +73,7 @@ const colorFor = (id: string) => AVATAR_COLORS[[...id].reduce((h, c) => (h * 31 
 
 const suggestPattern = suggestRulePattern;
 
-const money = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+const money = (n: number) => formatMoney(n);
 const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : 0; };
 
 // ── small building blocks ───────────────────────────────────────────────────

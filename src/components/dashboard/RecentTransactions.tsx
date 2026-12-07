@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { formatMoney } from "@/lib/money";
 interface Transaction {
   id: string;
   description: string;
@@ -64,7 +65,7 @@ export default function RecentTransactions({ transactions }: Props) {
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-red-500 dark:text-red-400"
                 }`}>
-                  {tx.direction === "INCOME" ? "+" : "-"}€{tx.amount.toFixed(2)}
+                  {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                 </td>
               </tr>
             ))}

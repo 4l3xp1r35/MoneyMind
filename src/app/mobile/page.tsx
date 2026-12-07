@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import TransactionSheet, { type SheetMode } from "@/components/mobile/TransactionSheet";
 import TransferEditor from "@/components/transactions/TransferEditor";
 import { useSession, signIn } from "next-auth/react";
@@ -14,6 +14,9 @@ import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthS
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { tr } from "@/lib/i18n/dictionaries";
+import { dateFromKey, formatMoney, localDateKey } from "@/lib/money";
+import { useOnline } from "@/hooks/useOnline";
+import { OUTBOX_EVENT, flushOutbox, readOutbox, removeFromOutbox, retryOutboxEntry, type OutboxEntry } from "@/lib/outbox";
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Category {
   id: string;
@@ -43,6 +46,8 @@ interface Transaction {
 }
 
 const WALLET_FILTER_KEY = "mm.mobile.wallet";
+/** How long a deleted transaction can be brought back before the delete is sent */
+const UNDO_MS = 6000;
 
 interface MonthPoint {
   key: string;   // "YYYY-MM"
@@ -53,8 +58,9 @@ interface MonthPoint {
 
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-function formatDateLabel(iso: string) {
-  const d = new Date(iso);
+function formatDateLabel(key: string) {
+  // A local calendar day: new Date("YYYY-MM-DD") would be UTC midnight, i.e. the day before west of UTC
+  const d = dateFromKey(key);
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
@@ -74,10 +80,10 @@ function groupByDate(txs: Transaction[]) {
 
 // ── Mini Chart ─────────────────────────────────────────────────────────────────
 /** Last 6 months on the home screen; tapping it opens the 12-month detail. */
-function MiniChart({ data, loading, selected, onOpen }: { data: MonthPoint[]; loading: boolean; selected: string; onOpen: () => void }) {
+function MiniChart({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
   const { t } = useI18n();
   const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
-  const clickable = !loading && !isEmpty;
+  const clickable = !loading && !failed && !isEmpty;
   return (
     <div role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined}
       onClick={clickable ? onOpen : undefined} onKeyDown={(e) => { if (clickable && (e.key === "Enter" || e.key === " ")) onOpen(); }}
@@ -91,6 +97,12 @@ function MiniChart({ data, loading, selected, onOpen }: { data: MonthPoint[]; lo
       </div>
       {loading ? (
         <div className="h-44 rounded-xl bg-slate-200/60 dark:bg-slate-800 animate-pulse mb-2" />
+      ) : failed ? (
+        <div className="h-44 flex flex-col items-center justify-center gap-3 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t("Couldn't load the chart.")}</p>
+          <button onClick={(e) => { e.stopPropagation(); onRetry(); }}
+            className="min-h-11 px-4 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">{t("Try again")}</button>
+        </div>
       ) : isEmpty ? (
         <div className="h-44 flex items-center justify-center text-sm text-slate-400 dark:text-slate-600">{t("No data yet")}</div>
       ) : (
@@ -114,7 +126,7 @@ function MiniChart({ data, loading, selected, onOpen }: { data: MonthPoint[]; lo
 /** 12-month detail: totals, a bigger chart and a row per month (tap a bar or row to open that month). */
 function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoint[]; selected: string; onPick: (key: string) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  const eur = (n: number) => formatMoney(n);
   const income = data.reduce((n, d) => n + d.income, 0);
   const expenses = data.reduce((n, d) => n + d.expenses, 0);
   const active = data.filter((d) => d.income || d.expenses);
@@ -165,10 +177,10 @@ function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoin
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(d.key)}</p>
                     <p className="text-sm tabular-nums">
-                      <span className="text-emerald-600 dark:text-emerald-400">+{eur(d.income)}</span> <span className="text-slate-400 dark:text-slate-600">·</span> <span className="text-red-600 dark:text-red-400">−{eur(d.expenses)}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{formatMoney(d.income, { sign: "always" })}</span> <span className="text-slate-400 dark:text-slate-600">·</span> <span className="text-red-600 dark:text-red-400">{formatMoney(-d.expenses)}</span>
                     </p>
                   </div>
-                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600 dark:text-red-400"}`}>{bal >= 0 ? "+" : "−"}{eur(Math.abs(bal))}</p>
+                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-600 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
                   <span className="text-xl text-slate-400 dark:text-slate-600">›</span>
                 </button>
               </li>
@@ -194,6 +206,20 @@ export default function MobilePage() {
   const [chart, setChart]               = useState<MonthPoint[]>([]); // last 12 months (the home chart shows 6)
   const [chartDetail, setChartDetail]   = useState(false);
   const [chartLoading, setChartLoading] = useState(true);
+  const [chartFailed, setChartFailed]   = useState(false);
+  // Why the list couldn't load: shown instead of a misleading "no transactions"
+  const [loadError, setLoadError]       = useState<null | "offline" | "failed">(null);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
+  const [deleteError, setDeleteError]   = useState("");
+  const online = useOnline();
+  // Delete with undo: the row disappears at once, the request goes out after UNDO_MS
+  const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
+  const pendingRef = useRef<{ tx: Transaction; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // Short message above the bottom bar (with Undo while a delete is pending)
+  const [notice, setNotice] = useState<{ text: string; undo?: boolean } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // New entries saved on this phone while offline, waiting to be sent
+  const [outbox, setOutbox] = useState<OutboxEntry[]>([]);
   const [month, setMonth]               = useState(currentMonthKey);
   const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
   const [page, setPage]                 = useState(1);
@@ -229,7 +255,7 @@ export default function MobilePage() {
     const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
     const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}`;
     const res = await fetch(`/api/transactions?${scope}&limit=${PAGE_SIZE}&page=${p}${wq}`);
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`transactions ${res.status}`);
     return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
   }, [walletFilter, query]);
 
@@ -237,6 +263,8 @@ export default function MobilePage() {
     setLoading(true);
     try {
       const [data, catRes, walletRes] = await Promise.all([fetchPage(month, 1), fetch("/api/category"), fetch("/api/wallets")]);
+      // Accounts and categories are needed to add entries, so their failure is a load failure too
+      if (!walletRes.ok || !catRes.ok) throw new Error("accounts/categories");
       if (walletRes.ok) {
         const list: Wallet[] = (await walletRes.json()).wallets ?? [];
         setWallets(list);
@@ -251,6 +279,10 @@ export default function MobilePage() {
         setPage(1);
       }
       if (catRes.ok) setCategories(await catRes.json());
+      setLoadError(null);
+      setLoadMoreFailed(false);
+    } catch {
+      setLoadError(navigator.onLine ? "failed" : "offline");
     } finally {
       setLoading(false);
     }
@@ -258,9 +290,12 @@ export default function MobilePage() {
 
   async function loadMore() {
     setLoadingMore(true);
+    setLoadMoreFailed(false);
     try {
       const data = await fetchPage(month, page + 1);
       if (data) { setTransactions((txs) => [...txs, ...(data.transactions ?? [])]); setPage(page + 1); }
+    } catch {
+      setLoadMoreFailed(true);
     } finally { setLoadingMore(false); }
   }
 
@@ -271,14 +306,18 @@ export default function MobilePage() {
   }
 
   const loadChart = useCallback(async () => {
+    setChartLoading(true);
     try {
       const res = await fetch("/api/dashboard");
+      setChartFailed(!res.ok);
       if (res.ok) {
         const json = await res.json();
         const months: Omit<MonthPoint, "key">[] = (json.monthlyChart ?? []).slice(-12);
         const keys = recentMonthKeys(months.length);
         setChart(months.map(({ month, income, expenses }, i) => ({ key: keys[i], month, income, expenses })));
       }
+    } catch {
+      setChartFailed(true);
     } finally {
       setChartLoading(false);
     }
@@ -292,17 +331,118 @@ export default function MobilePage() {
     if (status === "authenticated") loadChart();
   }, [status, loadChart]);
 
-  async function handleDelete(id: string) {
-    setDeleting(true);
-    try {
-      await fetch(`/api/transactions/${id}`, { method: "DELETE" });
-      setDeleteId(null);
-      load();
-      loadChart();
-    } finally {
-      setDeleting(false);
-    }
+  // Back online after a failed load → fetch again without making the user ask
+  useEffect(() => {
+    if (online && status === "authenticated" && loadError) { load(); loadChart(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  function showNotice(text: string, undo = false) {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setNotice({ text, undo });
+    noticeTimer.current = undo ? null : setTimeout(() => setNotice(null), 4000);
   }
+
+  /** Sends a delete; on failure the row comes back with a message. */
+  async function sendDelete(tx: Transaction) {
+    try {
+      const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
+      // 404: already gone (e.g. deleted on another device), which is the outcome the user wanted
+      if (!res.ok && res.status !== 404) {
+        showNotice(res.status === 401 ? t("Your session has expired. Sign in again to delete.") : t("Couldn't delete “{name}”. It's back in the list.", { name: tx.description ?? tx.category.name }));
+      }
+    } catch {
+      showNotice(t("Couldn't reach MoneyMind, so “{name}” wasn't deleted. Try again when you're online.", { name: tx.description ?? tx.category.name }));
+    }
+    load();
+    loadChart();
+  }
+
+  /** Sends a pending delete now (another delete started, or the user is leaving the page). */
+  function commitPendingDelete() {
+    const p = pendingRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendingRef.current = null;
+    setPendingDelete(null);
+    void sendDelete(p.tx);
+  }
+
+  function undoDelete() {
+    const p = pendingRef.current;
+    if (p) clearTimeout(p.timer);
+    pendingRef.current = null;
+    setPendingDelete(null);
+    setNotice(null);
+  }
+
+  async function handleDelete(id: string) {
+    const tx = transactions.find((x) => x.id === id);
+    if (!tx) return;
+    setDeleteError("");
+    // Transfers have two sides; they are deleted at once, without undo
+    if (tx.isTransfer) {
+      if (!navigator.onLine) { setDeleteError(t("You're offline. Delete again when you're back online.")); return; }
+      setDeleting(true);
+      try {
+        const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
+        if (!res.ok && res.status !== 404) {
+          setDeleteError(res.status === 401 ? t("Your session has expired. Sign in again to delete.") : t("Couldn't delete this transaction. Try again."));
+          return;
+        }
+        setDeleteId(null);
+        load();
+        loadChart();
+      } catch {
+        setDeleteError(t("Couldn't reach MoneyMind. Check your connection and try again."));
+      } finally {
+        setDeleting(false);
+      }
+      return;
+    }
+    if (!navigator.onLine) { setDeleteError(t("You're offline. Delete again when you're back online.")); return; }
+    commitPendingDelete();
+    setDeleteId(null);
+    const timer = setTimeout(() => { pendingRef.current = null; setPendingDelete(null); setNotice(null); void sendDelete(tx); }, UNDO_MS);
+    pendingRef.current = { tx, timer };
+    setPendingDelete(tx);
+    showNotice(t("Deleted “{name}”", { name: tx.description ?? tx.category.name }), true);
+  }
+
+  // Leaving the page (or the app going to the background) sends a pending delete right away
+  useEffect(() => {
+    const flush = () => {
+      const p = pendingRef.current;
+      if (!p) return;
+      clearTimeout(p.timer);
+      pendingRef.current = null;
+      void fetch(`/api/transactions/${p.tx.id}`, { method: "DELETE", keepalive: true });
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); flush(); };
+  }, []);
+
+  // Entries waiting on this phone; when one is sent, reload so it appears in the list and totals
+  useEffect(() => {
+    let waiting = readOutbox().filter((e) => !e.error).length;
+    setOutbox(readOutbox());
+    const onChange = () => {
+      const list = readOutbox();
+      const nowWaiting = list.filter((e) => !e.error).length;
+      setOutbox(list);
+      if (nowWaiting < waiting && status === "authenticated") {
+        load();
+        loadChart();
+        if (nowWaiting === 0) showNotice(t("Entries saved offline have been sent."));
+      }
+      waiting = nowWaiting;
+    };
+    window.addEventListener(OUTBOX_EVENT, onChange);
+    return () => window.removeEventListener(OUTBOX_EVENT, onChange);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, load, loadChart]);
 
   // ── not logged in ────────────────────────────────────────────────────────────
   if (status === "unauthenticated") {
@@ -331,20 +471,28 @@ export default function MobilePage() {
 
   // ── month summary ────────────────────────────────────────────────────────────
   const isCurrentMonth = month === currentMonthKey();
-  const income  = summary.income;
-  const expense = summary.expenses;
+  // A delete waiting for its undo window is already out of the list and the totals
+  const pendingAmt = pendingDelete && !pendingDelete.isTransfer ? pendingDelete.amount : 0;
+  const income  = summary.income - (pendingDelete?.direction === "INCOME" ? pendingAmt : 0);
+  const expense = summary.expenses - (pendingDelete?.direction === "EXPENSE" ? pendingAmt : 0);
   const balance = income - expense;
   // New entries default to today, or to the last day of the month being viewed
   const defaultDate = isCurrentMonth
-    ? new Date().toISOString().slice(0, 10)
+    ? localDateKey()
     : (() => { const [y, m] = month.split("-").map(Number); return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; })();
 
-  const activeWallet = wallets.find((w) => w.id === walletFilter) ?? null;
-  const totalBalance = wallets.reduce((s, w) => s + w.balance, 0);
-  const defaultWallet = wallets.find((w) => w.isDefault) ?? wallets[0];
-  const eur = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR" }).format(n);
+  const rawDefaultWallet = wallets.find((w) => w.isDefault) ?? wallets[0];
+  const pendingWalletId = pendingDelete ? pendingDelete.wallet?.id ?? rawDefaultWallet?.id : undefined;
+  const shownWallets = pendingAmt
+    ? wallets.map((w) => w.id === pendingWalletId ? { ...w, balance: w.balance + (pendingDelete!.direction === "INCOME" ? -pendingAmt : pendingAmt) } : w)
+    : wallets;
+  const activeWallet = shownWallets.find((w) => w.id === walletFilter) ?? null;
+  const totalBalance = shownWallets.reduce((s, w) => s + w.balance, 0);
+  const defaultWallet = shownWallets.find((w) => w.isDefault) ?? shownWallets[0];
+  const eur = (n: number) => formatMoney(n);
 
-  const grouped = groupByDate(transactions);
+  const visibleTransactions = pendingDelete ? transactions.filter((x) => x.id !== pendingDelete.id) : transactions;
+  const grouped = groupByDate(visibleTransactions);
   const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
 
   return (
@@ -357,6 +505,11 @@ export default function MobilePage() {
         className="bg-white dark:bg-slate-900 px-5 pt-4 pb-5"
         style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}
       >
+        {!online && (
+          <p role="status" className="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-sm font-medium text-amber-800 dark:text-amber-300">
+            {t("You're offline. You can look around, but new entries can't be saved until you reconnect.")}
+          </p>
+        )}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <span className="text-2xl">💰</span>
@@ -406,7 +559,7 @@ export default function MobilePage() {
             {query && !loading && (
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 px-1">
                 {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
-                {" · "}<span className="text-emerald-600 dark:text-emerald-400">+€{income.toFixed(2)}</span>{" · "}<span className="text-red-600 dark:text-red-400">−€{expense.toFixed(2)}</span>
+                {" · "}<span className="text-emerald-600 dark:text-emerald-400">{formatMoney(income, { sign: "always" })}</span>{" · "}<span className="text-red-600 dark:text-red-400">{formatMoney(-expense)}</span>
               </p>
             )}
           </div>
@@ -424,16 +577,16 @@ export default function MobilePage() {
             {isCurrentMonth ? t("Balance this month") : t("Balance in {month}", { month: formatMonth(month) })}
           </p>
           <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-            {balance >= 0 ? "+" : ""}€{Math.abs(balance).toFixed(2)}
+            {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
           </p>
           <div className="flex gap-4 mt-3">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Income")}</p>
-              <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+€{income.toFixed(2)}</p>
+              <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{loadError ? "—" : formatMoney(income, { sign: "always" })}</p>
             </div>
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Expenses")}</p>
-              <p className="text-base font-semibold text-red-600 dark:text-red-400 tabular-nums">−€{expense.toFixed(2)}</p>
+              <p className="text-base font-semibold text-red-600 dark:text-red-400 tabular-nums">{loadError ? "—" : formatMoney(-expense)}</p>
             </div>
           </div>
         </div>
@@ -441,7 +594,7 @@ export default function MobilePage() {
       </div>
 
       {/* ── Chart ── */}
-      {!query && <MiniChart data={chart.slice(-6)} loading={chartLoading} selected={month} onOpen={() => setChartDetail(true)} />}
+      {!query && <MiniChart data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />}
       {chartDetail && (
         <ChartDetailSheet data={chart} selected={month} onClose={() => setChartDetail(false)}
           onPick={(m) => { setChartDetail(false); changeMonth(m); }} />
@@ -449,13 +602,60 @@ export default function MobilePage() {
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-4">
+        {outbox.length > 0 && !query && (
+          <section aria-labelledby="outbox-title" className="mb-5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3">
+            <h2 id="outbox-title" className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              {online ? t("Sending entries saved on this phone…") : t("Saved on this phone, waiting for a connection")}
+            </h2>
+            <p className="text-sm text-amber-800 dark:text-amber-300/90">{t("Not yet included in the totals above.")}</p>
+            <ul className="mt-2 divide-y divide-amber-200/70 dark:divide-amber-900/60">
+              {outbox.map((e) => (
+                <li key={e.id} className="py-2.5">
+                  <div className="flex items-baseline gap-3">
+                    <p className="flex-1 min-w-0 truncate text-base font-medium text-slate-900 dark:text-slate-100">
+                      {e.payload.description || e.categoryName}
+                      <span className="block text-sm font-normal text-slate-600 dark:text-slate-400 truncate">{e.categoryName} · {formatDateLabel(e.payload.occurredAt)}</span>
+                    </p>
+                    <p className={`shrink-0 text-base font-bold tabular-nums ${e.payload.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+                      {formatMoney(e.payload.direction === "INCOME" ? e.payload.amount : -e.payload.amount, { sign: "always" })}
+                    </p>
+                  </div>
+                  {e.error && (
+                    <div className="mt-2">
+                      <p role="alert" className="text-sm text-red-700 dark:text-red-400">{e.error}</p>
+                      <div className="mt-2 flex gap-2">
+                        <button onClick={() => { retryOutboxEntry(e.id); void flushOutbox({ refused: t("The server didn't accept this entry. Its account or category may have been deleted.") }); }}
+                          className="min-h-11 px-4 rounded-xl bg-white dark:bg-slate-900 text-sm font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">{t("Try again")}</button>
+                        <button onClick={() => removeFromOutbox(e.id)}
+                          className="min-h-11 px-4 rounded-xl text-sm font-semibold text-red-700 dark:text-red-400 active:bg-red-100 dark:active:bg-red-950/50">{t("Discard")}</button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {loading ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-14 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />
             ))}
           </div>
-        ) : transactions.length === 0 ? (
+        ) : loadError ? (
+          <div role="alert" className="text-center py-16 px-4">
+            <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              {loadError === "offline" ? t("You're offline") : t("Couldn't load your transactions")}
+            </p>
+            <p className="text-base text-slate-600 dark:text-slate-400 mt-1">
+              {loadError === "offline" ? t("They'll load as soon as you reconnect.") : t("Your data is safe. This is a connection or server problem.")}
+            </p>
+            <button onClick={() => { load(); loadChart(); }}
+              className="mt-5 min-h-12 px-6 rounded-xl bg-white dark:bg-slate-900 text-base font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">
+              {t("Try again")}
+            </button>
+          </div>
+        ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-4xl mb-3">💸</div>
             <p className="text-slate-500 dark:text-slate-500 text-base">
@@ -518,7 +718,7 @@ export default function MobilePage() {
                         <p className={`text-base font-bold tabular-nums shrink-0 ${
                           tx.isTransfer ? "text-slate-700 dark:text-slate-300" : tx.direction === "INCOME" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
                         }`}>
-                          {tx.direction === "INCOME" ? "+" : "−"}€{tx.amount.toFixed(2)}
+                          {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                         </p>
 
                         {/* Delete button */}
@@ -526,6 +726,7 @@ export default function MobilePage() {
                           onClick={(e) => {
                             e.stopPropagation();
                             setDeleteId(deleteId === tx.id ? null : tx.id);
+                            setDeleteError("");
                           }}
                           className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400"
                         >
@@ -536,6 +737,9 @@ export default function MobilePage() {
                       </div>
 
                       {/* Delete confirm */}
+                      {deleteId === tx.id && deleteError && (
+                        <p role="alert" className="mt-1 px-2 text-base text-red-700 dark:text-red-400">{deleteError}</p>
+                      )}
                       {deleteId === tx.id && (
                         <div className="flex gap-2 mt-1 px-1">
                           <button
@@ -564,7 +768,21 @@ export default function MobilePage() {
                 disabled={loadingMore}
                 className="w-full py-3 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800 disabled:opacity-50"
               >
-                {loadingMore ? t("Loading…") : t("Load more")}
+                {loadingMore ? t("Loading…") : loadMoreFailed ? t("Couldn't load more. Try again") : t("Load more")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Notice above the bottom bar ── */}
+      <div aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(10.5rem + env(safe-area-inset-bottom))" }}>
+        {notice && (
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-14 shadow-xl">
+            <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900 line-clamp-2">{notice.text}</p>
+            {notice.undo && pendingDelete && (
+              <button onClick={undoDelete} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
+                {t("Undo")}
               </button>
             )}
           </div>
@@ -601,6 +819,7 @@ export default function MobilePage() {
           defaultWalletId={walletFilter || defaultWallet?.id || ""}
           onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); load(); loadChart(); }}
+          onQueued={() => { setSheet(null); showNotice(t("Saved on this phone. It will be sent when you're back online.")); }}
         />
       )}
 
@@ -622,7 +841,7 @@ export default function MobilePage() {
             <div className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-4" />
             <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-3">{t("Show transactions from")}</p>
             <div className="space-y-2">
-              {[{ id: "", icon: "🏦", name: t("All accounts"), balance: totalBalance }, ...wallets].map((w) => {
+              {[{ id: "", icon: "🏦", name: t("All accounts"), balance: totalBalance }, ...shownWallets].map((w) => {
                 const active = walletFilter === w.id;
                 return (
                   <button key={w.id || "all"} onClick={() => chooseWallet(w.id)}

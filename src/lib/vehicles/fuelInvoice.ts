@@ -12,8 +12,44 @@ export interface FuelInvoice {
   station: string | null;
 }
 
-const FUEL_WORDS = /gas[oó]leo|gasolina|diesel|gpl\b|auto ?g[aá]s|combust[ií]vel|adblue|sem chumbo|s\/chumbo|evologic|hi-?energy|ultimate|efitec|optimum|\bG-?95\b|\b95\b octanas|unleaded/i;
-const FUEL_TYPE_RE = /(gas[oó]leo|gasolina(?: \d{2,3})?|diesel|gpl(?: auto)?|sem chumbo(?: \d{2,3})?|adblue)/i;
+// "GASOL95", "GASOLEO" and "COMBUSTIVEIS" are how pump receipts abbreviate and spell these
+const FUEL_WORDS = /gas[oó]l|diesel|gpl\b|auto ?g[aá]s|combust[ií]ve(?:l|is)\b|adblue|sem chumbo|s\/chumbo|evologic|hi-?energy|ultimate|efitec|optimum|\bG-?95\b|\b95\b octanas|unleaded/i;
+
+/** OCR on thermal receipts reads O as 0 inside words ("GAS0LE0"): fix it for word matching only. */
+function wordsOnly(text: string): string {
+  return text.replace(/(?<=[A-Za-zÀ-ÿ])0|0(?=[A-Za-zÀ-ÿ])/g, "O");
+}
+
+/** A readable fuel name from receipt wording ("GASOLEO" → "Gasóleo", "GASOL95" → "Gasolina 95"). */
+function fuelTypeOf(words: string): string | null {
+  const petrol = words.match(/gasol(?:ina)?\s*\D?\s*\d*?(95|98|100)\b|sem chumbo\s*(95|98)/i);
+  if (petrol) return `Gasolina ${petrol[1] ?? petrol[2]}`;
+  if (/gas[oó]leo|diesel/i.test(words)) return "Gasóleo";
+  if (/gasolina|sem chumbo|unleaded/i.test(words)) return "Gasolina";
+  if (/gpl|auto ?g[aá]s/i.test(words)) return "GPL";
+  if (/adblue/i.test(words)) return "AdBlue";
+  return null;
+}
+
+/**
+ * The article line of a pump receipt: "19.71 041386 02 GASOLEO 2.029 40.00" (litres, code, article,
+ * price/L, value). No units are printed, so it is recognised by its arithmetic: three decimal numbers
+ * where litres × price ≈ value. Lines that name a fuel are tried first.
+ */
+function articleLine(text: string, words: string): { liters: number; price: number; value: number } | null {
+  const raw = text.split("\n"), named = words.split("\n");
+  const order = raw.map((_, i) => i).sort((a, b) => Number(FUEL_WORDS.test(named[b] ?? "")) - Number(FUEL_WORDS.test(named[a] ?? "")));
+  for (const i of order) {
+    const nums = [...raw[i].matchAll(/(?<![\d.,])\d{1,4}[.,]\d{2,3}(?![\d.,])/g)].map((m) => parseLocaleNumber(m[0])).filter((n): n is number => n !== null);
+    for (let a = 0; a < nums.length; a++) for (let b = 0; b < nums.length; b++) for (let c = 0; c < nums.length; c++) {
+      if (a === b || b === c || a === c) continue;
+      const [liters, price, value] = [nums[a], nums[b], nums[c]];
+      if (liters < 0.5 || liters > 500 || price < 0.3 || price > 5 || value < 0.5 || value > 5000) continue;
+      if (Math.abs(liters * price - value) <= Math.max(0.02, value * 0.01)) return { liters, price, value };
+    }
+  }
+  return null;
+}
 const STATIONS = ["Galp", "BP", "Repsol", "Prio", "Cepsa", "Moeve", "Shell", "Q8", "Alves Bandeira", "Intermarché", "Intermarche", "Leclerc", "Jumbo", "Auchan", "Continente", "Pingo Doce", "Petroprix", "Plenergy", "OZ Energia", "Tfuel"];
 
 /** "1.234,56" / "1,689" / "35.52" / "1 234,56" → number */
@@ -56,7 +92,8 @@ function parseDate(text: string): string | null {
 /** Returns null when the text doesn't look like a fuel invoice at all. */
 export function parseFuelInvoiceText(raw: string): FuelInvoice | null {
   const text = raw.replace(/ /g, " ").replace(/[ \t]+/g, " ");
-  if (!FUEL_WORDS.test(text)) return null;
+  const words = wordsOnly(text);
+  if (!FUEL_WORDS.test(words)) return null;
 
   let liters = firstMatch(text, [
     new RegExp(String.raw`(${NUM})\s*(?:L|Lt|Lts|Ltr|Litros?)\b(?!\s*\/)`, "gi"),
@@ -68,13 +105,21 @@ export function parseFuelInvoiceText(raw: string): FuelInvoice | null {
     new RegExp(String.raw`(?:Pre[cç]o\s*(?:\/\s*L|unit[aá]rio|por litro|unit\.?)|P\.\s*Unit\.?)\s*[:\-]?\s*(?:€\s*)?(\d[.,]\d{2,4})`, "gi"),
   ], 0.3, 5);
 
-  // Prefer explicit totals; take the largest plausible one (sub-totals before VAT are smaller)
+  // Pump receipts: litres and price only appear as columns of the article line
+  const article = articleLine(text, words);
+  if (article) {
+    liters ??= article.liters;
+    pricePerLiter ??= article.price;
+  }
+
+  // Prefer explicit totals; take the largest plausible one (sub-totals before VAT are smaller).
+  // "TOTAL A PAGAR: EUR 40.00" puts the currency after the colon.
   const totals: number[] = [];
-  for (const m of text.matchAll(new RegExp(String.raw`Total(?:\s*(?:a\s*pagar|documento|geral|c\/\s*IVA|com\s*IVA|EUR|€))*\s*[:\-]?\s*(?:€\s*)?(${NUM})`, "gi"))) {
+  for (const m of text.matchAll(new RegExp(String.raw`Total(?:\s*(?:a\s*pagar|documento|geral|c\/\s*IVA|com\s*IVA|EUR|€))*\s*[:\-]?\s*(?:(?:€|EUR)\s*)?(${NUM})`, "gi"))) {
     const n = parseLocaleNumber(m[1]);
     if (n !== null && n > 0 && n <= 5000) totals.push(n);
   }
-  let totalCost = totals.length ? Math.max(...totals) : null;
+  let totalCost = totals.length ? Math.max(...totals) : article?.value ?? null;
 
   // Fill the third value from the other two
   if (totalCost === null && liters !== null && pricePerLiter !== null) totalCost = Math.round(liters * pricePerLiter * 100) / 100;
@@ -84,8 +129,8 @@ export function parseFuelInvoiceText(raw: string): FuelInvoice | null {
   if (liters === null && totalCost === null) return null;
 
   // Short names need word boundaries ("BP"); longer ones may come glued to other words from OCR ("GALPENERGIA")
-  const station = STATIONS.find((s) => new RegExp(s.length <= 3 ? String.raw`\b${s}\b` : s, "i").test(text)) ?? null;
-  const fuelType = text.match(FUEL_TYPE_RE)?.[1] ?? null;
+  const station = STATIONS.find((s) => new RegExp(s.length <= 3 ? String.raw`\b${s}\b` : s, "i").test(words)) ?? null;
+  const fuelType = fuelTypeOf(words);
 
   return { date: parseDate(text), liters, totalCost, pricePerLiter, fuelType, station };
 }

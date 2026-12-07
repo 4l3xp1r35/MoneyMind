@@ -5,11 +5,14 @@ import TransactionSheet, { type SavedInfo, type SheetMode } from "@/components/m
 import TransferEditor from "@/components/transactions/TransferEditor";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
-import { BarChart, Bar, Cell, XAxis, ResponsiveContainer } from "recharts";
+import dynamic from "next/dynamic";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
 import Sheet from "@/components/mobile/Sheet";
 import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
+import type { MonthPoint } from "@/components/mobile/ChartDetailSheet";
+// The 12-month sheet carries the chart library; it loads only when opened
+const ChartDetailSheet = dynamic(() => import("@/components/mobile/ChartDetailSheet"), { ssr: false });
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -49,13 +52,6 @@ const WALLET_FILTER_KEY = "mm.mobile.wallet";
 /** How long a deleted transaction can be brought back before the delete is sent */
 const UNDO_MS = 6000;
 
-interface MonthPoint {
-  key: string;   // "YYYY-MM"
-  month: string; // label
-  income: number;
-  expenses: number;
-}
-
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function formatDateLabel(key: string) {
@@ -78,124 +74,49 @@ function groupByDate(txs: Transaction[]) {
   return map;
 }
 
-// ── Mini Chart ─────────────────────────────────────────────────────────────────
-/** Last 6 months on the home screen; tapping it opens the 12-month detail. */
-function MiniChart({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
+// ── Sparkline ──────────────────────────────────────────────────────────────────
+/**
+ * The last 6 months as paired bars inside the balance card (the viewed month at full strength);
+ * tapping it opens the 12-month detail. Plain elements, no chart library.
+ */
+function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
   const { t } = useI18n();
-  const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
-  const clickable = !loading && !failed && !isEmpty;
+  if (loading) return <div aria-hidden className="shrink-0 w-24 h-16 rounded-xl bg-slate-300/50 dark:bg-slate-700/60 animate-pulse motion-reduce:animate-none" />;
+  if (failed) {
+    return (
+      <button type="button" onClick={onRetry}
+        className="shrink-0 min-h-11 px-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+        {t("Chart unavailable. Retry")}
+      </button>
+    );
+  }
+  if (data.every((d) => !d.income && !d.expenses)) return null;
+  const max = Math.max(...data.flatMap((d) => [d.income, d.expenses]));
+  const pct = (n: number) => `${Math.max(n > 0 ? 8 : 3, (n / max) * 100)}%`;
+  const sel = data.find((d) => d.key === selected);
+  const label = sel
+    ? t("Open the last 12 months. {month}: income {income}, expenses {expenses}.", { month: formatMonth(sel.key), income: formatMoney(sel.income), expenses: formatMoney(sel.expenses) })
+    : t("Open the last 12 months");
   return (
-    <div role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined}
-      onClick={clickable ? onOpen : undefined} onKeyDown={(e) => { if (clickable && (e.key === "Enter" || e.key === " ")) onOpen(); }}
-      className="mx-4 mt-4 bg-white dark:bg-slate-900 rounded-2xl px-4 pt-4 pb-2 select-none [-webkit-tap-highlight-color:transparent] active:bg-slate-200/60 dark:active:bg-slate-800/80 focus:outline-none">
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t("Last 6 months")}</p>
-        <div className="flex gap-3 text-xs text-slate-500 dark:text-slate-500">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />{t("Income")}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />{t("Expenses")}</span>
-        </div>
-      </div>
-      {loading ? (
-        <div className="h-44 rounded-xl bg-slate-200/60 dark:bg-slate-800 animate-pulse mb-2" />
-      ) : failed ? (
-        <div className="h-44 flex flex-col items-center justify-center gap-3 text-center">
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("Couldn't load the chart.")}</p>
-          <button onClick={(e) => { e.stopPropagation(); onRetry(); }}
-            className="min-h-11 px-4 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">{t("Try again")}</button>
-        </div>
-      ) : isEmpty ? (
-        <div className="h-44 flex items-center justify-center text-sm text-slate-400 dark:text-slate-600">{t("No data yet")}</div>
-      ) : (
-        <ResponsiveContainer width="100%" height={144}>
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barGap={2} accessibilityLayer={false}>
-            <XAxis dataKey="month" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={14}>
-              {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.35} />)}
-            </Bar>
-            <Bar dataKey="expenses" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={14}>
-              {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.35} />)}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      )}
-      {clickable && <p className="text-sm font-medium text-slate-600 dark:text-slate-400 text-center pb-1">{t("See the last 12 months")} ›</p>}
-    </div>
-  );
-}
-
-/** 12-month detail: totals, a bigger chart and a row per month (tap a bar or row to open that month). */
-function ChartDetailSheet({ data, selected, onPick, onClose }: { data: MonthPoint[]; selected: string; onPick: (key: string) => void; onClose: () => void }) {
-  const { t } = useI18n();
-  const eur = (n: number) => formatMoney(n);
-  const income = data.reduce((n, d) => n + d.income, 0);
-  const expenses = data.reduce((n, d) => n + d.expenses, 0);
-  const active = data.filter((d) => d.income || d.expenses);
-  const saved = income - expenses;
-  const rate = income > 0 ? Math.round((saved / income) * 100) : null;
-  const worst = active.reduce<MonthPoint | null>((w, d) => (!w || d.expenses > w.expenses ? d : w), null);
-
-  return (
-    <Sheet onClose={onClose} title={t("Last 12 months")}>
-      <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { label: t("Income"), value: eur(income), tone: "text-emerald-700 dark:text-emerald-400" },
-            { label: t("Expenses"), value: eur(expenses), tone: "text-red-700 dark:text-red-400" },
-            { label: t("Saved"), value: eur(saved), tone: saved >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400", sub: rate !== null ? t("{n}% of income", { n: rate }) : undefined },
-            { label: t("Average expenses / month"), value: eur(active.length ? expenses / active.length : 0), tone: "text-slate-900 dark:text-slate-100" },
-          ].map((c) => (
-            <div key={c.label} className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3">
-              <p className="text-xs text-slate-500 dark:text-slate-500">{c.label}</p>
-              <p className={`text-lg font-bold tabular-nums ${c.tone}`}>{c.value}</p>
-              {c.sub && <p className="text-xs text-slate-500 dark:text-slate-500">{c.sub}</p>}
-            </div>
-          ))}
-        </div>
-
-        <div className="rounded-2xl bg-slate-200/40 dark:bg-slate-800/40 px-2 pt-3 pb-1 select-none">
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barGap={1} accessibilityLayer={false}
-              onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onPick(data[i].key); }}>
-              <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} interval={0} />
-              <Bar dataKey="income" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={10}>
-                {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.5} />)}
-              </Bar>
-              <Bar dataKey="expenses" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={10}>
-                {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.5} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        {worst && <p className="text-sm text-slate-500 dark:text-slate-500 text-center -mt-2">{t("Month with most expenses: {month} ({amount})", { month: formatMonth(worst.key), amount: eur(worst.expenses) })}</p>}
-
-        <ul className="divide-y divide-slate-200 dark:divide-slate-800 rounded-2xl bg-slate-200/40 dark:bg-slate-800/40 overflow-hidden">
-          {[...data].reverse().map((d) => {
-            const bal = d.income - d.expenses;
-            return (
-              <li key={d.key}>
-                <button onClick={() => onPick(d.key)} className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 ${d.key === selected ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(d.key)}</p>
-                    <p className="text-sm tabular-nums">
-                      <span className="text-emerald-700 dark:text-emerald-400">{formatMoney(d.income, { sign: "always" })}</span> <span className="text-slate-400 dark:text-slate-600">·</span> <span className="text-red-700 dark:text-red-400">{formatMoney(-d.expenses)}</span>
-                    </p>
-                  </div>
-                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
-                  <span className="text-xl text-slate-400 dark:text-slate-600">›</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </Sheet>
+    <button type="button" onClick={onOpen} aria-label={label}
+      className="shrink-0 flex flex-col items-end gap-1 -m-1.5 p-1.5 rounded-xl active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:outline-emerald-500">
+      <span aria-hidden className="flex items-end gap-1.5 h-11">
+        {data.map((d) => (
+          <span key={d.key} className={`flex items-end gap-px h-full ${d.key === selected ? "" : "opacity-50"}`}>
+            <span className="w-1.5 rounded-t-sm bg-emerald-600 dark:bg-emerald-500" style={{ height: pct(d.income) }} />
+            <span className="w-1.5 rounded-t-sm bg-red-500" style={{ height: pct(d.expenses) }} />
+          </span>
+        ))}
+      </span>
+      <span aria-hidden className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("12 months")} ›</span>
+    </button>
   );
 }
 
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function MobilePage() {
   const { t } = useI18n();
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories]     = useState<Category[]>([]);
   const [loading, setLoading]           = useState(true);
@@ -261,26 +182,31 @@ export default function MobilePage() {
     return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
   }, [walletFilter, query]);
 
-  const load = useCallback(async () => {
+  /** Accounts (with balances) and categories: needed to add entries, so a failure here is a load failure. */
+  const fetchMeta = useCallback(async () => {
+    const [catRes, walletRes] = await Promise.all([fetch("/api/category"), fetch("/api/wallets")]);
+    if (!walletRes.ok || !catRes.ok) throw new Error("accounts/categories");
+    return { wallets: ((await walletRes.json()).wallets ?? []) as Wallet[], categories: (await catRes.json()) as Category[] };
+  }, []);
+  const metaLoaded = useRef(false);
+
+  /** The month's list; `withMeta` also refreshes accounts/categories (first load, and after anything that changes balances). */
+  const refresh = useCallback(async (withMeta: boolean) => {
     setLoading(true);
     try {
-      const [data, catRes, walletRes] = await Promise.all([fetchPage(month, 1), fetch("/api/category"), fetch("/api/wallets")]);
-      // Accounts and categories are needed to add entries, so their failure is a load failure too
-      if (!walletRes.ok || !catRes.ok) throw new Error("accounts/categories");
-      if (walletRes.ok) {
-        const list: Wallet[] = (await walletRes.json()).wallets ?? [];
-        setWallets(list);
+      const [data, meta] = await Promise.all([fetchPage(month, 1), withMeta ? fetchMeta() : Promise.resolve(null)]);
+      if (meta) {
+        setWallets(meta.wallets);
+        setCategories(meta.categories);
+        metaLoaded.current = true;
         // A remembered account that no longer exists → back to all accounts
-        if (walletFilter && !list.some((w) => w.id === walletFilter)) chooseWallet("");
+        if (walletFilter && !meta.wallets.some((w) => w.id === walletFilter)) chooseWallet("");
       }
-      if (data) {
-        setTransactions(data.transactions ?? []);
-        setSummary(data.summary ?? { income: 0, expenses: 0 });
-        setTotalPages(data.totalPages || 1);
-        setResultCount(data.total ?? 0);
-        setPage(1);
-      }
-      if (catRes.ok) setCategories(await catRes.json());
+      setTransactions(data.transactions ?? []);
+      setSummary(data.summary ?? { income: 0, expenses: 0 });
+      setTotalPages(data.totalPages || 1);
+      setResultCount(data.total ?? 0);
+      setPage(1);
       setLoadError(null);
       setLoadMoreFailed(false);
     } catch {
@@ -288,7 +214,10 @@ export default function MobilePage() {
     } finally {
       setLoading(false);
     }
-  }, [month, fetchPage, walletFilter]);
+  }, [month, fetchPage, fetchMeta, walletFilter]);
+
+  /** Full refresh after a change (save, delete, sync): balances move, so accounts reload too. */
+  const load = useCallback(() => refresh(true), [refresh]);
 
   async function loadMore() {
     setLoadingMore(true);
@@ -325,9 +254,10 @@ export default function MobilePage() {
     }
   }, []);
 
+  // Month, account filter or search changed: only the list reloads (accounts/categories once, or after an error)
   useEffect(() => {
-    if (status === "authenticated") load();
-  }, [status, load]);
+    if (status === "authenticated") void refresh(!metaLoaded.current);
+  }, [status, refresh]);
 
   useEffect(() => {
     if (status === "authenticated") loadChart();
@@ -494,7 +424,7 @@ export default function MobilePage() {
       <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-6 px-6">
         <div className="text-5xl">💰</div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t("MoneyMind")}</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
+        <p className="text-slate-600 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
         <button
           onClick={() => signIn(undefined, { callbackUrl: "/mobile" })}
           className="w-full max-w-xs py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800"
@@ -508,7 +438,7 @@ export default function MobilePage() {
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-500 dark:text-slate-500 text-base">{t("Loading…")}</div>
+        <div className="text-slate-600 dark:text-slate-400 text-base">{t("Loading…")}</div>
       </div>
     );
   }
@@ -541,67 +471,54 @@ export default function MobilePage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col"
+      className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
       style={{ paddingBottom: MOBILE_NAV_PADDING }}
     >
-      {/* ── Header ── */}
-      <div
-        className="bg-white dark:bg-slate-900 px-5 pt-4 pb-5"
-        style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}
+      {/* ── Header: account, month and its figures; compact so the ledger starts on the first screen ── */}
+      <header
+        className="bg-white dark:bg-slate-900 px-4 pb-4"
+        style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
       >
+        <h1 className="sr-only">{query ? t("Search results") : t("Transactions, {month}", { month: formatMonth(month) })}</h1>
         {!online && (
           <p role="status" className="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-sm font-medium text-amber-800 dark:text-amber-300">
             {t("You're offline. You can look around, but new entries can't be saved until you reconnect.")}
           </p>
         )}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">💰</span>
-            <span className="font-bold text-slate-900 dark:text-slate-100">{t("MoneyMind")}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); }} aria-label={t("Search")}
-              className={`w-11 h-11 rounded-xl flex items-center justify-center ${searchOpen ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
-            </button>
-            <button onClick={() => setCatSheet(true)} aria-label={t("Manage categories")}
-              className="w-11 h-11 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
-            </button>
-            <Link
-              href="/mobile/import"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold active:bg-slate-300/70 dark:active:bg-slate-700"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              {t("Import")}
-            </Link>
-          </div>
+        <div className="flex items-center gap-2">
+          {/* Account filter, with that account's (or all accounts') balance */}
+          <button type="button" onClick={() => setAccountSheet(true)} aria-haspopup="dialog"
+            className="flex-1 min-w-0 flex items-center gap-3 min-h-14 pl-2 pr-3 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left focus-visible:outline-2 focus-visible:outline-emerald-500">
+            <span aria-hidden className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-xl shrink-0">{activeWallet?.icon ?? "🏦"}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
+              <span className={`block text-sm tabular-nums truncate ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-600 dark:text-slate-400" : "text-red-700 dark:text-red-400"}`}>
+                {t("Balance")} {eur(activeWallet?.balance ?? totalBalance)}
+              </span>
+            </span>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-600 dark:text-slate-400 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
+          </button>
+          <button type="button" onClick={() => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); }} aria-label={t("Search")} aria-pressed={searchOpen}
+            className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-emerald-500 ${searchOpen ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
+          </button>
+          <Link href="/mobile/import" aria-label={t("Import")}
+            className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </Link>
+          <button type="button" onClick={() => setCatSheet(true)} aria-label={t("Manage categories")} aria-haspopup="dialog"
+            className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+          </button>
         </div>
 
-        {/* Account switcher */}
-        <button onClick={() => setAccountSheet(true)}
-          className="w-full flex items-center gap-3 mb-3 px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left">
-          <span className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-2xl shrink-0">{activeWallet?.icon ?? "🏦"}</span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Account")}</span>
-            <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
-          </span>
-          <span className="text-right shrink-0">
-            <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Balance")}</span>
-            <span className={`block text-base font-bold tabular-nums ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{eur(activeWallet?.balance ?? totalBalance)}</span>
-          </span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 dark:text-slate-500 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
-        </button>
-
         {searchOpen && (
-          <div className="mb-3">
+          <div className="mt-3">
             <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder={t("Search description in every month…")} aria-label={t("Search")}
-              className="w-full px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
+              className="w-full px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
             {query && !loading && (
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 px-1">
+              <p role="status" className="text-sm text-slate-600 dark:text-slate-400 mt-2 px-1">
                 {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
                 {" · "}<span className="text-emerald-700 dark:text-emerald-400">{formatMoney(income, { sign: "always" })}</span>{" · "}<span className="text-red-700 dark:text-red-400">{formatMoney(-expense)}</span>
               </p>
@@ -610,35 +527,32 @@ export default function MobilePage() {
         )}
 
         {!query && (<>
-        {/* Month navigation */}
-        <div className="mb-3">
-          <MonthSwitcher month={month} onChange={changeMonth} />
-        </div>
-
-        {/* Balance card (swipe to change month) */}
-        <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
-            {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
-          </p>
-          <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
-            {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
-          </p>
-          <div className="flex gap-4 mt-3">
-            <div>
-              <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Income")}</p>
-              <p className="text-base font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">{loadError ? "—" : formatMoney(income, { sign: "always" })}</p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500 dark:text-slate-500 mb-0.5">{t("Expenses")}</p>
-              <p className="text-base font-semibold text-red-700 dark:text-red-400 tabular-nums">{loadError ? "—" : formatMoney(-expense)}</p>
-            </div>
+          <div className="mt-3">
+            <MonthSwitcher month={month} onChange={changeMonth} />
           </div>
-        </div>
-        </>)}
-      </div>
 
-      {/* ── Chart ── */}
-      {!query && <MiniChart data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />}
+          {/* The month in figures (swipe to change month) + its place in the last 6 months */}
+          <div className="mt-3 flex items-end gap-4 bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3 touch-pan-y" {...swipe}>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
+              </p>
+              <p className={`text-2xl font-bold tracking-tight tabular-nums truncate ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+                {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums truncate">
+                <span className="sr-only">{t("Income")}: </span>
+                <span className="text-emerald-700 dark:text-emerald-400">{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
+                <span aria-hidden className="text-slate-600 dark:text-slate-400"> · </span>
+                <span className="sr-only">{t("Expenses")}: </span>
+                <span className="text-red-700 dark:text-red-400">{loadError ? "—" : formatMoney(-expense)}</span>
+              </p>
+            </div>
+            <Sparkline data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />
+          </div>
+        </>)}
+      </header>
+
       {chartDetail && (
         <ChartDetailSheet data={chart} selected={month} onClose={() => setChartDetail(false)}
           onPick={(m) => { setChartDetail(false); changeMonth(m); }} />
@@ -681,9 +595,9 @@ export default function MobilePage() {
           </section>
         )}
         {loading ? (
-          <div className="space-y-3">
+          <div aria-busy="true" aria-label={t("Loading…")} className="space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-14 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />
+              <div key={i} className="h-20 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />
             ))}
           </div>
         ) : loadError ? (
@@ -702,25 +616,27 @@ export default function MobilePage() {
         ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-4xl mb-3">💸</div>
-            <p className="text-slate-500 dark:text-slate-500 text-base">
+            <p className="text-slate-600 dark:text-slate-400 text-base">
               {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
-            {activeWallet && <p className="text-slate-500 dark:text-slate-500 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
+            {activeWallet && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
             {!query && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with − Expense or + Income below.")}</p>}
           </div>
         ) : (
           <div className="space-y-5">
             {sortedDates.map((date) => (
-              <div key={date}>
-                <p className="text-sm font-semibold text-slate-500 dark:text-slate-500 uppercase tracking-wider mb-2 px-1">
+              <section key={date} aria-labelledby={`day-${date}`}>
+                <h2 id={`day-${date}`} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1">
                   {formatDateLabel(date)}
-                </p>
-                <div className="space-y-2">
+                </h2>
+                <ul className="space-y-2">
                   {grouped[date].map((tx) => (
-                    <div key={tx.id}>
-                      {/* Transaction row */}
+                    <li key={tx.id}>
+                      {/* Transaction row: the row opens it (a real button); delete sits beside it */}
                       <div id={`tx-${tx.id}`}
-                        className={`flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-200/60 dark:active:bg-slate-800 transition-shadow duration-500 ${highlightId === tx.id ? "ring-2 ring-emerald-500" : "ring-0"}`}
+                        className={`flex items-center bg-white dark:bg-slate-900 rounded-2xl pr-2 transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "ring-2 ring-emerald-500" : "ring-0"}`}>
+                      <button type="button"
+                        className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-1 py-4 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
                         onClick={() => {
                           if (deleteId === tx.id) setDeleteId(null);
                           else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
@@ -728,7 +644,7 @@ export default function MobilePage() {
                         }}
                       >
                         {/* Icon */}
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
+                        <div aria-hidden className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
                           tx.isTransfer ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
                           : tx.direction === "INCOME"
                             ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
@@ -741,9 +657,9 @@ export default function MobilePage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-base font-medium text-slate-800 dark:text-slate-200 truncate">
                             {tx.description ?? tx.category.name}
-                            {(tx._count?.attachments ?? 0) > 0 && <span className="ml-1 text-slate-500 dark:text-slate-500">📎</span>}
+                            {(tx._count?.attachments ?? 0) > 0 && <span role="img" aria-label={t("Has attachments")} className="ml-1">📎</span>}
                           </p>
-                          <p className="text-sm text-slate-500 dark:text-slate-500 truncate">
+                          <p className="text-sm text-slate-600 dark:text-slate-400 truncate">
                             {(() => {
                               const own = tx.wallet ?? defaultWallet ?? null;
                               if (tx.isTransfer) {
@@ -764,6 +680,7 @@ export default function MobilePage() {
                         }`}>
                           {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                         </p>
+                      </button>
 
                         {/* Delete button */}
                         <button
@@ -775,9 +692,9 @@ export default function MobilePage() {
                             else { setDeleteId(tx.id); void handleDelete(tx.id); }
                           }}
                           aria-label={t("Delete “{name}”", { name: tx.description ?? tx.category.name })}
-                          className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400"
+                          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-700 dark:active:text-red-400 focus-visible:outline-2 focus-visible:outline-emerald-500"
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
                           </svg>
                         </button>
@@ -804,10 +721,10 @@ export default function MobilePage() {
                           </button>
                         </div>
                       )}
-                    </div>
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </section>
             ))}
             {page < totalPages && (
               <button
@@ -881,32 +798,26 @@ export default function MobilePage() {
 
       {/* ── Account picker ── */}
       {accountSheet && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setAccountSheet(false)} />
-          <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-5 pt-4 shadow-2xl"
-            style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
-            <div className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-4" />
-            <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-3">{t("Show transactions from")}</p>
-            <div className="space-y-2">
-              {[{ id: "", icon: "🏦", name: t("All accounts"), balance: totalBalance }, ...shownWallets].map((w) => {
-                const active = walletFilter === w.id;
-                return (
-                  <button key={w.id || "all"} onClick={() => chooseWallet(w.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors ${active ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : "border-transparent bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
-                    <span className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-2xl shrink-0">{w.icon}</span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{w.name}</span>
-                      {"isDefault" in w && w.isDefault && <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Default account")}</span>}
-                    </span>
-                    <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-700 dark:text-red-400"}`}>{eur(w.balance)}</span>
-                    {active && <span className="text-emerald-700 dark:text-emerald-400 text-xl shrink-0">✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <Link href="/wallets" className="mt-4 block text-center text-sm font-semibold text-slate-500 dark:text-slate-400 py-3">{t("Manage accounts")} ›</Link>
+        <Sheet onClose={() => setAccountSheet(false)} title={t("Show transactions from")}>
+          <div className="space-y-2">
+            {[{ id: "", icon: "🏦", name: t("All accounts"), balance: totalBalance }, ...shownWallets].map((w) => {
+              const active = walletFilter === w.id;
+              return (
+                <button key={w.id || "all"} type="button" onClick={() => chooseWallet(w.id)} aria-pressed={active}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${active ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : "border-transparent bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                  <span aria-hidden className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-2xl shrink-0">{w.icon}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{w.name}</span>
+                    {"isDefault" in w && w.isDefault && <span className="block text-sm text-slate-600 dark:text-slate-400">{t("Default account")}</span>}
+                  </span>
+                  <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-700 dark:text-red-400"}`}>{eur(w.balance)}</span>
+                  {active && <span aria-hidden className="text-emerald-700 dark:text-emerald-400 text-xl shrink-0">✓</span>}
+                </button>
+              );
+            })}
           </div>
-        </>
+          <Link href="/wallets" className="mt-2 flex items-center justify-center min-h-12 text-base font-semibold text-slate-600 dark:text-slate-400">{t("Manage accounts")} ›</Link>
+        </Sheet>
       )}
     </div>
   );

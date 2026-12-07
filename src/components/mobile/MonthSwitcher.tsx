@@ -34,6 +34,8 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
   const isCurrent = month >= currentMonthKey();
   return {
     onTouchStart: (e: React.TouchEvent) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; },
+    // An interrupted gesture (system swipe, incoming call) must not leave a stale start point
+    onTouchCancel: () => { start.current = null; },
     onTouchEnd: (e: React.TouchEvent) => {
       const s = start.current;
       start.current = null;
@@ -51,23 +53,25 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
 export default function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const { t } = useI18n();
   const isCurrent = month >= currentMonthKey();
-  const arrow = "w-12 h-12 flex items-center justify-center rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-30";
+  const arrow = "shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-emerald-500";
 
   return (
     <div className="flex items-center gap-2">
       <button onClick={() => onChange(shiftMonth(month, -1))} aria-label={t("Previous month")} className={arrow}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+        <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
       </button>
-      <div className="flex-1 text-center">
-        <p className="text-lg font-bold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(month)}</p>
+      <div className="flex-1 min-w-0 flex items-center justify-center gap-1">
+        <p aria-live="polite" className="text-lg font-bold text-slate-900 dark:text-slate-100 capitalize truncate">{formatMonth(month)}</p>
+        {/* Beside the title, not under it: going back doesn't make the header taller */}
         {!isCurrent && (
-          <button onClick={() => onChange(currentMonthKey())} className="mt-0.5 py-1 px-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:text-emerald-700 dark:active:text-emerald-300">
-            {t("Back to this month")}
+          <button type="button" onClick={() => onChange(currentMonthKey())}
+            className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            {t("This month")}
           </button>
         )}
       </div>
       <button onClick={() => onChange(shiftMonth(month, 1))} disabled={isCurrent} aria-label={t("Next month")} className={arrow}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+        <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
       </button>
     </div>
   );

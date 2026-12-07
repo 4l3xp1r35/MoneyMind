@@ -48,7 +48,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
   const switchTo = (target?: string) => void signOut({ callbackUrl: loginUrl(target) });
   const row = "w-full flex items-center gap-3 px-4 min-h-14 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left text-base text-slate-800 dark:text-slate-200 active:bg-slate-300/60 dark:active:bg-slate-700/70";
-  const label = "text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 px-1";
+  const label = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1";
 
   return (
     <Sheet onClose={onClose}>
@@ -58,7 +58,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <Avatar label={name ?? email} size="lg" />
           <div className="min-w-0">
             <p className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{name ?? email}</p>
-            {name && <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{email}</p>}
+            {name && <p className="text-sm text-slate-600 dark:text-slate-400 truncate">{email}</p>}
           </div>
         </div>
 
@@ -72,16 +72,16 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
                   <Avatar label={a.name ?? a.email} size="sm" />
                   <span className="min-w-0">
                     <span className="block truncate">{a.name ?? a.email}</span>
-                    {a.name && <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{a.email}</span>}
+                    {a.name && <span className="block text-sm text-slate-600 dark:text-slate-400 truncate">{a.email}</span>}
                   </span>
                 </button>
                 <button onClick={() => { forgetAccount(a.email); setOthers((o) => o.filter((x) => x.email !== a.email)); }}
                   aria-label={t("menu.forget", { email: a.email })}
-                  className="w-14 shrink-0 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-slate-500 dark:text-slate-500 text-lg active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400">✕</button>
+                  className="w-14 shrink-0 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-lg active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400">✕</button>
               </div>
             ))}
             <button onClick={() => switchTo()} className={row}>
-              <span className="w-10 h-10 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-xl text-slate-500 dark:text-slate-400 shrink-0" aria-hidden>+</span>
+              <span className="w-10 h-10 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-xl text-slate-600 dark:text-slate-400 shrink-0" aria-hidden>+</span>
               {t("menu.addAccount")}
             </button>
           </div>

@@ -198,7 +198,7 @@ Geist is loaded by `next/font`, which defines `--font-geist-sans` on `<body>`; `
 
 Desktop uses an app shell: a fixed 240px (`w-60`) always-dark sidebar on the left and a Paper-coloured content column on the right. Content is a vertical stack of cards and tables at 16–32px padding, with grids of stat cards (2–4 across) above charts and lists. Wide pages cap at `max-w-7xl`; modals at `max-w-sm` / `max-w-md`.
 
-Mobile (`/mobile`) has no sidebar. It is a single column with a 16px side gutter, a fixed bottom nav (≥56px targets, safe-area aware), a month switcher at the top, and bottom sheets for create and edit. Desktop pages reused on mobile are wrapped in `.mobile-shell`, which turns tables into cards (`table.m-cards` with `data-label` cells), tabs into a sticky full-width segmented control (`.m-tabs`), and controls into ≥44px touch targets.
+Mobile (`/mobile`) has no sidebar. It is a single column with a 16px side gutter, a fixed bottom nav (≥56px targets, safe-area aware), and bottom sheets for create and edit. The home header is deliberately compact so the ledger starts on the first screen (about 4 rows at 390×844): one row with the account pill (name + balance) and three 44px icon buttons (search, import, categories), the month switcher, then one balance card holding the month's net figure, income · expenses, and a 6-month sparkline. Desktop pages reused on mobile are wrapped in `.mobile-shell`, which turns tables into cards (`table.m-cards` with `data-label` cells), tabs into a sticky full-width segmented control (`.m-tabs`), and controls into ≥44px touch targets.
 
 Spacing follows Tailwind's 4px grid. The most used steps are 8px (`gap-2`, `py-2`), 12px (`px-3`, `gap-3`), 16px (`px-4`) and 20px (`p-5`, card padding). Breakpoints are Tailwind defaults (`sm` 640, `md` 768, `lg` 1024), used sparingly. The phone/desktop split is by route, not by breakpoint.
 
@@ -263,8 +263,11 @@ The dashboard's headline unit: a 12px-rounded tile washed in a tinted accent (em
 - **Desktop sidebar:** 240px, always Night Surface. A 32px green "M" monogram tile plus the wordmark sits at the top. Items are 0.875rem medium with an icon and 8px radius; inactive items are Quiet Text and go slate-800 with Night Ink on hover; the active item gets a 20% Ledger Green wash with Ledger Green Bright text and icon.
 - **Mobile bottom nav:** fixed, 95% Surface (light) or 95% Night (dark) with backdrop blur and a top hairline. Tabs are equal-width with a 24px stroked icon over a 0.875rem semibold label, ≥56px tall. Active is Ledger Green Bright; inactive is Muted.
 
+### Sparkline (mobile)
+Six pairs of 6px bars (emerald-600 / red-500) inside the balance card, the viewed month at full strength and the rest at 50%. Built from plain elements, without the chart library. It is one button whose accessible name summarises the viewed month, and it opens the 12-month sheet (which loads the chart library on demand).
+
 ### Bottom Sheet (mobile signature)
-It rises from the bottom on a blurred black scrim. Surface in light, Night Surface in dark, 24px top corners, a slate-700 pill grabber, a bold 1.125rem title, and at most 90vh with internal scroll. All create and edit flows on phone happen here, not in centred modals.
+It rises from the bottom on a blurred black scrim. Surface in light, Night Surface in dark, 24px top corners, a slate-700 pill grabber, a bold 1.125rem title, and at most 90vh with internal scroll. All create and edit flows on phone happen here, not in centred modals. Every sheet is a modal dialog for assistive tech (`useDialog`): named by its h2 title, focus moves inside and cycles there, Escape closes, and focus returns to what opened it. Toggle chips inside use `aria-pressed`.
 
 ### Notice (mobile)
 A short message that floats 8px above the bottom bar, inset 16px each side. It is inverted against the page (Night Surface with white text in light theme, Night Ink with slate-900 text in dark), 16px radius, Floating shadow, at least 56px tall. It confirms what just happened ("Deleted “Galp”", "Saved on this phone…") and carries at most one action, an 44px-tall bold **Undo** in Ledger Green (emerald-400 on dark, emerald-700 on light). Plain notices leave after 4s; an Undo notice stays for the 6s undo window.

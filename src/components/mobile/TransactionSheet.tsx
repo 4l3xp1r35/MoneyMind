@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { amountToInput, currencyAfterAmount, parseAmount } from "@/lib/money";
 import { useOnline } from "@/hooks/useOnline";
+import { useDialog } from "@/hooks/useDialog";
 import { addToOutbox, type OutboxPayload } from "@/lib/outbox";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
@@ -75,6 +76,9 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   const [error, setError]   = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ amount?: string; category?: string }>({});
   const online = useOnline();
+  const dialogRef = useDialog(onClose);
+  const uid = useId();
+  const ids = { title: `${uid}-title`, account: `${uid}-account`, category: `${uid}-category`, desc: `${uid}-desc`, date: `${uid}-date`, amountErr: `${uid}-amount-error`, catErr: `${uid}-category-error` };
 
   const filteredCats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
   const selectedCat = categories.find((c) => c.id === categoryId);
@@ -162,29 +166,36 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
       <div
         className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
         onClick={onClose}
+        aria-hidden
       />
 
       {/* sheet */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-5 pt-4 pb-8 shadow-2xl"
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={ids.title} tabIndex={-1}
+        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-5 pt-4 pb-8 shadow-2xl outline-none"
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
-        {/* drag handle */}
-        <div className="w-10 h-1 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-5" />
-        {isEdit && <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 text-center -mt-1 mb-4">{isExpense ? t("Edit expense") : t("Edit income")}</h2>}
+        {/* drag handle (same as Sheet) */}
+        <div aria-hidden className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-4" />
+        {/* New entries: the direction toggle says what this is, so the title is for screen readers only */}
+        <h2 id={ids.title} className={isEdit ? "text-lg font-bold text-slate-900 dark:text-slate-100 text-center mb-4" : "sr-only"}>
+          {isEdit ? (isExpense ? t("Edit expense") : t("Edit income")) : (isExpense ? t("New expense") : t("New income"))}
+        </h2>
 
         {/* direction toggle (only for new entries) */}
         {!isEdit && (
-          <div className="flex rounded-2xl overflow-hidden mb-5 border border-slate-200 dark:border-slate-700">
+          <div role="group" aria-label={t("Type")} className="flex rounded-2xl overflow-hidden mb-5 border border-slate-200 dark:border-slate-700">
             {(["EXPENSE", "INCOME"] as const).map((d) => (
               <button
                 key={d}
+                type="button"
+                aria-pressed={direction === d}
                 onClick={() => setDirection(d)}
                 className={`flex-1 py-3 text-base font-bold transition-colors ${
                   direction === d
                     ? d === "EXPENSE"
                       ? "bg-red-600 text-white"
                       : "bg-emerald-700 text-white"
-                    : "text-slate-500 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800"
+                    : "text-slate-600 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800"
                 }`}
               >
                 {d === "EXPENSE" ? t("− Expense") : t("+ Income")}
@@ -206,7 +217,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             enterKeyHint="done"
             aria-label={t("Amount in euros")}
             aria-invalid={!!fieldErrors.amount}
-            aria-describedby={fieldErrors.amount ? "tx-amount-error" : undefined}
+            aria-describedby={fieldErrors.amount ? ids.amountErr : undefined}
             placeholder={amountToInput(0)}
             value={amount}
             onChange={(e) => { setAmount(e.target.value.replace(/[^\d.,\s]/g, "")); if (fieldErrors.amount) setFieldErrors((f) => ({ ...f, amount: undefined })); }}
@@ -218,20 +229,20 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
           {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
         </div>
         {fieldErrors.amount && (
-          <p id="tx-amount-error" role="alert" className="-mt-3 mb-4 text-base text-center text-red-700 dark:text-red-400">{fieldErrors.amount}</p>
+          <p id={ids.amountErr} role="alert" className="-mt-3 mb-4 text-base text-center text-red-700 dark:text-red-400">{fieldErrors.amount}</p>
         )}
 
         {/* Account */}
         {wallets.length > 1 && (
           <div className="mb-4">
-            <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Account")}</label>
-            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 no-scrollbar">
+            <p id={ids.account} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Account")}</p>
+            <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 no-scrollbar">
               {wallets.map((w) => (
-                <button key={w.id} type="button" onClick={() => setWalletId(w.id)}
-                  className={`shrink-0 flex items-center gap-2 min-h-12 px-4 rounded-xl text-base font-semibold transition-colors ${
-                    walletId === w.id ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                <button key={w.id} type="button" aria-pressed={walletId === w.id} onClick={() => setWalletId(w.id)}
+                  className={`shrink-0 max-w-[70vw] flex items-center gap-2 min-h-12 px-4 rounded-xl text-base font-semibold transition-colors ${
+                    walletId === w.id ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                   }`}>
-                  <span className="text-lg">{w.icon}</span>{w.name}
+                  <span aria-hidden className="text-lg">{w.icon}</span><span className="truncate">{w.name}</span>
                 </button>
               ))}
             </div>
@@ -240,42 +251,46 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
         {/* Category */}
         <div className="mb-3">
-          <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Category")}</label>
-          <div className="flex flex-wrap gap-2">
+          <p id={ids.category} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Category")}</p>
+          <div role="group" aria-labelledby={ids.category} aria-describedby={fieldErrors.category ? ids.catErr : undefined} className="flex flex-wrap gap-2">
             {filteredCats.map((c) => (
               <button
                 key={c.id}
+                type="button"
+                aria-pressed={categoryId === c.id}
                 onClick={() => { setCatId(c.id); if (fieldErrors.category) setFieldErrors((f) => ({ ...f, category: undefined })); }}
                 className={`px-4 py-2.5 rounded-xl text-base font-medium transition-colors ${
                   categoryId === c.id
                     ? isExpense
                       ? "bg-red-600 text-white"
                       : "bg-emerald-700 text-white"
-                    : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                    : "bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                 }`}
               >
                 {c.name}
               </button>
             ))}
           </div>
-          {fieldErrors.category && <p role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">{fieldErrors.category}</p>}
+          {fieldErrors.category && <p id={ids.catErr} role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">{fieldErrors.category}</p>}
         </div>
 
         {/* Description + Date */}
         <div className="grid grid-cols-2 gap-3 mb-5">
           <div>
-            <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Description")}</label>
+            <label htmlFor={ids.desc} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Description")}</label>
             <input
+              id={ids.desc}
               type="text"
               placeholder={t("Optional, e.g. Galp")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-400 dark:placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-500 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
           <div>
-            <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Date")}</label>
+            <label htmlFor={ids.date} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Date")}</label>
             <input
+              id={ids.date}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}

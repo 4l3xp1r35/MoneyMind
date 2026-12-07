@@ -8,6 +8,7 @@ import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, t
 import { formatMoney } from "@/lib/money";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import InlineName from "@/components/shopping/InlineName";
 const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
@@ -183,12 +184,16 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         <input type="checkbox" checked={i.bought} onChange={(e) => void update(i.id, { bought: e.target.checked })}
           aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
           className="mt-1 w-5 h-5 rounded accent-emerald-500 cursor-pointer shrink-0" />
-        <button type="button" onClick={() => !i.bought && setEditing(i.id)} className="flex-1 min-w-0 text-left" disabled={i.bought}>
-          <p className={`text-sm font-semibold ${i.bought ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>
-            {i.name}{i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-400">×{i.quantity}</span>}
-          </p>
-          {i.notes && <p className="text-xs text-slate-500 mt-0.5">{i.notes}</p>}
-        </button>
+        <div className="flex-1 min-w-0">
+          {/* Click the name to rename it right here; ✎ opens price, link and notes */}
+          <InlineName value={i.name} disabled={i.bought} label={t("Rename “{name}”", { name: i.name })}
+            className={`text-sm font-semibold ${i.bought ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}`}
+            inputClassName="text-sm font-semibold text-slate-800 dark:text-slate-100"
+            onSave={async (name) => { const err = await update(i.id, { name }); return err ? t(err) : null; }}>
+            {i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-400">×{i.quantity}</span>}
+          </InlineName>
+          {i.notes && <button type="button" onClick={() => !i.bought && setEditing(i.id)} disabled={i.bought} className="block text-left text-xs text-slate-500 mt-0.5">{i.notes}</button>}
+        </div>
         {i.url && <div className="shrink-0"><StoreLink url={i.url} /></div>}
         <div className="text-right shrink-0 min-w-[4.5rem]">
           {i.price !== null ? (
@@ -217,7 +222,11 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         ) : (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h2>
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
+                <span aria-hidden>{list.icon}</span>
+                <InlineName value={list.name} maxLength={60} label={t("Rename list")} className="text-xl font-bold" inputClassName="text-xl font-bold text-slate-800 dark:text-slate-100"
+                  onSave={async (name) => { const err = await onRename(name, list.icon); return err ? t(err) : null; }} />
+              </h2>
               <p className="text-sm text-slate-500 mt-0.5">
                 {t("{n} to buy", { n: pending.length })}
                 {pendingTotal > 0 && <> · {t("Estimated")}: <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{eur(pendingTotal)}</span></>}
@@ -239,7 +248,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
             + {t("Add")}
           </button>
         </form>
-        <p className="text-xs text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click an item to add price, link or notes.")}</p>
+        <p className="text-xs text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click a name to rename it, ✎ for price, link or notes.")}</p>
         {addError && <p className="text-sm text-red-700 dark:text-red-400 mt-1">{addError}</p>}
       </div>
 
@@ -275,9 +284,34 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
 
 export default function ListsPage() {
   const { t } = useI18n();
-  const { lists, create, rename, remove, reload } = useShoppingLists();
+  const { lists, create, rename, remove, removeMany, reload } = useShoppingLists();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+
+  function toggle(id: string) {
+    setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  function stopSelecting() { setSelecting(false); setPicked(new Set()); }
+
+  async function deletePicked() {
+    const chosen = (lists ?? []).filter((l) => picked.has(l.id));
+    if (!chosen.length) return;
+    const items = chosen.reduce((n, l) => n + l.total, 0);
+    const msg = chosen.length === 1
+      ? (items ? t("Delete the list “{name}” and its {n} items?", { name: chosen[0].name, n: items }) : t("Delete the list “{name}”?", { name: chosen[0].name }))
+      : items ? t("Delete {n} lists and their {items} items?", { n: chosen.length, items }) : t("Delete {n} lists?", { n: chosen.length });
+    if (!(await confirmDialog(msg))) return;
+    setDeleting(true);
+    try {
+      if (currentId && picked.has(currentId)) setCurrentId(null);
+      const failed = await removeMany(chosen.map((l) => l.id));
+      if (failed) alert(t("{n} lists could not be deleted.", { n: failed }));
+      stopSelecting();
+    } finally { setDeleting(false); }
+  }
 
   // Open the list from the address, else the most recent one
   useEffect(() => {
@@ -326,11 +360,37 @@ export default function ListsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)] gap-6 items-start">
           <aside className={`${cardCls} p-2 md:sticky md:top-6`}>
+            <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
+              {selecting ? (
+                <>
+                  <span className="text-xs font-semibold text-slate-500">{t("{n} selected", { n: picked.size })}</span>
+                  <span className="flex items-center gap-3 text-xs">
+                    <button onClick={() => setPicked(picked.size === lists.length ? new Set() : new Set(lists.map((l) => l.id)))} className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+                      {picked.size === lists.length ? t("None") : t("Select all")}
+                    </button>
+                    <button onClick={stopSelecting} className="font-medium text-slate-500 hover:underline">{t("Cancel")}</button>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t("Lists")}</span>
+                  <button onClick={() => setSelecting(true)} className="text-xs font-medium text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline">{t("Select")}</button>
+                </>
+              )}
+            </div>
             <ul className="space-y-0.5">
               {lists.map((l) => (
                 <li key={l.id}>
-                  <button onClick={() => setCurrentId(l.id)} aria-current={l.id === currentId}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${l.id === currentId ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"}`}>
+                  <button onClick={() => (selecting ? toggle(l.id) : setCurrentId(l.id))} aria-current={!selecting && l.id === currentId}
+                    aria-pressed={selecting ? picked.has(l.id) : undefined}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
+                      selecting ? (picked.has(l.id) ? "bg-red-50 dark:bg-red-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/60")
+                        : l.id === currentId ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/60"}`}>
+                    {selecting && (
+                      <span aria-hidden className={`w-5 h-5 shrink-0 rounded border-2 flex items-center justify-center ${picked.has(l.id) ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
+                        {picked.has(l.id) && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                      </span>
+                    )}
                     <span className="text-xl">{l.icon}</span>
                     <span className="flex-1 min-w-0">
                       <span className={`block text-sm font-semibold truncate ${l.id === currentId ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"}`}>{l.name}</span>
@@ -344,7 +404,12 @@ export default function ListsPage() {
               ))}
             </ul>
             <div className="border-t border-slate-100 dark:border-slate-800 mt-2 pt-2 px-1">
-              {creating ? (
+              {selecting ? (
+                <button onClick={() => void deletePicked()} disabled={!picked.size || deleting}
+                  className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-40 text-left">
+                  🗑 {deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
+                </button>
+              ) : creating ? (
                 <div className="p-1"><ListNameForm submitLabel={t("Create")} onSubmit={createList} onCancel={() => setCreating(false)} initial={undefined} big /></div>
               ) : (
                 <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">

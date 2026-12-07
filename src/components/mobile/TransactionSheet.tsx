@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
-import { categoryFits } from "@/lib/categories";
+import { categoryFits, isTransferCategoryName } from "@/lib/categories";
+import { useDragToClose } from "@/hooks/useDragToClose";
 import { useI18n } from "@/components/I18nProvider";
 import { amountToInput, currencyAfterAmount, parseAmount } from "@/lib/money";
 import { useOnline } from "@/hooks/useOnline";
 import { useDialog } from "@/hooks/useDialog";
-import { addToOutbox, type OutboxPayload } from "@/lib/outbox";
+import { useSession } from "next-auth/react";
+import { addToOutbox, newClientId, type OutboxPayload } from "@/lib/outbox";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
@@ -38,6 +40,17 @@ function readLastCategory(d: "INCOME" | "EXPENSE"): string {
   try { return localStorage.getItem(LAST_CATEGORY_KEY(d)) ?? ""; } catch { return ""; }
 }
 
+/** A new entry being typed, kept for this session so a reload or the OS closing the app doesn't lose it. */
+interface Draft { direction: "INCOME" | "EXPENSE"; amount: string; categoryId: string; description: string; date: string; walletId: string; clientId: string }
+const DRAFT_KEY = "mm.txDraft";
+function readDraft(): Draft | null {
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null"); return d && typeof d.amount === "string" ? d : null; } catch { return null; }
+}
+function clearDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* private mode */ } }
+
+/** How long a save may take before the entry goes to the phone's queue instead of hanging */
+const SAVE_TIMEOUT_MS = 8000;
+
 export type SheetMode = null | { type: "add"; direction: "INCOME" | "EXPENSE" } | { type: "edit"; tx: EditableTransaction };
 
 /**
@@ -63,24 +76,55 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   const initDir: "INCOME" | "EXPENSE" =
     tx?.direction ?? (mode as { type: "add"; direction: "INCOME" | "EXPENSE" })?.direction ?? "EXPENSE";
 
+  // A draft of the same kind (expense/income) left from an interrupted entry is restored
+  const [draft] = useState<Draft | null>(() => { if (isEdit) return null; const d = readDraft(); return d && d.direction === initDir ? d : null; });
   const [direction, setDirection] = useState<"INCOME" | "EXPENSE">(initDir);
-  const [amount, setAmount]       = useState(tx ? amountToInput(tx.amount) : "");
-  const [categoryId, setCatId]    = useState(tx?.category.id ?? "");
-  const [description, setDesc]    = useState(tx?.description ?? "");
+  const [amount, setAmount]       = useState(tx ? amountToInput(tx.amount) : draft?.amount ?? "");
+  const [categoryId, setCatId]    = useState(tx?.category.id ?? draft?.categoryId ?? "");
+  const [description, setDesc]    = useState(tx?.description ?? draft?.description ?? "");
   const [date, setDate]           = useState(
-    tx ? tx.occurredAt.slice(0, 10) : defaultDate
+    tx ? tx.occurredAt.slice(0, 10) : draft?.date ?? defaultDate
   );
   // Transactions without an account belong to the default one
-  const [walletId, setWalletId] = useState(tx?.wallet?.id ?? (tx ? wallets.find((w) => w.isDefault)?.id : defaultWalletId) ?? "");
+  const [walletId, setWalletId] = useState(tx?.wallet?.id ?? (tx ? wallets.find((w) => w.isDefault)?.id : draft?.walletId || defaultWalletId) ?? "");
+  // One id per new entry: a resend after a timeout or from the queue is created only once
+  const clientId = useRef(draft?.clientId ?? newClientId());
+  const submitting = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // Unsaved work: a new entry with anything typed, or an edit that differs from what was saved
+  const dirty = isEdit
+    ? amount !== amountToInput(tx!.amount) || description !== (tx!.description ?? "") || date !== tx!.occurredAt.slice(0, 10) || categoryId !== tx!.category.id
+    : amount.trim() !== "" || description.trim() !== "";
+
+  useEffect(() => {
+    if (isEdit) return;
+    try {
+      if (dirty) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ direction, amount, categoryId, description, date, walletId, clientId: clientId.current } satisfies Draft));
+      else clearDraft();
+    } catch { /* storage unavailable: the draft lives only while the sheet is open */ }
+  }, [isEdit, dirty, direction, amount, categoryId, description, date, walletId]);
+
+  /** Closing with unsaved work asks first (a tap above the sheet is often just meant to hide the keyboard). */
+  function requestClose() {
+    if (!dirty) { onClose(); return; }
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setConfirmDiscard(true);
+    dialogRef.current?.scrollTo({ top: 0 });
+  }
+  function discard() { clearDraft(); onClose(); }
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ amount?: string; category?: string }>({});
   const online = useOnline();
-  const dialogRef = useDialog(onClose);
+  const dialogRef = useDialog(requestClose);
+  const userId = useSession().data?.user?.id;
+  const drag = useDragToClose(dialogRef, requestClose);
   const uid = useId();
-  const ids = { title: `${uid}-title`, account: `${uid}-account`, category: `${uid}-category`, desc: `${uid}-desc`, date: `${uid}-date`, amountErr: `${uid}-amount-error`, catErr: `${uid}-category-error` };
+  const ids = { title: `${uid}-title`, account: `${uid}-account`, category: `${uid}-category`, desc: `${uid}-desc`, date: `${uid}-date`, amountErr: `${uid}-amount-error`, catErr: `${uid}-category-error`, discard: `${uid}-discard` };
+  const [draftNote, setDraftNote] = useState(!!draft);
 
-  const filteredCats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
+  const filteredCats = categories.filter((c) => categoryFits(c, direction) && !isTransferCategoryName(c.name));
   const selectedCat = categories.find((c) => c.id === categoryId);
 
   // When the direction changes (and on opening a new entry) the category becomes the one last used
@@ -105,6 +149,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   }
 
   async function save() {
+    if (submitting.current) return; // a double tap must not save (or queue) twice
     setError("");
     const parsed = parseAmount(amount);
     const errs: { amount?: string; category?: string } = {};
@@ -124,12 +169,17 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
       description: description.trim() || null,
       occurredAt: date,
       ...(walletId ? { walletId } : {}),
+      ...(isEdit ? {} : { clientId: clientId.current }),
     };
-    // Clearly offline: keep a new entry on the phone instead of failing (edits still need the server)
-    if (!isEdit && !navigator.onLine && onQueued) {
-      if (addToOutbox(payload, categories.find((c) => c.id === categoryId)?.name ?? "")) return onQueued();
-      return setError(t("You're offline and this phone can't store the entry. Save again when you're back online."));
-    }
+    const categoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
+    /** New entries that can't reach the server are kept on the phone (edits still need the server). */
+    const queue = () => {
+      if (addToOutbox(payload, categoryName, userId)) { clearDraft(); onQueued!(); return true; }
+      setError(t("You're offline and this phone can't store the entry. Save again when you're back online."));
+      return false;
+    };
+    submitting.current = true;
+    if (!isEdit && onQueued && !navigator.onLine) { queue(); submitting.current = false; return; }
     setSaving(true);
     try {
       const url    = isEdit ? `/api/transactions/${tx!.id}` : "/api/transactions";
@@ -138,6 +188,8 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        // A weak signal can leave a request hanging for minutes; give up and queue instead
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
       });
       if (!res.ok) {
         // Error bodies may not be JSON (e.g. a proxy's 502 page)
@@ -146,15 +198,18 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         return;
       }
       const created = await res.json().catch(() => ({})) as { id?: string };
-      if (!isEdit) { try { localStorage.setItem(LAST_CATEGORY_KEY(direction), categoryId); } catch { /* private mode */ } }
+      if (!isEdit) { try { localStorage.setItem(LAST_CATEGORY_KEY(direction), categoryId); } catch { /* private mode */ } clearDraft(); }
       onSaved({ id: isEdit ? tx!.id : created.id, isEdit, amount: payload.amount, direction, categoryName: selectedCat?.name ?? "", occurredAt: date });
     } catch {
-      // fetch only throws when the request never reached the server
+      // No answer (no connection, or the timeout): a new entry goes to the queue, which resends it
+      // with the same client id, so it is created once even if this request did arrive
+      if (!isEdit && onQueued) { queue(); return; }
       setError(navigator.onLine
         ? t("Couldn't reach MoneyMind. Check your connection; your entry is still here.")
         : t("You're offline. Your entry is still here, so save again when you're back online."));
     } finally {
       setSaving(false);
+      submitting.current = false;
     }
   }
 
@@ -165,7 +220,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
       {/* backdrop */}
       <div
         className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={requestClose}
         aria-hidden
       />
 
@@ -175,11 +230,42 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
         {/* drag handle (same as Sheet) */}
-        <div aria-hidden className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-4" />
+        <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto" /></div>
         {/* New entries: the direction toggle says what this is, so the title is for screen readers only */}
         <h2 id={ids.title} className={isEdit ? "text-lg font-bold text-slate-900 dark:text-slate-100 text-center mb-4" : "sr-only"}>
           {isEdit ? (isExpense ? t("Edit expense") : t("Edit income")) : (isExpense ? t("New expense") : t("New income"))}
         </h2>
+        <button type="button" onClick={requestClose} aria-label={t("Close")}
+          className="absolute top-2 right-2 w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-700 dark:focus-visible:outline-emerald-400">
+          <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+        </button>
+
+        {confirmDiscard && (
+          <div role="alertdialog" aria-labelledby={ids.discard} className="mb-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 p-4">
+            <p id={ids.discard} className="text-base font-semibold text-amber-900 dark:text-amber-200">
+              {isEdit ? t("Discard your changes?") : t("Discard this entry?")}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" autoFocus onClick={() => setConfirmDiscard(false)}
+                className="flex-1 min-h-12 rounded-xl bg-white dark:bg-slate-900 text-base font-semibold text-slate-900 dark:text-slate-100 active:bg-slate-100 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-700 dark:focus-visible:outline-emerald-400">
+                {t("Keep editing")}
+              </button>
+              <button type="button" onClick={discard}
+                className="flex-1 min-h-12 rounded-xl text-base font-semibold text-red-700 dark:text-red-400 active:bg-red-100 dark:active:bg-red-950/50 focus-visible:outline-2 focus-visible:outline-emerald-700 dark:focus-visible:outline-emerald-400">
+                {t("Discard")}
+              </button>
+            </div>
+          </div>
+        )}
+        {draftNote && !confirmDiscard && (
+          <p role="status" className="mb-4 flex flex-wrap items-center gap-x-2 text-sm text-slate-600 dark:text-slate-400">
+            {t("Restored the entry you hadn't saved.")}
+            <button type="button" onClick={() => { clearDraft(); setAmount(""); setDesc(""); setDate(defaultDate); clientId.current = newClientId(); setDraftNote(false); }}
+              className="min-h-11 font-semibold text-slate-900 dark:text-slate-100 underline underline-offset-4">
+              {t("Start over")}
+            </button>
+          </p>
+        )}
 
         {/* direction toggle (only for new entries) */}
         {!isEdit && (
@@ -284,7 +370,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
               placeholder={t("Optional, e.g. Galp")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-500 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
           <div>

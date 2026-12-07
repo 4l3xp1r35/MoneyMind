@@ -51,10 +51,16 @@ interface Transaction {
 const WALLET_FILTER_KEY = "mm.mobile.wallet";
 /** How long a deleted transaction can be brought back before the delete is sent */
 const UNDO_MS = 6000;
+/** A delete still inside its undo window when the app was closed; sent on the next open */
+const PENDING_DELETE_KEY = "mm.pendingDelete";
+/** Last accounts/categories, so the add sheet still works when the app opens without a connection */
+const META_CACHE_KEY = "mm.mobile.meta";
+/** Coming back to the app after this long reloads the list (changes from desktop or an import) */
+const STALE_MS = 60_000;
 
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-function formatDateLabel(key: string) {
+function formatDateLabel(key: string, withYear = false) {
   // A local calendar day: new Date("YYYY-MM-DD") would be UTC midnight, i.e. the day before west of UTC
   const d = dateFromKey(key);
   const today = new Date();
@@ -62,7 +68,8 @@ function formatDateLabel(key: string) {
   yesterday.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return tr("Today");
   if (d.toDateString() === yesterday.toDateString()) return tr("Yesterday");
-  return d.toLocaleDateString(intlLocale(), { weekday: "short", day: "2-digit", month: "short" });
+  const year = withYear || d.getFullYear() !== today.getFullYear() ? { year: "numeric" as const } : {};
+  return d.toLocaleDateString(intlLocale(), { weekday: "short", day: "2-digit", month: "short", ...year });
 }
 
 function groupByDate(txs: Transaction[]) {
@@ -116,7 +123,8 @@ function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data:
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function MobilePage() {
   const { t } = useI18n();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id;
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories]     = useState<Category[]>([]);
   const [loading, setLoading]           = useState(true);
@@ -135,7 +143,9 @@ export default function MobilePage() {
   const online = useOnline();
   // Delete with undo: the row disappears at once, the request goes out after UNDO_MS
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
-  const pendingRef = useRef<{ tx: Transaction; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pendingRef = useRef<{ tx: Transaction; timer: ReturnType<typeof setTimeout> | null; deadline: number } | null>(null);
+  const undoBtn = useRef<HTMLButtonElement>(null);
+  const lastLoaded = useRef(0);
   // Short message above the bottom bar (with Undo while a delete is pending)
   const [notice, setNotice] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
   // Row to scroll to and mark briefly after it was saved
@@ -199,6 +209,7 @@ export default function MobilePage() {
         setWallets(meta.wallets);
         setCategories(meta.categories);
         metaLoaded.current = true;
+        try { localStorage.setItem(META_CACHE_KEY, JSON.stringify(meta)); } catch { /* storage full or private mode */ }
         // A remembered account that no longer exists → back to all accounts
         if (walletFilter && !meta.wallets.some((w) => w.id === walletFilter)) chooseWallet("");
       }
@@ -209,8 +220,16 @@ export default function MobilePage() {
       setPage(1);
       setLoadError(null);
       setLoadMoreFailed(false);
+      lastLoaded.current = Date.now();
     } catch {
       setLoadError(navigator.onLine ? "failed" : "offline");
+      // No connection: the last known accounts/categories still let the user add (and queue) entries
+      if (!metaLoaded.current) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(META_CACHE_KEY) ?? "null") as { wallets: Wallet[]; categories: Category[] } | null;
+          if (cached?.wallets && cached?.categories) { setWallets(cached.wallets); setCategories(cached.categories); }
+        } catch { /* nothing cached */ }
+      }
     } finally {
       setLoading(false);
     }
@@ -239,20 +258,21 @@ export default function MobilePage() {
   const loadChart = useCallback(async () => {
     setChartLoading(true);
     try {
-      const res = await fetch("/api/dashboard");
+      // Same scope as the figures beside it: the selected account, or all accounts
+      const res = await fetch(`/api/dashboard${walletFilter ? `?walletId=${encodeURIComponent(walletFilter)}` : ""}`);
       setChartFailed(!res.ok);
       if (res.ok) {
         const json = await res.json();
-        const months: Omit<MonthPoint, "key">[] = (json.monthlyChart ?? []).slice(-12);
-        const keys = recentMonthKeys(months.length);
-        setChart(months.map(({ month, income, expenses }, i) => ({ key: keys[i], month, income, expenses })));
+        const months: (Omit<MonthPoint, "key"> & { key?: string })[] = (json.monthlyChart ?? []).slice(-12);
+        const fallback = recentMonthKeys(months.length);
+        setChart(months.map(({ key, month, income, expenses }, i) => ({ key: key ?? fallback[i], month, income, expenses })));
       }
     } catch {
       setChartFailed(true);
     } finally {
       setChartLoading(false);
     }
-  }, []);
+  }, [walletFilter]);
 
   // Month, account filter or search changed: only the list reloads (accounts/categories once, or after an error)
   useEffect(() => {
@@ -300,7 +320,7 @@ export default function MobilePage() {
       if (!res.ok && res.status !== 404) throw new Error();
       showNotice(t("Entry removed"));
     } catch {
-      showNotice(t("Couldn't undo. Open the entry to delete it."));
+      showNotice(t("Couldn't undo. Delete the entry from the list."), undefined, 10_000);
     }
     load();
     loadChart();
@@ -312,34 +332,50 @@ export default function MobilePage() {
       const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
       // 404: already gone (e.g. deleted on another device), which is the outcome the user wanted
       if (!res.ok && res.status !== 404) {
-        showNotice(res.status === 401 ? t("Your session has expired. Sign in again to delete.") : t("Couldn't delete “{name}”. It's back in the list.", { name: tx.description ?? tx.category.name }));
+        showNotice(res.status === 401 ? t("Your session has expired. Sign in again to delete.") : t("Couldn't delete “{name}”. It's back in the list.", { name: tx.description ?? tx.category.name }), undefined, 10_000);
       }
     } catch {
-      showNotice(t("Couldn't reach MoneyMind, so “{name}” wasn't deleted. Try again when you're online.", { name: tx.description ?? tx.category.name }));
+      showNotice(t("Couldn't reach MoneyMind, so “{name}” wasn't deleted. Try again when you're online.", { name: tx.description ?? tx.category.name }), undefined, 10_000);
     }
     load();
     loadChart();
   }
 
   /** Sends a pending delete now (another delete started, or the user is leaving the page). */
+  function storePending(id: string | null, deadline = 0) {
+    try { if (id) localStorage.setItem(PENDING_DELETE_KEY, JSON.stringify({ id, deadline })); else localStorage.removeItem(PENDING_DELETE_KEY); } catch { /* private mode */ }
+  }
+
+  /** The undo window is over (or another delete started): send it and drop the Undo notice. */
   function commitPendingDelete() {
     const p = pendingRef.current;
     if (!p) return;
-    clearTimeout(p.timer);
+    if (p.timer) clearTimeout(p.timer);
     pendingRef.current = null;
+    storePending(null);
     setPendingDelete(null);
+    setNotice((n) => (n?.action ? null : n));
     void sendDelete(p.tx);
+  }
+
+  /** (Re)arms the timer for what is left of the undo window. */
+  function armPendingTimer() {
+    const p = pendingRef.current;
+    if (!p) return;
+    if (p.timer) clearTimeout(p.timer);
+    p.timer = setTimeout(commitPendingDelete, Math.max(0, p.deadline - Date.now()));
   }
 
   function undoDelete() {
     const p = pendingRef.current;
-    if (p) clearTimeout(p.timer);
+    if (p?.timer) clearTimeout(p.timer);
     pendingRef.current = null;
+    storePending(null);
     setPendingDelete(null);
     setNotice(null);
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(id: string, viaKeyboard = false) {
     const tx = transactions.find((x) => x.id === id);
     if (!tx) return;
     setDeleteError("");
@@ -366,26 +402,48 @@ export default function MobilePage() {
     if (!navigator.onLine) { setDeleteError(t("You're offline. Delete again when you're back online.")); return; }
     commitPendingDelete();
     setDeleteId(null);
-    const timer = setTimeout(() => { pendingRef.current = null; setPendingDelete(null); setNotice(null); void sendDelete(tx); }, UNDO_MS);
-    pendingRef.current = { tx, timer };
+    pendingRef.current = { tx, timer: null, deadline: Date.now() + UNDO_MS };
+    storePending(tx.id, pendingRef.current.deadline);
+    armPendingTimer();
     setPendingDelete(tx);
     showNotice(t("Deleted “{name}”", { name: tx.description ?? tx.category.name }), { label: t("Undo"), run: undoDelete }, null);
+    // Deleted from the keyboard: the focused row is gone, so focus goes to Undo where it can be reached
+    if (viaKeyboard) requestAnimationFrame(() => undoBtn.current?.focus({ preventScroll: true }));
   }
 
-  // Leaving the page (or the app going to the background) sends a pending delete right away
+  // The undo window runs on the clock, not on the timer: going to the background sends nothing.
+  // Coming back finishes a window that ran out meanwhile (dropping the Undo) or resumes the rest.
+  // A delete left pending when the app was closed is sent on the next open.
   useEffect(() => {
-    const flush = () => {
+    try {
+      const left = JSON.parse(localStorage.getItem(PENDING_DELETE_KEY) ?? "null") as { id?: string } | null;
+      if (left?.id) {
+        localStorage.removeItem(PENDING_DELETE_KEY);
+        void fetch(`/api/transactions/${left.id}`, { method: "DELETE" }).catch(() => undefined);
+      }
+    } catch { /* storage unavailable */ }
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const p = pendingRef.current;
+      if (p && Date.now() >= p.deadline) commitPendingDelete();
+      else if (p) armPendingTimer();
+      // Back after a while: changes made elsewhere (desktop, import) show up without a manual reload
+      if (Date.now() - lastLoaded.current > STALE_MS && status === "authenticated") { void refresh(true); loadChart(); }
+    };
+    // Leaving for good: send it now (keepalive survives the unload)
+    const onPageHide = () => {
       const p = pendingRef.current;
       if (!p) return;
-      clearTimeout(p.timer);
+      if (p.timer) clearTimeout(p.timer);
       pendingRef.current = null;
+      storePending(null);
       void fetch(`/api/transactions/${p.tx.id}`, { method: "DELETE", keepalive: true });
     };
-    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onHide);
-    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); flush(); };
-  }, []);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", onPageHide);
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pagehide", onPageHide); onPageHide(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, refresh]);
 
   // Bring a just-saved row into view once the reloaded list contains it
   useEffect(() => {
@@ -400,10 +458,10 @@ export default function MobilePage() {
 
   // Entries waiting on this phone; when one is sent, reload so it appears in the list and totals
   useEffect(() => {
-    let waiting = readOutbox().filter((e) => !e.error).length;
-    setOutbox(readOutbox());
+    let waiting = readOutbox(userId).filter((e) => !e.error).length;
+    setOutbox(readOutbox(userId));
     const onChange = () => {
-      const list = readOutbox();
+      const list = readOutbox(userId);
       const nowWaiting = list.filter((e) => !e.error).length;
       setOutbox(list);
       if (nowWaiting < waiting && status === "authenticated") {
@@ -416,7 +474,7 @@ export default function MobilePage() {
     window.addEventListener(OUTBOX_EVENT, onChange);
     return () => window.removeEventListener(OUTBOX_EVENT, onChange);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, load, loadChart]);
+  }, [status, load, loadChart, userId]);
 
   // ── not logged in ────────────────────────────────────────────────────────────
   if (status === "unauthenticated") {
@@ -482,18 +540,20 @@ export default function MobilePage() {
         <h1 className="sr-only">{query ? t("Search results") : t("Transactions, {month}", { month: formatMonth(month) })}</h1>
         {!online && (
           <p role="status" className="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-sm font-medium text-amber-800 dark:text-amber-300">
-            {t("You're offline. You can look around, but new entries can't be saved until you reconnect.")}
+            {t("You're offline. New entries are kept on this phone and sent when you reconnect.")}
           </p>
         )}
         <div className="flex items-center gap-2">
           {/* Account filter, with that account's (or all accounts') balance */}
           <button type="button" onClick={() => setAccountSheet(true)} aria-haspopup="dialog"
+            aria-label={t("Showing {name}, balance {balance}. Change account", { name: activeWallet?.name ?? t("All accounts"), balance: eur(activeWallet?.balance ?? totalBalance) })}
             className="flex-1 min-w-0 flex items-center gap-3 min-h-12 pl-2 pr-3 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left focus-visible:outline-2 focus-visible:outline-emerald-500">
             <span aria-hidden className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-lg shrink-0">{activeWallet?.icon ?? "🏦"}</span>
             <span className="flex-1 min-w-0">
               <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
-              <span className={`block text-sm tabular-nums truncate ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-600 dark:text-slate-400" : "text-red-700 dark:text-red-400"}`}>
-                {t("Balance")} {eur(activeWallet?.balance ?? totalBalance)}
+              {/* An amount is never cut: it keeps its width and the label above truncates instead */}
+              <span className={`block text-sm font-semibold tabular-nums whitespace-nowrap ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-700 dark:text-slate-300" : "text-red-700 dark:text-red-400"}`}>
+                {eur(activeWallet?.balance ?? totalBalance)}
               </span>
             </span>
             <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-600 dark:text-slate-400 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
@@ -516,7 +576,7 @@ export default function MobilePage() {
           <div className="mt-3">
             <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder={t("Search description in every month…")} aria-label={t("Search")}
-              className="w-full px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
+              className="w-full px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
             {query && !loading && (
               <p role="status" className="text-sm text-slate-600 dark:text-slate-400 mt-2 px-1">
                 {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
@@ -532,20 +592,18 @@ export default function MobilePage() {
           </div>
 
           {/* The month in figures (swipe to change month) + its place in the last 6 months */}
-          <div className="mt-3 flex items-end gap-4 bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3 touch-pan-y" {...swipe}>
-            <div className="flex-1 min-w-0">
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3 touch-pan-y" {...swipe}>
+            <div className="min-w-0">
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
               </p>
-              <p className={`text-xl font-bold tracking-tight tabular-nums truncate ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+              <p className={`text-2xl font-bold tracking-tight tabular-nums whitespace-nowrap ${balance > 0 ? "text-emerald-700 dark:text-emerald-400" : balance < 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
                 {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
               </p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums truncate">
-                <span className="sr-only">{t("Income")}: </span>
-                <span className="text-emerald-700 dark:text-emerald-400">{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
-                <span aria-hidden className="text-slate-600 dark:text-slate-400"> · </span>
-                <span className="sr-only">{t("Expenses")}: </span>
-                <span className="text-red-700 dark:text-red-400">{loadError ? "—" : formatMoney(-expense)}</span>
+              <p className="mt-0.5 flex flex-wrap gap-x-2 text-sm font-semibold tabular-nums">
+                <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
+                <span aria-hidden className="text-slate-600 dark:text-slate-400">·</span>
+                <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
               </p>
             </div>
             <Sparkline data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />
@@ -582,7 +640,7 @@ export default function MobilePage() {
                     <div className="mt-2">
                       <p role="alert" className="text-sm text-red-700 dark:text-red-400">{e.error}</p>
                       <div className="mt-2 flex gap-2">
-                        <button onClick={() => { retryOutboxEntry(e.id); void flushOutbox({ refused: t("The server didn't accept this entry. Its account or category may have been deleted.") }); }}
+                        <button onClick={() => { retryOutboxEntry(e.id); void flushOutbox({ refused: t("The server didn't accept this entry. Its account or category may have been deleted.") }, userId); }}
                           className="min-h-11 px-4 rounded-xl bg-white dark:bg-slate-900 text-sm font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">{t("Try again")}</button>
                         <button onClick={() => removeFromOutbox(e.id)}
                           className="min-h-11 px-4 rounded-xl text-sm font-semibold text-red-700 dark:text-red-400 active:bg-red-100 dark:active:bg-red-950/50">{t("Discard")}</button>
@@ -626,9 +684,19 @@ export default function MobilePage() {
           <div className="space-y-5">
             {sortedDates.map((date) => (
               <section key={date} aria-labelledby={`day-${date}`}>
-                <h2 id={`day-${date}`} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1">
-                  {formatDateLabel(date)}
-                </h2>
+                {(() => {
+                  const net = grouped[date].reduce((n, x) => x.isTransfer ? n : n + (x.direction === "INCOME" ? x.amount : -x.amount), 0);
+                  return (
+                    <h2 id={`day-${date}`} className="flex items-baseline justify-between gap-3 mb-2 px-1 text-sm font-semibold text-slate-600 dark:text-slate-400">
+                      <span className="uppercase tracking-wider truncate">{formatDateLabel(date, !!query)}</span>
+                      {net !== 0 && (
+                        <span className={`shrink-0 whitespace-nowrap tabular-nums ${net > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300"}`}>
+                          <span className="sr-only">{t("Day total")}: </span>{formatMoney(net, { sign: "always" })}
+                        </span>
+                      )}
+                    </h2>
+                  );
+                })()}
                 <ul className="space-y-2">
                   {grouped[date].map((tx) => (
                     <li key={tx.id}>
@@ -689,7 +757,8 @@ export default function MobilePage() {
                             setDeleteError("");
                             // Plain entries go at once (with Undo); transfers, which can't be undone, ask first
                             if (tx.isTransfer) setDeleteId(deleteId === tx.id ? null : tx.id);
-                            else { setDeleteId(tx.id); void handleDelete(tx.id); }
+                            // detail 0 = activated by keyboard (Enter/Space), not a tap
+                            else { setDeleteId(tx.id); void handleDelete(tx.id, e.detail === 0); }
                           }}
                           aria-label={t("Delete “{name}”", { name: tx.description ?? tx.category.name })}
                           className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-700 dark:active:text-red-400 focus-visible:outline-2 focus-visible:outline-emerald-500"
@@ -740,12 +809,15 @@ export default function MobilePage() {
       </div>
 
       {/* ── Notice above the bottom bar ── */}
-      <div aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(10.5rem + env(safe-area-inset-bottom))" }}>
+      <div role="status" aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(10.5rem + env(safe-area-inset-bottom))" }}>
         {notice && (
           <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-12 shadow-xl">
-            <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900 line-clamp-2">{notice.text}</p>
+            <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900">{notice.text}</p>
             {notice.action && (
-              <button onClick={notice.action.run} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
+              <button ref={undoBtn} onClick={notice.action.run}
+                // Keyboard focus on Undo stops the clock (a tap never lands here as focus-visible)
+                onFocus={(e) => { const p = pendingRef.current; if (p?.timer && e.currentTarget.matches(":focus-visible")) { clearTimeout(p.timer); p.timer = null; } }}
+                onBlur={() => { const p = pendingRef.current; if (p) { p.deadline = Math.max(p.deadline, Date.now() + 3000); armPendingTimer(); } }} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
                 {notice.action.label}
               </button>
             )}

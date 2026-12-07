@@ -9,6 +9,7 @@ import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, t
 import { formatMoney } from "@/lib/money";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import InlineName from "@/components/shopping/InlineName";
 const eur = (n: number) => formatMoney(n);
 
 const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
@@ -145,8 +146,9 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
 }
 
 /** One list opened: items to buy, bought ones folded, quick add pinned at the bottom. */
-function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
-  list: ShoppingList; lists: ShoppingList[]; onBack: () => void; onEdit: () => void; onItemsChanged: () => void;
+function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
+  list: ShoppingList; lists: ShoppingList[]; onBack: () => void; onEdit: () => void;
+  onRename: (name: string) => Promise<string | null>; onItemsChanged: () => void;
 }) {
   const { t } = useI18n();
   const { items, pending, bought, add, update, remove, clearBought } = useShoppingList(list.id, onItemsChanged);
@@ -176,13 +178,21 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
             {i.bought && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
           </span>
         </button>
-        <button onClick={() => setEditing(i)} className="flex-1 min-w-0 text-left py-1">
-          <p className={`text-base font-semibold truncate ${i.bought ? "line-through text-slate-500 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"}`}>
-            {i.name}{i.quantity > 1 && <span className="ml-1.5 text-sm text-slate-500 dark:text-slate-500">×{i.quantity}</span>}
-          </p>
-          {i.notes && <p className="text-sm text-slate-500 dark:text-slate-500 truncate">{i.notes}</p>}
-          {i.price !== null && <p className={`text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400 dark:text-slate-600" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</p>}
-        </button>
+        <div className="flex-1 min-w-0 py-1">
+          {/* Tap the name to rename it here; the ✎ button opens price, link and notes */}
+          <InlineName value={i.name} disabled={i.bought} label={t("Rename “{name}”", { name: i.name })}
+            className={`py-1 text-base font-semibold ${i.bought ? "line-through text-slate-500 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"}`}
+            inputClassName="text-base font-semibold text-slate-900 dark:text-slate-100"
+            onSave={async (name) => { const err = await update(i.id, { name }); return err ? t(err) : null; }}>
+            {i.quantity > 1 && <span className="ml-1.5 text-sm text-slate-500 dark:text-slate-500">×{i.quantity}</span>}
+          </InlineName>
+          {(i.notes || i.price !== null) && (
+            <button onClick={() => setEditing(i)} className="block w-full text-left">
+              {i.notes && <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{i.notes}</span>}
+              {i.price !== null && <span className={`block text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400 dark:text-slate-600" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</span>}
+            </button>
+          )}
+        </div>
         {i.url && (
           <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t("Open store link")}
             className="shrink-0 flex flex-col items-center justify-center gap-0.5 w-20 min-h-12 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 active:bg-indigo-100 dark:active:bg-indigo-900/60">
@@ -190,6 +200,10 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
             <span className="text-xs font-semibold max-w-full truncate px-1">{storeName(i.url).split(".")[0]}</span>
           </a>
         )}
+        <button onClick={() => setEditing(i)} aria-label={t("Edit item")} title={t("Edit item")}
+          className="shrink-0 w-10 h-11 -mr-2 rounded-xl flex items-center justify-center text-slate-400 dark:text-slate-500 active:bg-slate-200/60 dark:active:bg-slate-800">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+        </button>
       </div>
     );
   }
@@ -202,7 +216,11 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
           <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
         </div>
         <div className="flex items-end justify-between gap-3">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 min-w-0 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 min-w-0 flex items-center gap-2">
+            <span aria-hidden>{list.icon}</span>
+            <InlineName value={list.name} maxLength={60} label={t("Rename list")} className="text-xl font-bold" inputClassName="text-lg font-bold text-slate-900 dark:text-slate-100"
+              onSave={async (name) => { const err = await onRename(name); return err ? t(err) : null; }} />
+          </h1>
           {total > 0 && (
             <p className="text-right shrink-0">
               <span className="block text-xs text-slate-500 dark:text-slate-500">{t("Estimated")}</span>
@@ -271,9 +289,32 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
 
 export default function MobileListsPage() {
   const { t } = useI18n();
-  const { lists, create, rename, remove, reload } = useShoppingLists();
+  const { lists, create, rename, remove, removeMany, reload } = useShoppingLists();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "new" | ShoppingList>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+
+  function toggle(id: string) {
+    setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  function stopSelecting() { setSelecting(false); setPicked(new Set()); }
+  async function deletePicked() {
+    const chosen = (lists ?? []).filter((l) => picked.has(l.id));
+    if (!chosen.length) return;
+    const items = chosen.reduce((n, l) => n + l.total, 0);
+    const msg = chosen.length === 1
+      ? (items ? t("Delete the list “{name}” and its {n} items?", { name: chosen[0].name, n: items }) : t("Delete the list “{name}”?", { name: chosen[0].name }))
+      : items ? t("Delete {n} lists and their {items} items?", { n: chosen.length, items }) : t("Delete {n} lists?", { n: chosen.length });
+    if (!(await confirmDialog(msg))) return;
+    setDeleting(true);
+    try {
+      const failed = await removeMany(chosen.map((l) => l.id));
+      if (failed) alert(t("{n} lists could not be deleted.", { n: failed }));
+      stopSelecting();
+    } finally { setDeleting(false); }
+  }
 
   // ?list=… opens a list; the phone's back button returns to the overview
   useEffect(() => {
@@ -320,7 +361,8 @@ export default function MobileListsPage() {
 
   if (current && lists) return (
     <>
-      <ListScreen key={current.id} list={current} lists={lists} onBack={back} onEdit={() => setSheet(current)} onItemsChanged={() => void reload()} />
+      <ListScreen key={current.id} list={current} lists={lists} onBack={back} onEdit={() => setSheet(current)}
+        onRename={(name) => rename(current.id, { name })} onItemsChanged={() => void reload()} />
       {sheetEl}
     </>
   );
@@ -332,7 +374,18 @@ export default function MobileListsPage() {
       <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-2">
           <span className="text-xl">📝</span>
-          <h1 className="font-bold text-lg text-slate-900 dark:text-slate-100">{t("nav.shopping")}</h1>
+          <h1 className="flex-1 font-bold text-lg text-slate-900 dark:text-slate-100">{selecting ? t("{n} selected", { n: picked.size }) : t("nav.shopping")}</h1>
+          {lists && lists.length > 0 && (selecting ? (
+            <>
+              <button onClick={() => setPicked(picked.size === lists.length ? new Set() : new Set(lists.map((l) => l.id)))}
+                className="h-11 px-3 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">
+                {picked.size === lists.length ? t("None") : t("All")}
+              </button>
+              <button onClick={stopSelecting} className="h-11 px-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 active:bg-slate-200/60 dark:active:bg-slate-800">{t("Cancel")}</button>
+            </>
+          ) : (
+            <button onClick={() => setSelecting(true)} className="h-11 px-3 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 active:bg-slate-200/60 dark:active:bg-slate-800">{t("Select")}</button>
+          ))}
         </div>
         {lists && lists.length > 0 && (
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
@@ -353,8 +406,13 @@ export default function MobileListsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {lists.map((l) => (
-              <button key={l.id} onClick={() => open(l.id)}
-                className="flex flex-col items-start gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-32">
+              <button key={l.id} onClick={() => (selecting ? toggle(l.id) : open(l.id))} aria-pressed={selecting ? picked.has(l.id) : undefined}
+                className={`relative flex flex-col items-start gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-32 ${selecting && picked.has(l.id) ? "ring-2 ring-red-500" : ""}`}>
+                {selecting && (
+                  <span aria-hidden className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center ${picked.has(l.id) ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
+                    {picked.has(l.id) && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                  </span>
+                )}
                 <span className="text-3xl leading-none">{l.icon}</span>
                 <span className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight line-clamp-2">{l.name}</span>
                 <span className="mt-auto text-sm text-slate-500 dark:text-slate-400 tabular-nums">
@@ -368,9 +426,16 @@ export default function MobileListsPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setSheet("new")} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
-          + {t("New list")}
-        </button>
+        {selecting ? (
+          <button onClick={() => void deletePicked()} disabled={!picked.size || deleting}
+            className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 disabled:opacity-40">
+            🗑 {deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
+          </button>
+        ) : (
+          <button onClick={() => setSheet("new")} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
+            + {t("New list")}
+          </button>
+        )}
       </MobileNav>
       {sheetEl}
     </div>

@@ -39,7 +39,17 @@ export function useShoppingLists() {
     if (!res.ok) await load();
   }
 
-  return { lists, create, rename, remove, reload: load };
+  /** Deletes several lists (each request is checked server-side). Returns how many failed. */
+  async function removeMany(ids: string[]): Promise<number> {
+    const set = new Set(ids);
+    setLists((xs) => xs?.filter((l) => !set.has(l.id)) ?? xs);
+    const results = await Promise.all(ids.map((id) => fetch(`/api/shopping/lists/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => r.ok).catch(() => false)));
+    const failed = results.filter((ok) => !ok).length;
+    if (failed) await load();
+    return failed;
+  }
+
+  return { lists, create, rename, remove, removeMany, reload: load };
 }
 
 /** Items of one list. `onChange` runs after every change, so list counters can refresh. */

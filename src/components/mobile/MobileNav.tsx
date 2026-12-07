@@ -30,7 +30,8 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
       href: "/mobile/vehicles",
       label: t("nav.vehicles"),
       active: pathname.startsWith("/mobile/vehicles"),
-      icon: <><path d="M5 17h14M5 17a2 2 0 1 1-4 0v-5l2.5-6h13L19 12v5a2 2 0 1 1-4 0" /><path d="M3 12h16" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></>,
+      // Same car as the desktop sidebar: the wheels sit in gaps of the body outline, so they line up
+      icon: <><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></>,
     },
     {
       href: "/mobile/shopping",
@@ -58,7 +59,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
             key={tab.href}
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
-            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-sm font-semibold transition-colors ${
+            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-xs min-[400px]:text-sm font-semibold transition-colors ${
               tab.active ? "text-emerald-700 dark:text-emerald-400" : "text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300"
             }`}
           >

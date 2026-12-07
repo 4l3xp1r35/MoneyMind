@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
+import { clearDeviceData } from "@/lib/outbox";
 import { useI18n } from "@/components/I18nProvider";
 import { useTheme } from "@/components/useTheme";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/dictionaries";
@@ -46,7 +47,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
     setOthers(readKnownAccounts().filter((a) => a.email.toLowerCase() !== email.toLowerCase()));
   }, [email, name]);
 
-  const switchTo = (target?: string) => void signOut({ callbackUrl: loginUrl(target) });
+  const switchTo = (target?: string) => void clearDeviceData().finally(() => signOut({ callbackUrl: loginUrl(target) }));
   const row = "w-full flex items-center gap-3 px-4 min-h-12 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left text-base text-slate-800 dark:text-slate-200 active:bg-slate-300/60 dark:active:bg-slate-700/70";
   const label = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1";
 
@@ -122,7 +123,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           </Link>
         </div>
 
-        <button onClick={() => void signOut({ callbackUrl: loginUrl() })}
+        <button onClick={() => void clearDeviceData().finally(() => signOut({ callbackUrl: loginUrl() }))}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />

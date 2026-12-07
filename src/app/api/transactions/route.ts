@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { buildTransactionWhere } from "@/lib/transactionFilters";
 import { checkCategoryAndType, isValidDirection, isValidRecurrence } from "@/lib/ownership";
+import { isClientId, lookupClientId, markInflight, waitForInflight } from "@/lib/idempotency";
 
 function calcNextOccurrence(from: Date, recurrence: string): Date {
   const d = new Date(from);
@@ -98,7 +99,26 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { amount, direction, categoryId, typeId, description, occurredAt, recurrence, walletId } = body;
+  const { amount, direction, categoryId, typeId, description, occurredAt, recurrence, walletId, clientId } = body;
+
+  // A resend of an entry already created (phone timeout / offline queue) returns that entry, not a duplicate
+  let settleInflight: ((txId: string | null) => void) | null = null;
+  if (isClientId(clientId)) {
+    const existingId = lookupClientId(session.user.id, clientId) ?? (await waitForInflight(session.user.id, clientId)) ?? null;
+    if (existingId) {
+      const existing = await prisma.transaction.findFirst({
+        where: { id: existingId, userId: session.user.id },
+        include: {
+          category: { select: { id: true, name: true } },
+          type: { select: { id: true, name: true } },
+          wallet: { select: { id: true, name: true, icon: true, color: true } },
+        },
+      });
+      if (existing) return NextResponse.json({ ...existing, amount: Number(existing.amount) }, { status: 200 });
+    }
+    settleInflight = markInflight(session.user.id, clientId);
+  }
+  try {
 
   if (!amount || !direction || !categoryId) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -144,6 +164,9 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  settleInflight?.(transaction.id);
+  settleInflight = null;
+
   return NextResponse.json(
     {
       ...transaction,
@@ -151,4 +174,8 @@ export async function POST(request: NextRequest) {
     },
     { status: 201 }
   );
+  } finally {
+    // Validation error or failed create: release the id so a retry can create it
+    settleInflight?.(null);
+  }
 }

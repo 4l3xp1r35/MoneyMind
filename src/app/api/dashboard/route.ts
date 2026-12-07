@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
   const savingsRate   = monthIncome > 0 ? (savings / monthIncome) * 100 : 0;
 
   // --- Monthly chart: last 12 months ---
-  const months: { month: string; income: number; expenses: number; savings: number }[] = [];
+  const months: { key: string; month: string; income: number; expenses: number; savings: number }[] = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const [inc, exp] = await Promise.all([
@@ -90,7 +90,8 @@ export async function GET(request: NextRequest) {
     ]);
     const inc_ = Number(inc._sum.amount ?? 0);
     const exp_ = Number(exp._sum.amount ?? 0);
-    months.push({ month: monthLabel(d), income: inc_, expenses: exp_, savings: inc_ - exp_ });
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    months.push({ key, month: monthLabel(d), income: inc_, expenses: exp_, savings: inc_ - exp_ });
   }
 
   // --- Portfolio chart: cumulative invested from trades (last 12 months) ---

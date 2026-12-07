@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
+import { TRANSFER_CATEGORY_NAMES } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import CategoryManager, { type ManagedCategory } from "@/components/settings/CategoryManager";
 
@@ -40,7 +41,7 @@ export default function CategoryManagerSheet({ categories, onChange, onClose }: 
         </div>
         <div className="flex-1 overflow-y-auto px-4" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
           {list === null ? <p className="text-slate-600 dark:text-slate-400 py-6">{t("Loading…")}</p> : (
-            <CategoryManager categories={list} hideNames={["Transfer"]}
+            <CategoryManager categories={list} hideNames={TRANSFER_CATEGORY_NAMES}
               onChange={(next) => { setList(next); onChange?.(next); }} />
           )}
         </div>

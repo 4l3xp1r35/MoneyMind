@@ -2,8 +2,8 @@
  * New transactions captured on the phone while offline. They are kept in this device's storage
  * and sent when the connection returns (see components/mobile/OutboxSync).
  *
- * Only entries saved while the browser reported no connection go here: the request never left the
- * phone, so sending it later cannot create a duplicate.
+ * Each entry carries a client id that the server remembers, so resending one that did reach the
+ * server (a timeout on a weak signal) returns the same transaction instead of a duplicate.
  */
 
 export interface OutboxPayload {
@@ -13,6 +13,8 @@ export interface OutboxPayload {
   description: string | null;
   occurredAt: string; // YYYY-MM-DD
   walletId?: string;
+  /** Idempotency key: the same entry sent twice is created once */
+  clientId?: string;
 }
 
 export interface OutboxEntry {
@@ -23,16 +25,24 @@ export interface OutboxEntry {
   categoryName: string;
   /** Set when the server refused it for good (e.g. the category was deleted meanwhile) */
   error?: string;
+  /** The signed-in user who made it: never sent under someone else's session */
+  owner?: string;
 }
 
 const KEY = "mm.outbox";
 export const OUTBOX_EVENT = "outboxchange";
 
-export function readOutbox(): OutboxEntry[] {
+function readAll(): OutboxEntry[] {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     return Array.isArray(v) ? v : [];
   } catch { return []; }
+}
+
+/** This user's waiting entries (entries from before owners were recorded count as anyone's). */
+export function readOutbox(owner?: string): OutboxEntry[] {
+  const all = readAll();
+  return owner ? all.filter((e) => !e.owner || e.owner === owner) : all;
 }
 
 function write(list: OutboxEntry[]): boolean {
@@ -45,22 +55,36 @@ function write(list: OutboxEntry[]): boolean {
 }
 
 /** Returns false when this device can't store it (private mode, storage full). */
-export function addToOutbox(payload: OutboxPayload, categoryName: string): boolean {
-  const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-  return write([...readOutbox(), { id, createdAt: Date.now(), payload, categoryName }]);
+export function newClientId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function addToOutbox(payload: OutboxPayload, categoryName: string, owner?: string): boolean {
+  const list = readAll();
+  // The same entry queued twice (double tap) is kept once
+  if (payload.clientId && list.some((e) => e.payload.clientId === payload.clientId)) return true;
+  return write([...list, { id: newClientId(), createdAt: Date.now(), payload: { ...payload, clientId: payload.clientId ?? newClientId() }, categoryName, owner }]);
 }
 
 export function removeFromOutbox(id: string) {
-  write(readOutbox().filter((e) => e.id !== id));
+  write(readAll().filter((e) => e.id !== id));
 }
 
 /** Clears a refusal so the entry is tried again on the next send. */
+/** On sign-out: drop this device's cached app data (pages, accounts/categories, a half-typed entry). */
+export async function clearDeviceData() {
+  try { localStorage.removeItem("mm.mobile.meta"); sessionStorage.removeItem("mm.txDraft"); } catch { /* storage unavailable */ }
+  try {
+    if ("caches" in window) for (const k of await caches.keys()) if (k.startsWith("mm-")) await caches.delete(k);
+  } catch { /* caches unavailable */ }
+}
+
 export function retryOutboxEntry(id: string) {
-  write(readOutbox().map((e) => (e.id === id ? { ...e, error: undefined } : e)));
+  write(readAll().map((e) => (e.id === id ? { ...e, error: undefined } : e)));
 }
 
 function markFailed(id: string, error: string) {
-  write(readOutbox().map((e) => (e.id === id ? { ...e, error } : e)));
+  write(readAll().map((e) => (e.id === id ? { ...e, error } : e)));
 }
 
 let flushing = false;
@@ -70,21 +94,22 @@ let flushing = false;
  * server problem (to retry later); an entry the server refuses for good is kept and marked.
  * Returns how many were sent.
  */
-export async function flushOutbox(messages: { refused: string }): Promise<number> {
+export async function flushOutbox(messages: { refused: string }, owner?: string): Promise<number> {
   if (flushing || !navigator.onLine) return 0;
   flushing = true;
   let sent = 0;
   const run = async () => {
-    for (const entry of readOutbox()) {
+    for (const entry of readOutbox(owner)) {
       if (entry.error) continue;
       let res: Response;
       try {
         res = await fetch("/api/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(entry.payload),
+          body: JSON.stringify({ ...entry.payload, clientId: entry.payload.clientId ?? entry.id }),
+          signal: AbortSignal.timeout(15_000),
         });
-      } catch { break; } // still no connection
+      } catch { break; } // still no (usable) connection
       if (res.ok) { removeFromOutbox(entry.id); sent++; continue; }
       if (res.status === 400 || res.status === 404) { markFailed(entry.id, messages.refused); continue; }
       break; // 401 / 429 / 5xx: try again later

@@ -218,6 +218,24 @@ function pairInternalMoves(rows: ParsedRow[]) {
     }
     if (best) out.pairId = best.pairId = `pair-${++n}`;
   }
+
+  // A currency exchange is described only by its two currencies, from → to ("EUR->USD"):
+  // the bank's own wording ("Conversão cambial…") adds nothing and hides which way it went.
+  const currencyOf = (account?: string) => account?.match(/\(([A-Z]{3})\)\s*$/)?.[1];
+  const byPair = new Map<string, ParsedRow[]>();
+  for (const r of rows) if (r.pairId) byPair.set(r.pairId, [...(byPair.get(r.pairId) ?? []), r]);
+  for (const legs of byPair.values()) {
+    const from = currencyOf(legs.find((l) => l.direction === "EXPENSE")?.account);
+    const to = currencyOf(legs.find((l) => l.direction === "INCOME")?.account);
+    if (from && to && from !== to) for (const l of legs) l.description = `${from}->${to}`;
+  }
+  // A leg whose other side isn't in this statement: its own currency plus the other one named in the text
+  for (const r of rows) {
+    if (!r.internal || r.pairId) continue;
+    const own = currencyOf(r.account);
+    const other = [...r.description.matchAll(/\b([A-Z]{3})\b/g)].map((m) => m[1]).find((c) => c !== own);
+    if (own && other) r.description = r.direction === "EXPENSE" ? `${own}->${other}` : `${other}->${own}`;
+  }
 }
 
 // ── Layout: DD-MM-YYYY dates with Portuguese amounts (1.234,56) ────────────────

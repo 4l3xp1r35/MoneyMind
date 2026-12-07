@@ -104,7 +104,13 @@ export async function POST(request: NextRequest) {
   // A resend of an entry already created (phone timeout / offline queue) returns that entry, not a duplicate
   let settleInflight: ((txId: string | null) => void) | null = null;
   if (isClientId(clientId)) {
-    const existingId = lookupClientId(session.user.id, clientId) ?? (await waitForInflight(session.user.id, clientId)) ?? null;
+    // Check and reserve with no await in between, or two concurrent resends could both create
+    let existingId = lookupClientId(session.user.id, clientId);
+    if (!existingId) {
+      const running = waitForInflight(session.user.id, clientId);
+      if (running) existingId = await running;
+      else settleInflight = markInflight(session.user.id, clientId);
+    }
     if (existingId) {
       const existing = await prisma.transaction.findFirst({
         where: { id: existingId, userId: session.user.id },
@@ -116,7 +122,10 @@ export async function POST(request: NextRequest) {
       });
       if (existing) return NextResponse.json({ ...existing, amount: Number(existing.amount) }, { status: 200 });
     }
-    settleInflight = markInflight(session.user.id, clientId);
+    // The first try failed (or its entry was deleted since): this request creates it
+    if (!settleInflight && !lookupClientId(session.user.id, clientId) && !waitForInflight(session.user.id, clientId)) {
+      settleInflight = markInflight(session.user.id, clientId);
+    }
   }
   try {
 

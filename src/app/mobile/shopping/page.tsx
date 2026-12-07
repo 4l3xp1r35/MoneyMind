@@ -300,6 +300,25 @@ export default function MobileListsPage() {
     setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
   function stopSelecting() { setSelecting(false); setPicked(new Set()); }
+
+  // Press and hold a list: selection starts with that list already picked (the usual phone gesture)
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ timer: null, fired: false, x: 0, y: 0 });
+  function holdStart(id: string, e: React.PointerEvent) {
+    hold.current.fired = false;
+    hold.current.x = e.clientX; hold.current.y = e.clientY;
+    if (hold.current.timer) clearTimeout(hold.current.timer);
+    hold.current.timer = setTimeout(() => {
+      hold.current.fired = true;
+      setSelecting(true);
+      setPicked((p) => new Set(p).add(id));
+      navigator.vibrate?.(10);
+    }, 450);
+  }
+  function holdCancel() { if (hold.current.timer) { clearTimeout(hold.current.timer); hold.current.timer = null; } }
+  function holdMove(e: React.PointerEvent) {
+    // Scrolling the grid is not a hold
+    if (Math.abs(e.clientX - hold.current.x) > 10 || Math.abs(e.clientY - hold.current.y) > 10) holdCancel();
+  }
   async function deletePicked() {
     const chosen = (lists ?? []).filter((l) => picked.has(l.id));
     if (!chosen.length) return;
@@ -406,8 +425,16 @@ export default function MobileListsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {lists.map((l) => (
-              <button key={l.id} onClick={() => (selecting ? toggle(l.id) : open(l.id))} aria-pressed={selecting ? picked.has(l.id) : undefined}
-                className={`relative flex flex-col items-start gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-32 ${selecting && picked.has(l.id) ? "ring-2 ring-red-500" : ""}`}>
+              <button key={l.id}
+                onClick={() => {
+                  // The tap that ends a hold already picked the list
+                  if (hold.current.fired) { hold.current.fired = false; return; }
+                  if (selecting) toggle(l.id); else open(l.id);
+                }}
+                onPointerDown={(e) => holdStart(l.id, e)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel}
+                onContextMenu={(e) => e.preventDefault()}
+                aria-pressed={selecting ? picked.has(l.id) : undefined}
+                className={`relative flex flex-col items-start gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-32 select-none [-webkit-touch-callout:none] ${selecting && picked.has(l.id) ? "ring-2 ring-red-500" : ""}`}>
                 {selecting && (
                   <span aria-hidden className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center ${picked.has(l.id) ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
                     {picked.has(l.id) && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}

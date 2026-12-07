@@ -263,7 +263,10 @@ The dashboard's headline unit: a 12px-rounded tile washed in a tinted accent (em
 
 ### Navigation
 - **Desktop sidebar:** 240px, always Night Surface. A 32px green "M" monogram tile plus the wordmark sits at the top. Items are 0.875rem medium with an icon and 8px radius; inactive items are Quiet Text and go slate-800 with Night Ink on hover; the active item gets a 20% Ledger Green wash with Ledger Green Bright text and icon.
-- **Mobile bottom nav:** fixed, 95% Surface (light) or 95% Night (dark) with backdrop blur and a top hairline. Tabs are equal-width with a 24px stroked icon over a 0.875rem semibold label, ≥56px tall. Active is Ledger Green Bright; inactive is Muted.
+- **Mobile bottom nav:** fixed, 95% Surface (light) or 95% Night (dark) with backdrop blur and a top hairline. Tabs are equal-width with a 24px stroked icon over a 0.875rem semibold label, ≥56px tall. Active is Ledger Green Deep (emerald-700) in light and Ledger Green Bright (emerald-400) on dark, per the Ink Shade Rule; inactive is slate-600 / slate-400. Labels step down to 12px below 400px wide so five Portuguese labels fit.
+
+### Day Heading (mobile ledger)
+Each date group opens with an h2: the day in uppercase Label style on the left and the day's net on the right in tabular figures (green when positive, Ink when negative, absent at zero; transfers excluded). It is the ledger's running rhythm: a glance down the list reads as a column of daily totals.
 
 ### Sparkline (mobile)
 Six pairs of 6px bars (emerald-600 / red-500) inside the balance card, the viewed month at full strength and the rest at 50%. Built from plain elements, without the chart library. It is one button whose accessible name summarises the viewed month, and it opens the 12-month sheet (which loads the chart library on demand).
@@ -272,7 +275,7 @@ Six pairs of 6px bars (emerald-600 / red-500) inside the balance card, the viewe
 It rises from the bottom on a blurred black scrim. Surface in light, Night Surface in dark, 24px top corners, a slate-700 pill grabber, a bold 1.125rem title, and at most 90vh with internal scroll. All create and edit flows on phone happen here, not in centred modals. Every sheet is a modal dialog for assistive tech (`useDialog`): named by its h2 title, focus moves inside and cycles there, Escape closes, and focus returns to what opened it. Toggle chips inside use `aria-pressed`.
 
 ### Notice (mobile)
-A short message that floats 8px above the bottom bar, inset 16px each side. It is inverted against the page (Night Surface with white text in light theme, Night Ink with slate-900 text in dark), 16px radius, Floating shadow, at least 56px tall. It confirms what just happened ("Deleted “Galp”", "Saved on this phone…") and carries at most one action, an 44px-tall bold **Undo** in Ledger Green (emerald-400 on dark, emerald-700 on light). Plain notices leave after 4s; an Undo notice stays for the 6s undo window.
+A short message that floats just above the bottom bar's action row (`bottom: calc(10.5rem + safe-area)`), inset 16px each side. It is inverted against the page (Night Surface with white text in light theme, Night Ink with slate-900 text in dark), 16px radius, Floating shadow, at least 56px tall. It confirms what just happened ("Deleted “Galp”", "Saved on this phone…") and carries at most one action, an 44px-tall bold **Undo** in Ledger Green (emerald-400 on dark, emerald-700 on light). Plain notices leave after 4s; an Undo notice stays for the 6s undo window.
 
 ### Outbox Card (mobile)
 Entries saved while offline sit above the ledger in a Caution Amber wash (amber-50 / amber-950 at 40%), 16px radius, with a heading that says whether they are waiting or sending and a line stating they are not yet in the totals. A refused entry shows its reason in red with **Try again** and **Discard**.

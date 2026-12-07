@@ -6,6 +6,10 @@ import { formatMonth } from "@/components/mobile/MonthSwitcher";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 
+/** DESIGN.md tokens for chart marks: ledger-green-chart (3.7:1 on white, 4.3:1 on slate-900) and outflow-red. */
+const CHART_INCOME = "#059669";
+const CHART_EXPENSES = "#ef4444";
+
 export interface MonthPoint {
   key: string;   // "YYYY-MM"
   month: string; // label
@@ -51,10 +55,10 @@ export default function ChartDetailSheet({ data, selected, onPick, onClose }: { 
             <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} barGap={1} accessibilityLayer={false}
               onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (data[i]) onPick(data[i].key); }}>
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: "currentColor" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-              <Bar dataKey="income" fill="#059669" radius={[3, 3, 0, 0]} maxBarSize={10}>
+              <Bar dataKey="income" fill={CHART_INCOME} radius={[3, 3, 0, 0]} maxBarSize={10}>
                 {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.55} />)}
               </Bar>
-              <Bar dataKey="expenses" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={10}>
+              <Bar dataKey="expenses" fill={CHART_EXPENSES} radius={[3, 3, 0, 0]} maxBarSize={10}>
                 {data.map((d) => <Cell key={d.key} fillOpacity={d.key === selected ? 1 : 0.55} />)}
               </Bar>
             </BarChart>

@@ -615,7 +615,7 @@ export default function MobilePage() {
           </div>
         ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
-            <div className="text-4xl mb-3">💸</div>
+            <div aria-hidden className="text-4xl mb-3">💸</div>
             <p className="text-slate-600 dark:text-slate-400 text-base">
               {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>

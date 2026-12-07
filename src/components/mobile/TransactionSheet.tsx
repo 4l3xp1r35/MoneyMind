@@ -205,7 +205,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         )}
 
         {/* Amount */}
-        <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-3 rounded-2xl ${
+        <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-3 rounded-2xl focus-within:ring-2 focus-within:ring-emerald-500 ${
           isExpense ? "bg-red-50 dark:bg-red-950/40" : "bg-emerald-50 dark:bg-emerald-950/40"
         }`}>
           {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
@@ -236,7 +236,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {wallets.length > 1 && (
           <div className="mb-4">
             <p id={ids.account} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Account")}</p>
-            <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-5 px-4 pb-1 no-scrollbar">
+            <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 no-scrollbar">
               {wallets.map((w) => (
                 <button key={w.id} type="button" aria-pressed={walletId === w.id} onClick={() => setWalletId(w.id)}
                   className={`shrink-0 max-w-[70vw] flex items-center gap-2 min-h-11 px-4 rounded-xl text-base font-semibold transition-colors ${

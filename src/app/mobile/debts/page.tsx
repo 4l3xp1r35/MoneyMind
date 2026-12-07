@@ -143,7 +143,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
         {wallets.length > 1 && (
           <div>
             <span className={sheetLabelCls}>{t("Account")}</span>
-            <div className="flex gap-2 overflow-x-auto -mx-5 px-4 pb-1 no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 no-scrollbar">
               {wallets.map((w) => (
                 <button key={w.id} type="button" onClick={() => setWalletId(w.id)}
                   className={`shrink-0 flex items-center gap-2 min-h-11 px-4 rounded-xl text-base font-semibold ${walletId === w.id ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"}`}>

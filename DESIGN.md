@@ -6,6 +6,7 @@ colors:
   ledger-green-deep: "#047857"
   ledger-green-press: "#065f46"
   ledger-green-bright: "#34d399"
+  ledger-green-chart: "#059669"
   outflow-red: "#ef4444"
   outflow-red-deep: "#dc2626"
   outflow-red-ink: "#b91c1c"
@@ -141,6 +142,7 @@ A cool slate ledger with one green signal and a strict red/amber vocabulary for 
 - **Ledger Green** (emerald-500): the graphic shade, used for focus rings, progress bars, chart bars, legend dots and translucent selection tints (`/15`, `/20`). Never under or as text: white on it is only 2.5:1.
 - **Ledger Green Deep** (emerald-700): the ink shade, used for every solid fill that carries white text (primary buttons, selected chips, the "M" monogram, checked boxes; 5.4:1) and for green text such as income amounts in light theme (≥4.7:1 even on tinted tiles).
 - **Ledger Green Press** (emerald-800): hover and pressed state of Ledger Green Deep fills.
+- **Ledger Green Chart** (emerald-600): income bars in charts and the sparkline, where emerald-500 would fall below the 3:1 needed for graphics on white.
 - **Ledger Green Bright** (emerald-400): green text on dark surfaces, plus the active sidebar and bottom-nav item.
 
 ### Secondary

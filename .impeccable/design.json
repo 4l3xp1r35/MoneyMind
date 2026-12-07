@@ -333,6 +333,21 @@
           "#fecaca",
           "#fef2f2"
         ]
+      },
+      "ledger-green-chart": {
+        "role": "primary",
+        "displayName": "Ledger Green Chart",
+        "canonical": "oklch(59.6% 0.145 163.225)",
+        "tonalRamp": [
+          "#022c22",
+          "#064e3b",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
       }
     },
     "typographyMeta": {

@@ -126,7 +126,7 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
         {lists.length > 1 && (
           <div>
             <span className={sheetLabelCls}>{t("List")}</span>
-            <div className="flex gap-2 overflow-x-auto -mx-5 px-4 no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 no-scrollbar">
               {lists.map((l) => (
                 <button key={l.id} type="button" onClick={() => setListId(l.id)}
                   className={`shrink-0 h-11 px-4 rounded-xl text-sm font-semibold ${listId === l.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{l.icon} {l.name}</button>
@@ -185,9 +185,9 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
         </button>
         {i.url && (
           <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t("Open store link")}
-            className="shrink-0 flex flex-col items-center justify-center gap-0.5 w-16 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 active:bg-indigo-100 dark:active:bg-indigo-900/60">
-            <span className="text-lg leading-none">🛒</span>
-            <span className="text-[0.6875rem] font-semibold max-w-full truncate px-1">{storeName(i.url).split(".")[0]}</span>
+            className="shrink-0 flex flex-col items-center justify-center gap-0.5 w-20 min-h-12 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 active:bg-indigo-100 dark:active:bg-indigo-900/60">
+            <span aria-hidden className="text-lg leading-none">🛒</span>
+            <span className="text-xs font-semibold max-w-full truncate px-1">{storeName(i.url).split(".")[0]}</span>
           </a>
         )}
       </div>

@@ -89,8 +89,8 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
         {/* Theme */}
         <div>
-          <p className={label}>{t("menu.theme")}</p>
-          <div className="grid grid-cols-3 gap-2">
+          <p id="acct-theme" className={label}>{t("menu.theme")}</p>
+          <div role="group" aria-labelledby="acct-theme" className="grid grid-cols-3 gap-2">
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
                 className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
@@ -102,8 +102,8 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
         {/* Language */}
         <div>
-          <p className={label}>{t("menu.language")}</p>
-          <div className="grid grid-cols-2 gap-2">
+          <p id="acct-language" className={label}>{t("menu.language")}</p>
+          <div role="group" aria-labelledby="acct-language" className="grid grid-cols-2 gap-2">
             {LOCALES.map((l) => (
               <button key={l} onClick={() => setLocale(l)} aria-pressed={locale === l}
                 className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>

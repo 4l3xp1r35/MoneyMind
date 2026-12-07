@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface DriveStatus { configured: boolean; connected: boolean; email: string | null }
 
 /** Settings → Integrations: connect / disconnect the user's Google Drive (where invoice PDFs are kept). */
@@ -21,7 +22,7 @@ export default function IntegrationsSettings() {
   useEffect(() => { void load(); }, []);
 
   async function disconnect() {
-    if (!confirm(t("Disconnect Google Drive? Invoices already saved stay in your Drive, but you won't be able to attach new ones until you connect again."))) return;
+    if (!(await confirmDialog(t("Disconnect Google Drive? Invoices already saved stay in your Drive, but you won't be able to attach new ones until you connect again.")))) return;
     setBusy(true);
     try { await fetch("/api/integrations/google-drive", { method: "DELETE" }); await load(); } finally { setBusy(false); }
   }

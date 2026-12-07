@@ -5,6 +5,7 @@ import { useI18n } from "@/components/I18nProvider";
 import RuleDialog, { type RuleTarget } from "@/components/transactions/RuleDialog";
 import { normalizePattern, TRANSFER_OPT, type Category, type CategoryRule, type Wallet } from "@/lib/importReview";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 /**
  * Automatic import rules ("description contains X → category / transfer"), grouped by target.
  * Create, edit the text, move a group to another category, delete.
@@ -84,7 +85,7 @@ export default function RulesManager() {
   }
 
   async function remove(r: CategoryRule) {
-    if (!confirm(t("Delete the rule \"{0}\"?", { 0: r.pattern }))) return;
+    if (!(await confirmDialog(t("Delete the rule \"{0}\"?", { 0: r.pattern })))) return;
     await fetch(`/api/category-rules?id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
     await load();
   }

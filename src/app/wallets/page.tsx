@@ -6,6 +6,7 @@ import DeleteTransactionsDialog from "@/components/wallets/DeleteTransactionsDia
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface Wallet {
   id: string;
   name: string;
@@ -124,14 +125,14 @@ export default function WalletsPage() {
     const msg = t.isTransfer
       ? "Delete this transfer? Both sides (in both accounts) will be removed."
       : "Delete this transaction?";
-    if (!confirm(msg)) return;
+    if (!(await confirmDialog(msg))) return;
     await fetch(`/api/transactions/${t.id}`, { method: "DELETE" });
     fetchWallets();
     setReloadKey(k => k + 1);
   }
 
   async function handleDelete(id: string) {
-    if (!confirm(t("Delete this account? Transactions will move to the Main Account."))) return;
+    if (!(await confirmDialog(t("Delete this account? Transactions will move to the Main Account.")))) return;
     await fetch(`/api/wallets/${id}`, { method: "DELETE" });
     fetchWallets();
   }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface Goal {
   id: string;
   name: string;
@@ -186,7 +187,7 @@ export default function GoalsPage() {
   useEffect(() => { load(); }, [load]);
 
   async function handleDelete(id: string) {
-    if (!confirm(t("Delete this goal?"))) return;
+    if (!(await confirmDialog(t("Delete this goal?")))) return;
     await fetch(`/api/goals/${id}`, { method: "DELETE" });
     load();
   }

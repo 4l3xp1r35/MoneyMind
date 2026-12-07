@@ -1356,4 +1356,11 @@ export const ptPhrases: Record<string, string> = {
   "Open the last 12 months": "Abrir os últimos 12 meses",
   "12 months": "12 meses",
   "Has attachments": "Tem anexos",
+  "Are you sure?": "Tens a certeza?",
+  "Debt options": "Opções da dívida",
+  "Tariffs": "Tarifas",
+  "Show all accounts": "Mostrar todas as contas",
+  "Showing only {name}. Investments aren't tied to an account, so they're hidden.": "A mostrar só {name}. Os investimentos não pertencem a uma conta, por isso ficam ocultos.",
+  "Balance of {name}": "Saldo de {name}",
+  "End-of-month balance, transfers included": "Saldo no fim de cada mês, com transferências",
 };

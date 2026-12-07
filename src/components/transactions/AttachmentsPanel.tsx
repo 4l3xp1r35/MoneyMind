@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface Attachment { id: string; fileName: string; size: number; webViewLink: string | null; createdAt: string }
 interface DriveStatus { configured: boolean; connected: boolean; email: string | null }
 
@@ -49,7 +50,7 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
   }
 
   async function remove(a: Attachment) {
-    if (!confirm(t("Remove “{name}” from this transaction? The file goes to the Google Drive bin.", { name: a.fileName }))) return;
+    if (!(await confirmDialog(t("Remove “{name}” from this transaction? The file goes to the Google Drive bin.", { name: a.fileName })))) return;
     await fetch(`/api/attachments/${encodeURIComponent(a.id)}`, { method: "DELETE" });
     await load();
   }

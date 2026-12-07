@@ -83,7 +83,7 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
                   </p>
                 </div>
                 <p className={`text-base font-bold tabular-nums ${total(m) ? "text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-600"}`}>{eur(total(m))}</p>
-                <span className="text-xl text-slate-400 dark:text-slate-600">›</span>
+                <span className="text-lg text-slate-400 dark:text-slate-600">›</span>
               </button>
             </li>
           ))}
@@ -144,14 +144,14 @@ export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImp
       <p className="text-base text-slate-500 dark:text-slate-400">{t("The .xlsx export of your home charger — sessions already imported are skipped.")}</p>
       {preview ? (
         <div className="space-y-3">
-          <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-4 text-base text-slate-700 dark:text-slate-300 space-y-1">
+          <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3 text-base text-slate-700 dark:text-slate-300 space-y-1">
             <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">📄 {preview.fileName}</p>
             <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
             <p className="text-slate-500 dark:text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
-            <p className="text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
+            <p className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
             {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-600 dark:text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
           </div>
-          <button onClick={() => void confirmImport()} disabled={busy} className="w-full py-4 rounded-2xl bg-sky-700 text-white font-bold text-lg active:bg-sky-800 disabled:opacity-50">
+          <button onClick={() => void confirmImport()} disabled={busy} className="w-full py-3 rounded-2xl bg-sky-700 text-white font-bold text-lg active:bg-sky-800 disabled:opacity-50">
             {busy ? t("Importing…") : t("Import {n} sessions", { n: preview.sessions.length })}
           </button>
           <button onClick={() => setPreview(null)} className="w-full py-3 rounded-2xl text-slate-500 dark:text-slate-400 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800">{t("Choose another file")}</button>
@@ -177,7 +177,7 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
 }) {
   const { t } = useI18n();
   const meta = ENERGY_META[vehicle.energy];
-  const row = "w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60";
+  const row = "w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60";
 
   return (
     <Sheet onClose={onClose} title={vehicle.name}>
@@ -193,7 +193,7 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
         </button>
 
         {meta.charging && (
-          <div className="px-4 py-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60">
+          <div className="px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60">
             <TariffsEditor vehicleId={vehicle.id} variant="sheet" onChanged={() => onChanged()} />
           </div>
         )}
@@ -213,7 +213,7 @@ export function ChargeSheet({ vehicle, onSaved, onClose }: { vehicle: Vehicle; o
       <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-2xl bg-slate-200/60 dark:bg-slate-800">
         {([["manual", `✍️ ${t("Add by hand")}`], ["file", `📥 ${t("Import file")}`]] as const).map(([id, label]) => (
           <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id}
-            className={`h-12 rounded-xl text-base font-semibold transition-colors ${mode === id ? "bg-sky-700 text-white" : "text-slate-500 dark:text-slate-400 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{label}</button>
+            className={`h-11 rounded-xl text-base font-semibold transition-colors ${mode === id ? "bg-sky-700 text-white" : "text-slate-500 dark:text-slate-400 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{label}</button>
         ))}
       </div>
       {mode === "manual"

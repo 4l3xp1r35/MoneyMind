@@ -17,9 +17,10 @@ import VehicleIcon, { ENERGY_TONE, TabIcon } from "@/components/vehicles/Vehicle
 import {
   btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateTime, IconButton, useSelection, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
   monthLabel, num, odometerPoints, SafeStat as Stat, toDateInput,
-  type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
+  type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet, ActionCard, ListTitle,
 } from "@/components/vehicles/shared";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface Posted { month: string; transactionId: string; amount: number; energyKwh: number; categoryId: string; walletId: string | null; occurredAt: string }
 
 /** Categories that probably fit EV charging, in PT and EN. */
@@ -62,6 +63,7 @@ export default function VehiclesPage() {
   const [preview, setPreview] = useState<(ChargingExport & { fileName: string }) | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showTariffs, setShowTariffs] = useState(false);
   const [showManualCharge, setShowManualCharge] = useState(false);
   const sessionSel = useSelection(useMemo(() => sessions.map((s) => s.id), [sessions]));
   const [deletingSessions, setDeletingSessions] = useState(false);
@@ -166,7 +168,7 @@ export default function VehiclesPage() {
   }
 
   async function deleteVehicle(v: Vehicle) {
-    if (!confirm(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name }))) return;
+    if (!(await confirmDialog(t("Delete {name} and all its records? Expenses already in Transactions are kept.", { name: v.name })))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(v.id)}`, { method: "DELETE" });
     setEditingId(null);
     if (v.id === activeId) closeVehicle();
@@ -175,7 +177,7 @@ export default function VehiclesPage() {
 
   // ── charging import ───────────────────────────────────────────────────────
   async function deleteSession(id: string) {
-    if (!active || !confirm(t("Delete this charging session?"))) return;
+    if (!active || !(await confirmDialog(t("Delete this charging session?")))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(active.id)}/charging?sessionId=${encodeURIComponent(id)}`, { method: "DELETE" });
     await refresh();
   }
@@ -183,7 +185,7 @@ export default function VehiclesPage() {
   async function deleteSessions(target: string[] | "all") {
     if (!active) return;
     const n = target === "all" ? sessions.length : target.length;
-    if (!confirm(t("Delete {n} charging sessions? Expenses already in Transactions are kept.", { n }))) return;
+    if (!(await confirmDialog(t("Delete {n} charging sessions? Expenses already in Transactions are kept.", { n })))) return;
     setDeletingSessions(true);
     try {
       const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(active.id)}/charging`, target);
@@ -278,7 +280,7 @@ export default function VehiclesPage() {
   }
 
   async function removePosted(key: string) {
-    if (!active || !confirm(t("Delete the expense transaction for {month}?", { month: monthLabel(key) }))) return;
+    if (!active || !(await confirmDialog(t("Delete the expense transaction for {month}?", { month: monthLabel(key) })))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(active.id)}/expenses?month=${encodeURIComponent(key)}`, { method: "DELETE" });
     await loadDetails(active.id);
   }
@@ -575,23 +577,27 @@ export default function VehiclesPage() {
           {/* ── Charging ── */}
           {tab === "charging" && meta.charging && (
             <div className="space-y-4">
-              <div className={`${cardCls} p-5 flex flex-col lg:flex-row gap-5 lg:items-end`}>
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Add charges")}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">{t("Import your home charger's file, or add a charge by hand (with what you paid, if it wasn't at home).")}</p>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  <button onClick={() => setShowManualCharge((v) => !v)} className={ghostCls}>+ {t("Add charging")}</button>
-                  <button onClick={() => fileRef.current?.click()} disabled={parsing || importing} className={btnCls}>
-                    {parsing ? t("Reading file…") : `📥 ${t("Import charger file (.xlsx)")}`}
-                  </button>
-                  <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
-                </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <Stat label={t("Sessions")} value={String(active.sessions)} />
+                <Stat label={t("Energy")} value={kwh(active.totalKwh)} />
+                <Stat label={t("Charging time")} value={hm(active.totalMinutes)} />
+                <Stat label={t("Charging cost")} value={eur(chargingCost)} accent />
               </div>
 
-              <div className={`${cardCls} p-5`}>
-                <TariffsEditor vehicleId={active.id} onChanged={() => void refresh()} />
-              </div>
+              <ActionCard icon="⚡" title={t("Charging")} description={t("Import your home charger's file, or add a charge by hand (with what you paid, if it wasn't at home).")}>
+                <button onClick={() => fileRef.current?.click()} disabled={parsing || importing} className={btnCls}>
+                  {parsing ? t("Reading file…") : `📥 ${t("Import charger file (.xlsx)")}`}
+                </button>
+                <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
+                <button onClick={() => setShowTariffs((v) => !v)} aria-expanded={showTariffs} className={ghostCls}>⚙ {t("Tariffs")}</button>
+                <button onClick={() => setShowManualCharge((v) => !v)} className={ghostCls}>+ {t("Add charging")}</button>
+              </ActionCard>
+
+              {showTariffs && (
+                <div className={`${cardCls} p-5`}>
+                  <TariffsEditor vehicleId={active.id} onChanged={() => void refresh()} />
+                </div>
+              )}
 
               {showManualCharge && (
                 <div className={`${cardCls} p-5 space-y-3`}>
@@ -627,15 +633,9 @@ export default function VehiclesPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Stat label={t("Sessions")} value={String(active.sessions)} />
-                <Stat label={t("Energy")} value={kwh(active.totalKwh)} />
-                <Stat label={t("Charging time")} value={hm(active.totalMinutes)} />
-                <Stat label={t("Charging cost")} value={eur(chargingCost)} accent />
-              </div>
 
               <div className={`${cardCls} overflow-hidden`}>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("Charging sessions")}</p>
+                <ListTitle>{t("Charging sessions")}</ListTitle>
                 <BulkBar t={t} total={sessions.length} selectedCount={sessionSel.selected.size} busy={deletingSessions}
                   onDeleteSelected={() => void deleteSessions([...sessionSel.selected])} onDeleteAll={() => void deleteSessions("all")} onClear={sessionSel.clear} />
                 {sessions.length === 0 ? (

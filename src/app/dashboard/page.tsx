@@ -63,6 +63,21 @@ export default function DashboardPage() {
   const [data,       setData]       = useState<DashboardData | null>(null);
   const [holdings,   setHoldings]   = useState<Holding[]>([]);
   const [loading,    setLoading]    = useState(true);
+  // Account filter: "" = all accounts. Remembered per browser.
+  const [wallets, setWallets] = useState<{ id: string; name: string; icon: string; isDefault: boolean }[]>([]);
+  const [walletId, setWalletId] = useState("");
+  useEffect(() => {
+    try { setWalletId(localStorage.getItem("moneymind:dashboard-wallet") ?? ""); } catch { /* storage unavailable */ }
+    fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d) => setWallets(d.wallets ?? [])).catch(() => {});
+  }, []);
+  function chooseWallet(id: string) {
+    setWalletId(id);
+    try { if (id) localStorage.setItem("moneymind:dashboard-wallet", id); else localStorage.removeItem("moneymind:dashboard-wallet"); } catch { /* ignore */ }
+  }
+  // A remembered account that was deleted falls back to all accounts
+  useEffect(() => { if (walletId && wallets.length && !wallets.some((w) => w.id === walletId)) chooseWallet(""); }, [wallets, walletId]);
+  const activeWallet = wallets.find((w) => w.id === walletId) ?? null;
+
   const [activeMonth, setActiveMonth] = useState<Date>(() => {
     const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1);
   });
@@ -74,13 +89,13 @@ export default function DashboardPage() {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(`/api/dashboard?month=${monthParam(activeMonth)}`).then((r) => r.json()),
+      fetch(`/api/dashboard?month=${monthParam(activeMonth)}${walletId ? `&walletId=${encodeURIComponent(walletId)}` : ""}`).then((r) => r.json()),
       fetch("/api/holdings").then((r) => r.json()),
     ])
       .then(([dash, hs]) => { setData(dash); setHoldings(Array.isArray(hs) ? hs : []); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [activeMonth]);
+  }, [activeMonth, walletId]);
 
   // Live portfolio value
   const portfolioValue = useMemo(() => {
@@ -145,6 +160,17 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+        {wallets.length > 1 && (
+          <label className="flex items-center gap-2 text-sm text-slate-500">
+            <span className="sr-only">{t("Account")}</span>
+            <select value={walletId} onChange={(e) => chooseWallet(e.target.value)} aria-label={t("Account")}
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="">🏦 {t("All accounts")}</option>
+              {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
+            </select>
+          </label>
+        )}
         <Link
           href={`/reports/${monthParam(activeMonth)}`}
           className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
@@ -154,7 +180,15 @@ export default function DashboardPage() {
           </svg>
           {t("Monthly Report")}
         </Link>
+        </div>
       </div>
+
+      {activeWallet && (
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-2.5 text-sm text-emerald-800 dark:text-emerald-300">
+          <span>{t("Showing only {name}. Investments aren't tied to an account, so they're hidden.", { name: `${activeWallet.icon} ${activeWallet.name}` })}</span>
+          <button onClick={() => chooseWallet("")} className="shrink-0 text-xs font-medium hover:underline">{t("Show all accounts")}</button>
+        </div>
+      )}
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -208,7 +242,7 @@ export default function DashboardPage() {
       )}
 
       {/* Portfolio Value Banner */}
-      {!loading && holdings.length > 0 && (
+      {!loading && !activeWallet && holdings.length > 0 && (
         <div className="mb-6 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 dark:from-slate-800 dark:to-slate-900 text-white px-6 py-4 flex items-center justify-between shadow-sm">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-0.5">{t("Portfolio Value")}</p>
@@ -244,12 +278,14 @@ export default function DashboardPage() {
       </div>
 
       {/* Charts Row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div className={`grid grid-cols-1 gap-4 mb-6 ${activeWallet ? "" : "lg:grid-cols-2"}`}>
+        {!activeWallet && (
+          <div>
+            {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-56 animate-pulse" /> : <PortfolioChart data={data?.portfolioChart ?? []} />}
+          </div>
+        )}
         <div>
-          {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-56 animate-pulse" /> : <PortfolioChart data={data?.portfolioChart ?? []} />}
-        </div>
-        <div>
-          {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-56 animate-pulse" /> : <NetWorthChart data={data?.netWorthChart ?? []} />}
+          {loading ? <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 h-56 animate-pulse" /> : <NetWorthChart data={data?.netWorthChart ?? []} accountName={activeWallet ? activeWallet.name : null} />}
         </div>
       </div>
 

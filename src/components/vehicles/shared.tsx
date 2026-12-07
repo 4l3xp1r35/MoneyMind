@@ -168,3 +168,24 @@ export function BulkBar({ t, total, selectedCount, busy, onDeleteSelected, onDel
     </div>
   );
 }
+
+/**
+ * Same top card for every way of adding data (charging, refuels): title + one line of help on the left,
+ * buttons on the right — the main import first, the other options after, "+ Add" by hand last.
+ */
+export function ActionCard({ icon, title, description, children }: { icon: string; title: string; description: string; children: React.ReactNode }) {
+  return (
+    <div className={`${cardCls} p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4`}>
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{icon} {title}</h2>
+        <p className="text-xs text-slate-400 mt-0.5">{description}</p>
+      </div>
+      <div className="flex gap-2 flex-wrap shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/** Title strip at the top of a list card. */
+export function ListTitle({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{children}</p>;
+}

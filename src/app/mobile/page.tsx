@@ -81,7 +81,7 @@ function groupByDate(txs: Transaction[]) {
  */
 function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
   const { t } = useI18n();
-  if (loading) return <div aria-hidden className="shrink-0 w-24 h-16 rounded-xl bg-slate-300/50 dark:bg-slate-700/60 animate-pulse motion-reduce:animate-none" />;
+  if (loading) return <div aria-hidden className="shrink-0 w-24 h-14 rounded-xl bg-slate-300/50 dark:bg-slate-700/60 animate-pulse motion-reduce:animate-none" />;
   if (failed) {
     return (
       <button type="button" onClick={onRetry}
@@ -423,11 +423,11 @@ export default function MobilePage() {
     return (
       <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-6 px-6">
         <div className="text-5xl">💰</div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t("MoneyMind")}</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t("MoneyMind")}</h1>
         <p className="text-slate-600 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
         <button
           onClick={() => signIn(undefined, { callbackUrl: "/mobile" })}
-          className="w-full max-w-xs py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800"
+          className="w-full max-w-xs py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800"
         >
           {t("Sign In")}
         </button>
@@ -488,8 +488,8 @@ export default function MobilePage() {
         <div className="flex items-center gap-2">
           {/* Account filter, with that account's (or all accounts') balance */}
           <button type="button" onClick={() => setAccountSheet(true)} aria-haspopup="dialog"
-            className="flex-1 min-w-0 flex items-center gap-3 min-h-14 pl-2 pr-3 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left focus-visible:outline-2 focus-visible:outline-emerald-500">
-            <span aria-hidden className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-xl shrink-0">{activeWallet?.icon ?? "🏦"}</span>
+            className="flex-1 min-w-0 flex items-center gap-3 min-h-12 pl-2 pr-3 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left focus-visible:outline-2 focus-visible:outline-emerald-500">
+            <span aria-hidden className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-lg shrink-0">{activeWallet?.icon ?? "🏦"}</span>
             <span className="flex-1 min-w-0">
               <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
               <span className={`block text-sm tabular-nums truncate ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-600 dark:text-slate-400" : "text-red-700 dark:text-red-400"}`}>
@@ -537,7 +537,7 @@ export default function MobilePage() {
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
               </p>
-              <p className={`text-2xl font-bold tracking-tight tabular-nums truncate ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+              <p className={`text-xl font-bold tracking-tight tabular-nums truncate ${balance >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                 {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
               </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums truncate">
@@ -609,7 +609,7 @@ export default function MobilePage() {
               {loadError === "offline" ? t("They'll load as soon as you reconnect.") : t("Your data is safe. This is a connection or server problem.")}
             </p>
             <button onClick={() => { load(); loadChart(); }}
-              className="mt-5 min-h-12 px-6 rounded-xl bg-white dark:bg-slate-900 text-base font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">
+              className="mt-5 min-h-11 px-6 rounded-xl bg-white dark:bg-slate-900 text-base font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">
               {t("Try again")}
             </button>
           </div>
@@ -636,7 +636,7 @@ export default function MobilePage() {
                       <div id={`tx-${tx.id}`}
                         className={`flex items-center bg-white dark:bg-slate-900 rounded-2xl pr-2 transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "ring-2 ring-emerald-500" : "ring-0"}`}>
                       <button type="button"
-                        className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-1 py-4 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
+                        className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-1 py-3 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
                         onClick={() => {
                           if (deleteId === tx.id) setDeleteId(null);
                           else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
@@ -644,7 +644,7 @@ export default function MobilePage() {
                         }}
                       >
                         {/* Icon */}
-                        <div aria-hidden className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
+                        <div aria-hidden className={`w-12 h-11 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
                           tx.isTransfer ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
                           : tx.direction === "INCOME"
                             ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
@@ -709,13 +709,13 @@ export default function MobilePage() {
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting}
-                            className="flex-1 min-h-12 py-3 rounded-xl bg-red-600 text-white text-base font-bold active:bg-red-700 disabled:opacity-50"
+                            className="flex-1 min-h-11 py-3 rounded-xl bg-red-600 text-white text-base font-bold active:bg-red-700 disabled:opacity-50"
                           >
                             {deleting ? t("Deleting…") : t("Delete transfer")}
                           </button>
                           <button
                             onClick={() => setDeleteId(null)}
-                            className="flex-1 min-h-12 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-base font-medium active:bg-slate-300/70 dark:active:bg-slate-700"
+                            className="flex-1 min-h-11 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-base font-medium active:bg-slate-300/70 dark:active:bg-slate-700"
                           >
                             {t("Cancel")}
                           </button>
@@ -742,7 +742,7 @@ export default function MobilePage() {
       {/* ── Notice above the bottom bar ── */}
       <div aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(10.5rem + env(safe-area-inset-bottom))" }}>
         {notice && (
-          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-14 shadow-xl">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-12 shadow-xl">
             <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900 line-clamp-2">{notice.text}</p>
             {notice.action && (
               <button onClick={notice.action.run} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
@@ -757,13 +757,13 @@ export default function MobilePage() {
       <MobileNav>
         <button
           onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-4 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 transition-colors"
+          className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 transition-colors"
         >
           {t("− Expense")}
         </button>
         <button
           onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 transition-colors"
+          className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 transition-colors"
         >
           {t("+ Income")}
         </button>
@@ -805,18 +805,18 @@ export default function MobilePage() {
               return (
                 <button key={w.id || "all"} type="button" onClick={() => chooseWallet(w.id)} aria-pressed={active}
                   className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${active ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : "border-transparent bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
-                  <span aria-hidden className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-2xl shrink-0">{w.icon}</span>
+                  <span aria-hidden className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-xl shrink-0">{w.icon}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{w.name}</span>
                     {"isDefault" in w && w.isDefault && <span className="block text-sm text-slate-600 dark:text-slate-400">{t("Default account")}</span>}
                   </span>
                   <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-700 dark:text-red-400"}`}>{eur(w.balance)}</span>
-                  {active && <span aria-hidden className="text-emerald-700 dark:text-emerald-400 text-xl shrink-0">✓</span>}
+                  {active && <span aria-hidden className="text-emerald-700 dark:text-emerald-400 text-lg shrink-0">✓</span>}
                 </button>
               );
             })}
           </div>
-          <Link href="/wallets" className="mt-2 flex items-center justify-center min-h-12 text-base font-semibold text-slate-600 dark:text-slate-400">{t("Manage accounts")} ›</Link>
+          <Link href="/wallets" className="mt-2 flex items-center justify-center min-h-11 text-base font-semibold text-slate-600 dark:text-slate-400">{t("Manage accounts")} ›</Link>
         </Sheet>
       )}
     </div>

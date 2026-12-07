@@ -8,8 +8,9 @@ import {
   btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateInputToIso, dateOnly, eur, ghostCls, IconButton, inputCls, labelCls, liters, num,
   toDateInput, useSelection,
   type Category, type FuelEntry, type Vehicle, type Wallet,
-} from "./shared";
+ ActionCard, ListTitle } from "./shared";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const NEW_CATEGORY = "__new__";
 interface Candidate { id: string; amount: number; date: string; description: string | null; wallet: string | null }
@@ -214,7 +215,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
     const q = entry.source === "transaction"
       ? t("Remove this refuel from the vehicle? The transaction stays in Transactions.")
       : entry.transactionId ? t("Delete this refuel and its expense transaction?") : t("Delete this refuel?");
-    if (!confirm(q)) return;
+    if (!(await confirmDialog(q))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/fuel?entryId=${encodeURIComponent(entry.id)}`, { method: "DELETE" });
     await onChanged();
   }
@@ -225,7 +226,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
     const q = withOwnExpense
       ? t("Delete {n} refuels? {m} expense transactions created with them are deleted too; refuels linked from Transactions keep their transaction.", { n: list.length, m: withOwnExpense })
       : t("Delete {n} refuels? Linked transactions stay in Transactions.", { n: list.length });
-    if (!confirm(q)) return;
+    if (!(await confirmDialog(q))) return;
     setBulkBusy(true); setMsg(null);
     try {
       const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(vehicle.id)}/fuel`, target);
@@ -239,14 +240,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
 
   return (
     <div className="space-y-3">
-      <div className={`${cardCls} p-5 flex items-center justify-between gap-3 flex-wrap`}>
-        <div>
-          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">⛽ {t("Refuels")}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {t("Type it in, import the PDF invoice or take a photo of the receipt — values are filled in for you to check.")}
-          </p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
+      <ActionCard icon="⛽" title={t("Refuels")} description={t("Type it in, import the PDF invoice or take a photo of the receipt — values are filled in for you to check.")}>
           <button onClick={() => photoRef.current?.click()} disabled={scanning} className={btnCls}>
             {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Scan receipt")}`}
           </button>
@@ -255,8 +249,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
           <button onClick={openLink} className={ghostCls}>🔗 {t("Import from Transactions")}</button>
           <button onClick={openForm} className={ghostCls}>+ {t("Add refuel")}</button>
-        </div>
-      </div>
+      </ActionCard>
 
       {msg && (
         <div className={`rounded-xl border px-4 py-3 text-sm ${msg.ok
@@ -385,6 +378,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
       )}
 
       <div className={`${cardCls} overflow-hidden`}>
+        <ListTitle>{t("Refuels")}</ListTitle>
         <BulkBar t={t} total={entries.length} selectedCount={sel.selected.size} busy={bulkBusy}
           onDeleteSelected={() => void removeMany([...sel.selected])} onDeleteAll={() => void removeMany("all")} onClear={sel.clear} />
         {entries.length === 0 ? (

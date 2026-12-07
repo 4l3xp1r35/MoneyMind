@@ -7,6 +7,7 @@ import { useLivePrices } from "@/hooks/useLivePrices";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { confirmDialog } from "@/components/ConfirmDialog";
 type AssetClass = "CRYPTO" | "STOCK" | "ETF" | "BOND" | "COMMODITY" | "CASH" | "OTHER";
 
 interface Holding {
@@ -460,7 +461,7 @@ export default function InvestmentsPage() {
   });
 
   async function deleteHolding(id: string) {
-    if (!confirm(t("Remove this holding?"))) return;
+    if (!(await confirmDialog(t("Remove this holding?")))) return;
     await fetch(`/api/holdings/${id}`, { method: "DELETE" });
     load(true);
   }

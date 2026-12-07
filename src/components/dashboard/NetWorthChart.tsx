@@ -7,20 +7,22 @@ import { tr } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatMoneyCompact } from "@/lib/money";
 interface Props {
   data: { month: string; netWorth: number }[];
+  /** Name of the account when the dashboard shows a single account (its balance over time). */
+  accountName?: string | null;
 }
 
 function formatCurrency(value: number) {
   return formatMoneyCompact(value);
 }
 
-export default function NetWorthChart({ data }: Props) {
+export default function NetWorthChart({ data, accountName }: Props) {
   const { t } = useI18n();
   const isEmpty = data.every((d) => d.netWorth === 0);
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-      <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-0.5">{t("Net Worth Timeline")}</h2>
-      <p className="text-xs text-slate-400 mb-4">{t("Cumulative savings + portfolio cost basis")}</p>
+      <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-0.5">{accountName ? t("Balance of {name}", { name: accountName }) : t("Net Worth Timeline")}</h2>
+      <p className="text-xs text-slate-400 mb-4">{accountName ? t("End-of-month balance, transfers included") : t("Cumulative savings + portfolio cost basis")}</p>
       {isEmpty ? (
         <div className="h-48 flex items-center justify-center text-sm text-slate-400">{t("No data yet")}</div>
       ) : (

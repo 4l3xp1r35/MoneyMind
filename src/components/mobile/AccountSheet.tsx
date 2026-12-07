@@ -11,7 +11,7 @@ import type { ThemePreference } from "@/lib/theme";
 import Sheet from "@/components/mobile/Sheet";
 
 function Avatar({ label, size = "md" }: { label: string; size?: "sm" | "md" | "lg" }) {
-  const cls = size === "lg" ? "w-14 h-14 text-xl" : size === "sm" ? "w-10 h-10 text-sm" : "w-11 h-11 text-base";
+  const cls = size === "lg" ? "w-14 h-12 text-lg" : size === "sm" ? "w-10 h-10 text-sm" : "w-11 h-11 text-base";
   return (
     <span className={`${cls} shrink-0 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center uppercase`}>
       {label.trim().charAt(0) || "?"}
@@ -47,7 +47,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
   }, [email, name]);
 
   const switchTo = (target?: string) => void signOut({ callbackUrl: loginUrl(target) });
-  const row = "w-full flex items-center gap-3 px-4 min-h-14 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left text-base text-slate-800 dark:text-slate-200 active:bg-slate-300/60 dark:active:bg-slate-700/70";
+  const row = "w-full flex items-center gap-3 px-4 min-h-12 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left text-base text-slate-800 dark:text-slate-200 active:bg-slate-300/60 dark:active:bg-slate-700/70";
   const label = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1";
 
   return (
@@ -81,7 +81,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
               </div>
             ))}
             <button onClick={() => switchTo()} className={row}>
-              <span className="w-10 h-10 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-xl text-slate-600 dark:text-slate-400 shrink-0" aria-hidden>+</span>
+              <span className="w-10 h-10 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-lg text-slate-600 dark:text-slate-400 shrink-0" aria-hidden>+</span>
               {t("menu.addAccount")}
             </button>
           </div>
@@ -93,7 +93,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-3 gap-2">
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
-                className={`h-12 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 <span aria-hidden>{th.icon}</span> {t(`theme.${th.id}`)}
               </button>
             ))}
@@ -106,7 +106,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-2 gap-2">
             {LOCALES.map((l) => (
               <button key={l} onClick={() => setLocale(l)} aria-pressed={locale === l}
-                className={`h-12 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 {LOCALE_NAMES[l]}
               </button>
             ))}
@@ -115,15 +115,15 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-2">
           <Link href="/settings?tab=account" onClick={onClose} className={row}>
-            <span aria-hidden className="w-10 text-center text-xl">👤</span> {t("menu.profile")}
+            <span aria-hidden className="w-10 text-center text-lg">👤</span> {t("menu.profile")}
           </Link>
           <Link href="/dashboard" onClick={onClose} className={row}>
-            <span aria-hidden className="w-10 text-center text-xl">🖥️</span> {t("Desktop version")}
+            <span aria-hidden className="w-10 text-center text-lg">🖥️</span> {t("Desktop version")}
           </Link>
         </div>
 
         <button onClick={() => void signOut({ callbackUrl: loginUrl() })}
-          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
           </svg>

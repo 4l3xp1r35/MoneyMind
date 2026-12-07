@@ -58,7 +58,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
             key={tab.href}
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
-            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold transition-colors ${
+            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-sm font-semibold transition-colors ${
               tab.active ? "text-emerald-700 dark:text-emerald-400" : "text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300"
             }`}
           >
@@ -70,7 +70,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
         ))}
         {/* Account: who is signed in, switch account, theme, language, sign out */}
         <button onClick={() => setAccountOpen(true)} aria-haspopup="dialog" aria-label={t("menu.open")}
-          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-14 text-sm font-semibold text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300">
+          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-sm font-semibold text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300">
           <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center uppercase">{who.trim().charAt(0) || "?"}</span>
           {t("Me")}
         </button>

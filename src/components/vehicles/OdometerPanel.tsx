@@ -7,6 +7,7 @@ import {
   useSelection, type Reading, type Vehicle,
 } from "./shared";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface Props {
   vehicle: Vehicle;
   readings: Reading[];
@@ -43,14 +44,14 @@ export default function OdometerPanel({ vehicle, readings, lastKm, onChanged }: 
   }
 
   async function remove(id: string) {
-    if (!confirm(t("Delete this odometer reading?"))) return;
+    if (!(await confirmDialog(t("Delete this odometer reading?")))) return;
     await fetch(`/api/vehicles/${encodeURIComponent(vehicle.id)}/odometer?readingId=${encodeURIComponent(id)}`, { method: "DELETE" });
     await onChanged();
   }
 
   async function removeMany(target: string[] | "all") {
     const n = target === "all" ? readings.length : target.length;
-    if (!confirm(t("Delete {n} odometer readings?", { n }))) return;
+    if (!(await confirmDialog(t("Delete {n} odometer readings?", { n })))) return;
     setBulkBusy(true); setError(null);
     try {
       const err = await bulkDelete(`/api/vehicles/${encodeURIComponent(vehicle.id)}/odometer`, target);

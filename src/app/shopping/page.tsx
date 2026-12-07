@@ -7,6 +7,7 @@ import { useShoppingList, useShoppingLists } from "@/components/shopping/useShop
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 import { formatMoney } from "@/lib/money";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
@@ -262,7 +263,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
             <button onClick={() => setShowBought((v) => !v)} className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-400 font-normal">({bought.length})</span>
             </button>
-            <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
+            <button onClick={async () => { if ((await confirmDialog(t("Remove the {n} bought items from the list?", { n: bought.length })))) void clearBought(); }}
               className="text-sm text-red-700 dark:text-red-400 hover:underline">{t("Clear bought")}</button>
           </div>
           {showBought && <ul className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">{bought.map(row)}</ul>}
@@ -360,11 +361,11 @@ export default function ListsPage() {
               lists={lists}
               onItemsChanged={() => void reload()}
               onRename={(name, icon) => rename(current.id, { name, icon })}
-              onDelete={() => {
+              onDelete={async () => {
                 const msg = current.total > 0
                   ? t("Delete the list “{name}” and its {n} items?", { name: current.name, n: current.total })
                   : t("Delete the list “{name}”?", { name: current.name });
-                if (confirm(msg)) { setCurrentId(null); void remove(current.id); }
+                if ((await confirmDialog(msg))) { setCurrentId(null); void remove(current.id); }
               }}
             />
           )}

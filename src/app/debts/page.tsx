@@ -9,6 +9,8 @@ import TransactionModal, { type TransactionFormData } from "@/components/transac
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
 import { formatMoney } from "@/lib/money";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
+import MoreMenu from "@/components/MoreMenu";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -268,7 +270,6 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
   const [entries, setEntries] = useState<DebtEntry[] | null>(null);
   const [panel, setPanel] = useState<null | DebtRole | "link" | "edit">(null);
   const [editTx, setEditTx] = useState<TransactionFormData | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
   const [editName, setEditName] = useState(debt.name);
   const [editInitial, setEditInitial] = useState(String(debt.initialAmount));
   const [editNotes, setEditNotes] = useState(debt.notes ?? "");
@@ -287,7 +288,7 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
   async function refresh() { setPanel(null); await Promise.all([loadEntries(), onChanged()]); }
 
   async function unlink(id: string) {
-    if (!confirm(t("Remove this transaction from the debt? It stays in Transactions."))) return;
+    if (!(await confirmDialog(t("Remove this transaction from the debt? It stays in Transactions.")))) return;
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?transactionId=${encodeURIComponent(id)}`, { method: "DELETE" });
     await refresh();
   }
@@ -302,14 +303,21 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
     else alert(t((await res.json().catch(() => ({}))).error ?? "Unknown error"));
   }
   async function del() {
+    if (!(await confirmDialog(t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })))) return;
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "DELETE" });
     await onChanged();
+  }
+  function startEdit() {
+    setEditName(debt.name); setEditInitial(String(debt.initialAmount)); setEditNotes(debt.notes ?? "");
+    if (!open) onToggle();
+    setPanel("edit");
   }
 
   return (
     <>
-    <div className={`${cardCls} overflow-hidden ${settled ? "opacity-75" : ""}`}>
-      <button onClick={onToggle} className="w-full text-left px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+    <div className={`${cardCls} ${settled ? "opacity-75" : ""}`}>
+      <div className="relative">
+      <button onClick={onToggle} aria-expanded={open} className={`w-full text-left pl-5 pr-14 py-4 ${open ? "rounded-t-xl" : "rounded-xl"} hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors`}>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">{debt.name}</p>
@@ -335,9 +343,38 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
           </div>
         )}
       </button>
+      {/* Edit / delete the debt itself: secondary actions, kept at the top next to the name */}
+      <div className="absolute top-3 right-3">
+        <MoreMenu label={t("Debt options")} items={[
+          { icon: "✏️", label: t("Edit debt"), onSelect: startEdit },
+          { icon: "🗑", label: t("Delete debt"), onSelect: () => void del(), danger: true },
+        ]} />
+      </div>
+      </div>
 
       {open && (
         <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-4 space-y-4">
+          {panel === "edit" && (
+            <form onSubmit={saveEdit} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3">
+              <p className="sm:col-span-2 text-sm font-semibold text-slate-700 dark:text-slate-200">✏️ {t("Edit debt")}</p>
+              <div>
+                <label htmlFor={`ed-n-${debt.id}`} className={labelCls}>{t("Name")}</label>
+                <input id={`ed-n-${debt.id}`} required maxLength={80} value={editName} onChange={(e) => setEditName(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label htmlFor={`ed-i-${debt.id}`} className={labelCls}>{t("Amount owed when you started (€)")}</label>
+                <input id={`ed-i-${debt.id}`} inputMode="decimal" value={editInitial} onChange={(e) => setEditInitial(e.target.value)} className={inputCls} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor={`ed-o-${debt.id}`} className={labelCls}>{t("Notes (optional)")}</label>
+                <input id={`ed-o-${debt.id}`} maxLength={500} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className={inputCls} />
+              </div>
+              <div className="flex gap-2 sm:col-span-2">
+                <button type="submit" className={btnCls}>{t("Save")}</button>
+                <button type="button" onClick={() => setPanel(null)} className={ghostCls}>{t("Cancel")}</button>
+              </div>
+            </form>
+          )}
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setPanel(panel === "DECREASE" ? null : "DECREASE")} className={btnCls}>↓ {t(labels.DECREASE)}</button>
             <button onClick={() => setPanel(panel === "INCREASE" ? null : "INCREASE")} className={ghostCls}>↑ {t(labels.INCREASE)}</button>
@@ -385,46 +422,6 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
             )}
           </div>
 
-          {/* The debt itself: edit / delete, apart from the money movements */}
-          <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-3">
-            {panel === "edit" && (
-              <form onSubmit={saveEdit} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3">
-                <div>
-                  <label htmlFor={`ed-n-${debt.id}`} className={labelCls}>{t("Name")}</label>
-                  <input id={`ed-n-${debt.id}`} required maxLength={80} value={editName} onChange={(e) => setEditName(e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label htmlFor={`ed-i-${debt.id}`} className={labelCls}>{t("Amount owed when you started (€)")}</label>
-                  <input id={`ed-i-${debt.id}`} inputMode="decimal" value={editInitial} onChange={(e) => setEditInitial(e.target.value)} className={inputCls} />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor={`ed-o-${debt.id}`} className={labelCls}>{t("Notes (optional)")}</label>
-                  <input id={`ed-o-${debt.id}`} maxLength={500} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className={inputCls} />
-                </div>
-                <div className="flex gap-2 sm:col-span-2">
-                  <button type="submit" className={btnCls}>{t("Save")}</button>
-                  <button type="button" onClick={() => setPanel(null)} className={ghostCls}>{t("Cancel")}</button>
-                </div>
-              </form>
-            )}
-            {confirmDel ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 px-4 py-3">
-                <p className="flex-1 min-w-48 text-sm text-slate-600 dark:text-slate-300">{t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })}</p>
-                <button onClick={() => void del()} className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white">{t("Delete")}</button>
-                <button onClick={() => setConfirmDel(false)} className={ghostCls}>{t("Cancel")}</button>
-              </div>
-            ) : panel !== "edit" && (
-              <div className="flex items-center gap-2">
-                <button onClick={() => setPanel("edit")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-                  ✏️ {t("Edit debt")}
-                </button>
-                <span className="flex-1" />
-                <button onClick={() => setConfirmDel(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">
-                  🗑 {t("Delete debt")}
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       )}
     </div>

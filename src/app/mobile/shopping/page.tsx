@@ -8,6 +8,7 @@ import { useShoppingList, useShoppingLists } from "@/components/shopping/useShop
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 import { formatMoney } from "@/lib/money";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 const eur = (n: number) => formatMoney(n);
 
 const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
@@ -43,12 +44,12 @@ function ListSheet({ list, onClose, onSave, onDelete }: {
           <div className="grid grid-cols-6 gap-2">
             {LIST_ICONS.map((ic) => (
               <button key={ic} type="button" onClick={() => setIcon(ic)} aria-label={ic} aria-pressed={icon === ic}
-                className={`h-12 rounded-xl text-2xl ${icon === ic ? "bg-emerald-500/20 ring-2 ring-emerald-500" : "bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{ic}</button>
+                className={`h-11 rounded-xl text-xl ${icon === ic ? "bg-emerald-500/20 ring-2 ring-emerald-500" : "bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{ic}</button>
             ))}
           </div>
         </div>
         {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : list ? t("Save") : t("Create list")}
         </button>
         {onDelete && (
@@ -104,9 +105,9 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
           <div>
             <span className={sheetLabelCls}>{t("Quantity")}</span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t("Less")} className="w-12 h-12 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-2xl font-bold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">−</button>
-              <span className="flex-1 text-center text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{qty}</span>
-              <button type="button" onClick={() => setQty((q) => Math.min(999, q + 1))} aria-label={t("More")} className="w-12 h-12 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-2xl font-bold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">+</button>
+              <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t("Less")} className="w-12 h-11 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-xl font-bold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">−</button>
+              <span className="flex-1 text-center text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">{qty}</span>
+              <button type="button" onClick={() => setQty((q) => Math.min(999, q + 1))} aria-label={t("More")} className="w-12 h-11 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-xl font-bold text-slate-800 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700">+</button>
             </div>
           </div>
         </div>
@@ -125,7 +126,7 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
         {lists.length > 1 && (
           <div>
             <span className={sheetLabelCls}>{t("List")}</span>
-            <div className="flex gap-2 overflow-x-auto -mx-5 px-5 no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto -mx-5 px-4 no-scrollbar">
               {lists.map((l) => (
                 <button key={l.id} type="button" onClick={() => setListId(l.id)}
                   className={`shrink-0 h-11 px-4 rounded-xl text-sm font-semibold ${listId === l.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{l.icon} {l.name}</button>
@@ -134,7 +135,7 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
           </div>
         )}
         {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
-        <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+        <button type="submit" disabled={saving || !name.trim()} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
         </button>
         <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-700 dark:text-red-400 text-base font-semibold active:bg-red-50 dark:active:bg-red-950/40">{t("Delete from list")}</button>
@@ -170,7 +171,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
     return (
       <div key={i.id} className="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl pl-2 pr-4 py-2 min-h-[4.5rem]">
         <button onClick={() => void update(i.id, { bought: !i.bought })} aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
-          className="w-12 h-12 shrink-0 flex items-center justify-center rounded-xl active:bg-slate-200/60 dark:active:bg-slate-800">
+          className="w-12 h-11 shrink-0 flex items-center justify-center rounded-xl active:bg-slate-200/60 dark:active:bg-slate-800">
           <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${i.bought ? "bg-emerald-700 border-emerald-700" : "border-slate-400 dark:border-slate-500"}`}>
             {i.bought && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
           </span>
@@ -184,8 +185,8 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
         </button>
         {i.url && (
           <a href={i.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={t("Open store link")}
-            className="shrink-0 flex flex-col items-center justify-center gap-0.5 w-16 h-14 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 active:bg-indigo-100 dark:active:bg-indigo-900/60">
-            <span className="text-xl leading-none">🛒</span>
+            className="shrink-0 flex flex-col items-center justify-center gap-0.5 w-16 h-12 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 active:bg-indigo-100 dark:active:bg-indigo-900/60">
+            <span className="text-lg leading-none">🛒</span>
             <span className="text-[0.6875rem] font-semibold max-w-full truncate px-1">{storeName(i.url).split(".")[0]}</span>
           </a>
         )}
@@ -195,17 +196,17 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-      <div className="bg-white dark:bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+      <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center justify-between gap-2 mb-4">
           <button onClick={onBack} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">‹ {t("nav.shopping")}</button>
-          <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-2xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
+          <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
         </div>
         <div className="flex items-end justify-between gap-3">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 min-w-0 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h1>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 min-w-0 truncate"><span className="mr-2">{list.icon}</span>{list.name}</h1>
           {total > 0 && (
             <p className="text-right shrink-0">
               <span className="block text-xs text-slate-500 dark:text-slate-500">{t("Estimated")}</span>
-              <span className="block text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(total)}</span>
+              <span className="block text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(total)}</span>
             </p>
           )}
         </div>
@@ -232,7 +233,7 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
                     {showBought ? "▾" : "▸"} {t("Bought")} ({bought.length})
                   </button>
                   {showBought && (
-                    <button onClick={() => { if (confirm(t("Remove the {n} bought items from the list?", { n: bought.length }))) void clearBought(); }}
+                    <button onClick={async () => { if ((await confirmDialog(t("Remove the {n} bought items from the list?", { n: bought.length })))) void clearBought(); }}
                       className="h-11 px-3 text-sm font-semibold text-red-700 dark:text-red-400">{t("Clear bought")}</button>
                   )}
                 </div>
@@ -247,9 +248,9 @@ function ListScreen({ list, lists, onBack, onEdit, onItemsChanged }: {
         <form onSubmit={quickAdd} className="flex-1 flex gap-2">
           <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130} enterKeyHint="enter"
             aria-label={t("Add an item")} placeholder={t("Add an item…")}
-            className="flex-1 min-w-0 h-14 px-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
+            className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
           <button type="submit" disabled={!draft.trim()} aria-label={t("Add")}
-            className="shrink-0 w-14 h-14 rounded-2xl bg-emerald-700 text-white text-3xl font-bold active:bg-emerald-800 disabled:opacity-40">+</button>
+            className="shrink-0 w-14 h-12 rounded-2xl bg-emerald-700 text-white text-3xl font-bold active:bg-emerald-800 disabled:opacity-40">+</button>
         </form>
       </MobileNav>
       {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
@@ -307,11 +308,11 @@ export default function MobileListsPage() {
         if (!err) setSheet(null);
         return err;
       }}
-      onDelete={sheet === "new" ? undefined : () => {
+      onDelete={sheet === "new" ? undefined : async () => {
         const msg = sheet.total > 0
           ? t("Delete the list “{name}” and its {n} items?", { name: sheet.name, n: sheet.total })
           : t("Delete the list “{name}”?", { name: sheet.name });
-        if (!confirm(msg)) return;
+        if (!(await confirmDialog(msg))) return;
         void remove(sheet.id); setSheet(null); back();
       }}
     />
@@ -328,9 +329,9 @@ export default function MobileListsPage() {
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-      <div className="bg-white dark:bg-slate-900 px-5 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+      <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-2">
-          <span className="text-2xl">📝</span>
+          <span className="text-xl">📝</span>
           <h1 className="font-bold text-lg text-slate-900 dark:text-slate-100">{t("nav.shopping")}</h1>
         </div>
         {lists && lists.length > 0 && (
@@ -367,7 +368,7 @@ export default function MobileListsPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setSheet("new")} className="flex-1 py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
+        <button onClick={() => setSheet("new")} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
           + {t("New list")}
         </button>
       </MobileNav>

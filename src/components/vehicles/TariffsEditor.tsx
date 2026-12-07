@@ -5,6 +5,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { DEFAULT_OFF_PEAK, hmToMinutes, localDay, minutesToHm, tariffOn, type Tariff } from "@/lib/vehicles/tariffs";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 const price4 = (n: number) => `${new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(n)} €`;
 const dayLabel = (d: string) => (d <= "2000-01-01" ? null : new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" }));
 const num = (v: string) => Number(v.replace(",", "."));
@@ -67,7 +68,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
   }
 
   async function remove(tf: Tariff) {
-    if (!tf.id || !confirm(t("Delete this tariff? Sessions in its period will use the previous one."))) return;
+    if (!tf.id || !(await confirmDialog(t("Delete this tariff? Sessions in its period will use the previous one.")))) return;
     const res = await fetch(`${base}?tariffId=${encodeURIComponent(tf.id)}`, { method: "DELETE" });
     if (res.ok) { const list = await res.json(); setTariffs(list); onChanged?.(list); }
   }

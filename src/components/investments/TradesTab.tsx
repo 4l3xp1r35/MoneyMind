@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
+import { confirmDialog } from "@/components/ConfirmDialog";
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface AssetOption { id: string; symbol: string; name: string; assetClass: string; }
 
@@ -407,7 +408,7 @@ export default function TradesTab() {
   useEffect(() => { fetchAll(1); }, [fetchAll]);
 
   async function deleteTrade(id: string) {
-    if (!confirm(t("Delete this trade?"))) return;
+    if (!(await confirmDialog(t("Delete this trade?")))) return;
     await fetch(`/api/trades/${id}`, { method: "DELETE" });
     fetchAll(page);
   }

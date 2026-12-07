@@ -76,7 +76,7 @@ export default function ChartDetailSheet({ data, selected, onPick, onClose }: { 
                     </p>
                   </div>
                   <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
-                  <span aria-hidden className="text-xl text-slate-600 dark:text-slate-400">›</span>
+                  <span aria-hidden className="text-lg text-slate-600 dark:text-slate-400">›</span>
                 </button>
               </li>
             );

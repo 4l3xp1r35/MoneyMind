@@ -5,6 +5,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import type { CategoryScope } from "@/lib/categories";
 
+import { confirmDialog } from "@/components/ConfirmDialog";
 export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null }
 export interface CategoryGroup { id: string; name: string; color: string; categoryIds: string[] }
 
@@ -63,7 +64,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
     await loadGroups();
   }
   async function deleteGroup(g: CategoryGroup) {
-    if (!confirm(t("Delete the group \"{name}\"? Its categories are kept.", { name: g.name }))) return;
+    if (!(await confirmDialog(t("Delete the group \"{name}\"? Its categories are kept.", { name: g.name })))) return;
     await fetch(`/api/category-groups?id=${encodeURIComponent(g.id)}`, { method: "DELETE" });
     setEditingGroup(null);
     await Promise.all([loadGroups(), reload()]);

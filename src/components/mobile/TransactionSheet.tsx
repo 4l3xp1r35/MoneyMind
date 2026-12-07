@@ -171,7 +171,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
       {/* sheet */}
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={ids.title} tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-5 pt-4 pb-8 shadow-2xl outline-none"
+        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 pb-8 shadow-2xl outline-none"
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
         {/* drag handle (same as Sheet) */}
@@ -205,7 +205,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         )}
 
         {/* Amount */}
-        <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-4 rounded-2xl ${
+        <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-3 rounded-2xl ${
           isExpense ? "bg-red-50 dark:bg-red-950/40" : "bg-emerald-50 dark:bg-emerald-950/40"
         }`}>
           {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
@@ -236,10 +236,10 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {wallets.length > 1 && (
           <div className="mb-4">
             <p id={ids.account} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Account")}</p>
-            <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 no-scrollbar">
+            <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-5 px-4 pb-1 no-scrollbar">
               {wallets.map((w) => (
                 <button key={w.id} type="button" aria-pressed={walletId === w.id} onClick={() => setWalletId(w.id)}
-                  className={`shrink-0 max-w-[70vw] flex items-center gap-2 min-h-12 px-4 rounded-xl text-base font-semibold transition-colors ${
+                  className={`shrink-0 max-w-[70vw] flex items-center gap-2 min-h-11 px-4 rounded-xl text-base font-semibold transition-colors ${
                     walletId === w.id ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900" : "bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                   }`}>
                   <span aria-hidden className="text-lg">{w.icon}</span><span className="truncate">{w.name}</span>
@@ -314,7 +314,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <button
           onClick={save}
           disabled={saving}
-          className={`w-full py-4 rounded-2xl text-white font-bold text-lg transition-colors disabled:opacity-50 ${
+          className={`w-full py-3 rounded-2xl text-white font-bold text-lg transition-colors disabled:opacity-50 ${
             isExpense ? "bg-red-600 active:bg-red-700" : "bg-emerald-700 active:bg-emerald-800"
           }`}
         >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import TransactionSheet, { type SheetMode } from "@/components/mobile/TransactionSheet";
+import TransactionSheet, { type SavedInfo, type SheetMode } from "@/components/mobile/TransactionSheet";
 import TransferEditor from "@/components/transactions/TransferEditor";
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
@@ -118,7 +118,7 @@ function MiniChart({ data, loading, failed, selected, onOpen, onRetry }: { data:
           </BarChart>
         </ResponsiveContainer>
       )}
-      {clickable && <p className="text-xs text-slate-400 dark:text-slate-600 text-center pb-1">{t("Tap the chart for the detail")} ›</p>}
+      {clickable && <p className="text-sm font-medium text-slate-600 dark:text-slate-400 text-center pb-1">{t("See the last 12 months")} ›</p>}
     </div>
   );
 }
@@ -216,7 +216,9 @@ export default function MobilePage() {
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
   const pendingRef = useRef<{ tx: Transaction; timer: ReturnType<typeof setTimeout> } | null>(null);
   // Short message above the bottom bar (with Undo while a delete is pending)
-  const [notice, setNotice] = useState<{ text: string; undo?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
+  // Row to scroll to and mark briefly after it was saved
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // New entries saved on this phone while offline, waiting to be sent
   const [outbox, setOutbox] = useState<OutboxEntry[]>([]);
@@ -337,10 +339,41 @@ export default function MobilePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  function showNotice(text: string, undo = false) {
+  /** `ms: null` keeps it until replaced (a pending delete hides it when it is sent). */
+  function showNotice(text: string, action?: { label: string; run: () => void }, ms: number | null = 4000) {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    setNotice({ text, undo });
-    noticeTimer.current = undo ? null : setTimeout(() => setNotice(null), 4000);
+    setNotice({ text, action });
+    noticeTimer.current = ms === null ? null : setTimeout(() => setNotice(null), ms);
+  }
+
+  /** Confirms a save in words (amount, category, and the day when it is outside this month) and shows the row. */
+  function confirmSaved(info: SavedInfo) {
+    setSheet(null);
+    load();
+    loadChart();
+    if (info.isEdit) { showNotice(t("Changes saved")); if (info.id) setHighlightId(info.id); return; }
+    const amount = formatMoney(info.direction === "INCOME" ? info.amount : -info.amount, { sign: "always" });
+    const inView = info.occurredAt.slice(0, 7) === month && !query;
+    const text = inView
+      ? t("{amount} added to {category}", { amount, category: info.categoryName })
+      : t("{amount} added to {category} on {date}", { amount, category: info.categoryName,
+          date: dateFromKey(info.occurredAt).toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" }) });
+    const id = info.id;
+    if (inView && id) setHighlightId(id);
+    showNotice(text, id ? { label: t("Undo"), run: () => void undoAdd(id) } : undefined, UNDO_MS);
+  }
+
+  async function undoAdd(id: string) {
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error();
+      showNotice(t("Entry removed"));
+    } catch {
+      showNotice(t("Couldn't undo. Open the entry to delete it."));
+    }
+    load();
+    loadChart();
   }
 
   /** Sends a delete; on failure the row comes back with a message. */
@@ -406,7 +439,7 @@ export default function MobilePage() {
     const timer = setTimeout(() => { pendingRef.current = null; setPendingDelete(null); setNotice(null); void sendDelete(tx); }, UNDO_MS);
     pendingRef.current = { tx, timer };
     setPendingDelete(tx);
-    showNotice(t("Deleted “{name}”", { name: tx.description ?? tx.category.name }), true);
+    showNotice(t("Deleted “{name}”", { name: tx.description ?? tx.category.name }), { label: t("Undo"), run: undoDelete }, null);
   }
 
   // Leaving the page (or the app going to the background) sends a pending delete right away
@@ -423,6 +456,17 @@ export default function MobilePage() {
     document.addEventListener("visibilitychange", onHide);
     return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); flush(); };
   }, []);
+
+  // Bring a just-saved row into view once the reloaded list contains it
+  useEffect(() => {
+    if (!highlightId || loading) return;
+    const el = document.getElementById(`tx-${highlightId}`);
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    const id = setTimeout(() => setHighlightId(null), 2000);
+    return () => clearTimeout(id);
+  }, [highlightId, loading, transactions]);
 
   // Entries waiting on this phone; when one is sent, reload so it appears in the list and totals
   useEffect(() => {
@@ -574,7 +618,7 @@ export default function MobilePage() {
         {/* Balance card (swipe to change month) */}
         <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-4 touch-pan-y" {...swipe}>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
-            {isCurrentMonth ? t("Balance this month") : t("Balance in {month}", { month: formatMonth(month) })}
+            {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
           </p>
           <p className={`text-3xl font-bold tabular-nums ${balance >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
             {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
@@ -662,7 +706,7 @@ export default function MobilePage() {
               {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
             {activeWallet && <p className="text-slate-500 dark:text-slate-500 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
-            <p className="text-slate-400 dark:text-slate-600 text-sm mt-1">{t("Tap the buttons below to add one")}</p>
+            {!query && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with − Expense or + Income below.")}</p>}
           </div>
         ) : (
           <div className="space-y-5">
@@ -675,8 +719,8 @@ export default function MobilePage() {
                   {grouped[date].map((tx) => (
                     <div key={tx.id}>
                       {/* Transaction row */}
-                      <div
-                        className="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-200/60 dark:active:bg-slate-800 transition-colors"
+                      <div id={`tx-${tx.id}`}
+                        className={`flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl px-4 py-4 active:bg-slate-200/60 dark:active:bg-slate-800 transition-shadow duration-500 ${highlightId === tx.id ? "ring-2 ring-emerald-500" : "ring-0"}`}
                         onClick={() => {
                           if (deleteId === tx.id) setDeleteId(null);
                           else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
@@ -709,7 +753,7 @@ export default function MobilePage() {
                               }
                               // With one account selected the account is obvious; otherwise show it
                               const base = !walletFilter && own && wallets.length > 1 ? `${tx.category.name} · ${own.icon} ${own.name}` : tx.category.name;
-                              return tx.debt ? `${base} · ${tx.debtRole === "INCREASE" ? "↑" : "↓"} ${tx.debt.name}` : base;
+                              return tx.debt ? `${base} · ${tx.debtRole === "INCREASE" ? t("increases {name}", { name: tx.debt.name }) : t("reduces {name}", { name: tx.debt.name })}` : base;
                             })()}
                           </p>
                         </div>
@@ -725,9 +769,12 @@ export default function MobilePage() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setDeleteId(deleteId === tx.id ? null : tx.id);
                             setDeleteError("");
+                            // Plain entries go at once (with Undo); transfers, which can't be undone, ask first
+                            if (tx.isTransfer) setDeleteId(deleteId === tx.id ? null : tx.id);
+                            else { setDeleteId(tx.id); void handleDelete(tx.id); }
                           }}
+                          aria-label={t("Delete “{name}”", { name: tx.description ?? tx.category.name })}
                           className="shrink-0 w-11 h-11 -mr-2 flex items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400"
                         >
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -740,14 +787,14 @@ export default function MobilePage() {
                       {deleteId === tx.id && deleteError && (
                         <p role="alert" className="mt-1 px-2 text-base text-red-700 dark:text-red-400">{deleteError}</p>
                       )}
-                      {deleteId === tx.id && (
+                      {deleteId === tx.id && tx.isTransfer && (
                         <div className="flex gap-2 mt-1 px-1">
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting}
                             className="flex-1 min-h-12 py-3 rounded-xl bg-red-500 text-white text-base font-bold active:bg-red-600 disabled:opacity-50"
                           >
-                            {deleting ? t("Deleting…") : t("Delete")}
+                            {deleting ? t("Deleting…") : t("Delete transfer")}
                           </button>
                           <button
                             onClick={() => setDeleteId(null)}
@@ -780,9 +827,9 @@ export default function MobilePage() {
         {notice && (
           <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-14 shadow-xl">
             <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900 line-clamp-2">{notice.text}</p>
-            {notice.undo && pendingDelete && (
-              <button onClick={undoDelete} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
-                {t("Undo")}
+            {notice.action && (
+              <button onClick={notice.action.run} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
+                {notice.action.label}
               </button>
             )}
           </div>
@@ -818,7 +865,7 @@ export default function MobilePage() {
           wallets={wallets}
           defaultWalletId={walletFilter || defaultWallet?.id || ""}
           onClose={() => setSheet(null)}
-          onSaved={() => { setSheet(null); load(); loadChart(); }}
+          onSaved={confirmSaved}
           onQueued={() => { setSheet(null); showNotice(t("Saved on this phone. It will be sent when you're back online.")); }}
         />
       )}

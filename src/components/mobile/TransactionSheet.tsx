@@ -22,6 +22,21 @@ export interface EditableTransaction {
   wallet?: { id: string } | null;
 }
 
+/** What was saved, so the page can confirm it and show the row. */
+export interface SavedInfo {
+  id?: string;
+  isEdit: boolean;
+  amount: number;
+  direction: "INCOME" | "EXPENSE";
+  categoryName: string;
+  occurredAt: string; // YYYY-MM-DD
+}
+
+const LAST_CATEGORY_KEY = (d: "INCOME" | "EXPENSE") => `mm.lastCategory.${d}`;
+function readLastCategory(d: "INCOME" | "EXPENSE"): string {
+  try { return localStorage.getItem(LAST_CATEGORY_KEY(d)) ?? ""; } catch { return ""; }
+}
+
 export type SheetMode = null | { type: "add"; direction: "INCOME" | "EXPENSE" } | { type: "edit"; tx: EditableTransaction };
 
 /**
@@ -35,7 +50,7 @@ interface SheetProps {
   wallets: Wallet[];
   defaultWalletId: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (info: SavedInfo) => void;
   /** A new entry made offline was kept on this phone, to be sent when the connection returns */
   onQueued?: () => void;
 }
@@ -62,11 +77,14 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   const online = useOnline();
 
   const filteredCats = categories.filter((c) => categoryFits(c, direction) && c.name !== "Transfer");
+  const selectedCat = categories.find((c) => c.id === categoryId);
 
-  // reset category when direction changes
+  // When the direction changes (and on opening a new entry) the category becomes the one last used
+  // for that direction, never simply the first in the list; with no history the user picks one.
   useEffect(() => {
     if (!filteredCats.find((c) => c.id === categoryId)) {
-      setCatId(filteredCats[0]?.id ?? "");
+      const last = readLastCategory(direction);
+      setCatId(filteredCats.some((c) => c.id === last) ? last : "");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [direction]);
@@ -123,7 +141,9 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         setError(saveFailure(res.status, typeof body.error === "string" ? body.error : ""));
         return;
       }
-      onSaved();
+      const created = await res.json().catch(() => ({})) as { id?: string };
+      if (!isEdit) { try { localStorage.setItem(LAST_CATEGORY_KEY(direction), categoryId); } catch { /* private mode */ } }
+      onSaved({ id: isEdit ? tx!.id : created.id, isEdit, amount: payload.amount, direction, categoryName: selectedCat?.name ?? "", occurredAt: date });
     } catch {
       // fetch only throws when the request never reached the server
       setError(navigator.onLine
@@ -150,6 +170,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
         {/* drag handle */}
         <div className="w-10 h-1 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto mb-5" />
+        {isEdit && <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 text-center -mt-1 mb-4">{isExpense ? t("Edit expense") : t("Edit income")}</h2>}
 
         {/* direction toggle (only for new entries) */}
         {!isEdit && (
@@ -240,13 +261,13 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
           {fieldErrors.category && <p role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">{fieldErrors.category}</p>}
         </div>
 
-        {/* Note + Date */}
+        {/* Description + Date */}
         <div className="grid grid-cols-2 gap-3 mb-5">
           <div>
-            <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Note")}</label>
+            <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Description")}</label>
             <input
               type="text"
-              placeholder={t("Optional")}
+              placeholder={t("Optional, e.g. Galp")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
               className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-400 dark:placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
@@ -282,7 +303,11 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             isExpense ? "bg-red-500 active:bg-red-600" : "bg-emerald-500 active:bg-emerald-600"
           }`}
         >
-          {saving ? t("Saving…") : isEdit ? t("Save Changes") : isExpense ? t("Add Expense") : t("Add Income")}
+          {saving ? t("Saving…")
+            : isEdit ? t("Save Changes")
+            // Naming the category at the moment of saving makes the choice visible, even under the keyboard
+            : selectedCat ? (isExpense ? t("Add expense to {category}", { category: selectedCat.name }) : t("Add income to {category}", { category: selectedCat.name }))
+            : isExpense ? t("Add Expense") : t("Add Income")}
         </button>
       </div>
     </>

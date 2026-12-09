@@ -94,10 +94,10 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
 }
 
 /**
- * Import the home charger's .xlsx export: pick the file, see a summary, confirm.
- * Sessions already imported are skipped by the API.
+ * Import the home charger's .xlsx export: pick the file (button at the top of the charge sheet),
+ * see a summary, confirm. Sessions already imported are skipped by the API.
  */
-export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImported: (msg: string) => void }) {
+function useChargerImport(vehicle: Vehicle, onImported: (msg: string) => void) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<(ChargingExport & { fileName: string }) | null>(null);
@@ -136,36 +136,7 @@ export function ChargerImport({ vehicle, onImported }: { vehicle: Vehicle; onImp
     } finally { setBusy(false); }
   }
 
-  const energyTotal = preview ? preview.sessions.reduce((n, s) => n + s.energyKwh, 0) : 0;
-  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" });
-
-  return (
-    <div className="space-y-4">
-      <p className="text-base text-slate-500 dark:text-slate-400">{t("The .xlsx export of your home charger — sessions already imported are skipped.")}</p>
-      {preview ? (
-        <div className="space-y-3">
-          <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3 text-base text-slate-700 dark:text-slate-300 space-y-1">
-            <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">📄 {preview.fileName}</p>
-            <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
-            <p className="text-slate-500 dark:text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
-            <p className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
-            {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-600 dark:text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
-          </div>
-          <button onClick={() => void confirmImport()} disabled={busy} className="w-full py-3 rounded-2xl bg-sky-700 text-white font-bold text-lg active:bg-sky-800 disabled:opacity-50">
-            {busy ? t("Importing…") : t("Import {n} sessions", { n: preview.sessions.length })}
-          </button>
-          <button onClick={() => setPreview(null)} className="w-full py-3 rounded-2xl text-slate-500 dark:text-slate-400 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800">{t("Choose another file")}</button>
-        </div>
-      ) : (
-        <button onClick={() => fileRef.current?.click()} disabled={busy}
-          className="w-full py-8 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-lg font-semibold active:bg-slate-200/60 dark:active:bg-slate-800 disabled:opacity-50">
-          {busy ? t("Reading file…") : <>📥 {t("Choose file (.xlsx)")}</>}
-        </button>
-      )}
-      <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-      {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
-    </div>
-  );
+  return { fileRef, preview, busy, error, pick, confirmImport, clear: () => setPreview(null) };
 }
 
 /**
@@ -204,21 +175,46 @@ export function VehicleSettingsSheet({ vehicle, onEdit, onDelete, onChanged, onC
   );
 }
 
-/** "⚡ Charge": add one charge by hand, or import the charger's file. */
+/**
+ * "⚡ Charge": same structure as the refuel sheet — import button on top, then the fields
+ * (energy, paid, when) and the save button. A picked charger file replaces the fields with its summary.
+ */
 export function ChargeSheet({ vehicle, onSaved, onClose }: { vehicle: Vehicle; onSaved: (msg: string) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<"manual" | "file">("manual");
+  const imp = useChargerImport(vehicle, onSaved);
+  const { preview } = imp;
+  const energyTotal = preview ? preview.sessions.reduce((n, s) => n + s.energyKwh, 0) : 0;
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" });
+
   return (
-    <Sheet onClose={onClose} title={`⚡ ${t("Charge")} · ${vehicle.name}`}>
-      <div className="grid grid-cols-2 gap-1 p-1 mb-5 rounded-2xl bg-slate-200/60 dark:bg-slate-800">
-        {([["manual", `✍️ ${t("Add by hand")}`], ["file", `📥 ${t("Import file")}`]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setMode(id)} aria-pressed={mode === id}
-            className={`h-11 rounded-xl text-base font-semibold transition-colors ${mode === id ? "bg-sky-700 text-white" : "text-slate-500 dark:text-slate-400 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>{label}</button>
-        ))}
+    <Sheet onClose={onClose} title={`⚡ ${t("Add charge")} · ${vehicle.name}`}>
+      <div className="space-y-4">
+        <button type="button" onClick={() => imp.fileRef.current?.click()} disabled={imp.busy}
+          className="w-full min-h-11 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base font-semibold active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-50">
+          {imp.busy && !preview ? t("Reading file…") : `📥 ${t("Charger file (.xlsx)")}`}
+        </button>
+        <input ref={imp.fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void imp.pick(e.target.files?.[0])} />
+        {imp.error && <p className="text-base text-center text-red-700 dark:text-red-400">{imp.error}</p>}
+
+        {preview ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3 text-base text-slate-700 dark:text-slate-300 space-y-1">
+              <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">📄 {preview.fileName}</p>
+              <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
+              <p className="text-slate-500 dark:text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
+              <p className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
+              {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-600 dark:text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
+              <p className="text-sm text-slate-500 dark:text-slate-500">{t("Sessions already imported are skipped.")}</p>
+            </div>
+            <button onClick={() => void imp.confirmImport()} disabled={imp.busy} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+              {imp.busy ? t("Importing…") : `✓ ${t("Import {n} sessions", { n: preview.sessions.length })}`}
+            </button>
+            <button onClick={imp.clear} className="w-full py-3 rounded-2xl text-slate-500 dark:text-slate-400 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800">{t("Add by hand instead")}</button>
+          </div>
+        ) : (
+          <ManualChargeForm vehicle={vehicle} variant="sheet" onSaved={onSaved} />
+        )}
       </div>
-      {mode === "manual"
-        ? <ManualChargeForm vehicle={vehicle} variant="sheet" onSaved={onSaved} />
-        : <ChargerImport vehicle={vehicle} onImported={onSaved} />}
     </Sheet>
   );
 }

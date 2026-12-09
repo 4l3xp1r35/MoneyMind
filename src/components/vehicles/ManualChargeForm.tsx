@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { eur, type Session, type Vehicle } from "./shared";
 
 /** A moment as the value of a datetime-local input. */
@@ -15,7 +16,8 @@ const dec = (n: number) => String(n).replace(".", ",");
 /**
  * Adds one charging session by hand (energy consumed, when, how long). Its cost is what was
  * paid, when typed in (public stations, work…), else kWh × the home tariff of that day.
- * `variant="sheet"` renders the dark, touch-sized look of the mobile sheets.
+ * `variant="sheet"` renders the touch-sized look of the mobile sheets, laid out like the refuel
+ * sheet (two-column grid: amount fields first, then when) so both read the same way.
  */
 export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, variant = "card" }: {
   vehicle: Vehicle; onSaved: (msg: string) => void; onCancel?: () => void; variant?: "card" | "sheet";
@@ -42,9 +44,17 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
   const sheet = variant === "sheet";
   const fid = `${variant}-${session?.id ?? "new"}`; // unique input ids when several forms are on screen
   const input = sheet
-    ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
+    ? sheetInputCls
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-  const label = sheet ? "text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
+  const label = sheet ? sheetLabelCls : "block text-xs font-medium text-slate-500 mb-1";
+  const costHint = paidValue !== null
+    ? t("Cost: {amount} (what you paid){perKwh}", { amount: eur(paidValue), perKwh: energy > 0 ? ` · ${eur(paidValue / energy)}/kWh` : "" })
+    : vehicle.kwhPrice > 0
+      ? t("Charged at home? Leave it empty — the home tariff of that day is used (now {price}/kWh).", { price: eur(vehicle.kwhPrice) })
+      : t("Charged at home? Leave it empty and add a tariff in the vehicle's settings.");
+  const durationHint = endBeforeStart ? <span className="text-red-700 dark:text-red-400">{t("The end must be after the start.")}</span>
+    : durationMin ? t("Duration: {d}", { d: `${Math.floor(durationMin / 60)}h ${String(durationMin % 60).padStart(2, "0")}m` })
+    : t("Used to split off-peak / peak hours.");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -80,13 +90,49 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
     } finally { setSaving(false); }
   }
 
-  return (
-    <form onSubmit={save} className={sheet ? "space-y-4" : "space-y-3"}>
-      <div className={sheet ? "space-y-4" : "grid grid-cols-1 sm:grid-cols-3 gap-3"}>
+  if (sheet) return (
+    <form onSubmit={save} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor={`mc-kwh-${fid}`} className={label}>{t("Energy (kWh)")}</label>
           <input id={`mc-kwh-${fid}`} required autoFocus={!session} inputMode="decimal" value={kwhValue} onChange={(e) => setKwhValue(e.target.value)} placeholder="32,5"
-            className={`${input} ${sheet ? "text-2xl font-bold tabular-nums" : ""}`} />
+            className={`${input} text-lg font-bold tabular-nums`} />
+        </div>
+        <div>
+          <label htmlFor={`mc-paid-${fid}`} className={label}>{t("Paid (€)")}</label>
+          <input id={`mc-paid-${fid}`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={t("Optional")}
+            className={`${input} text-lg font-bold tabular-nums`} />
+          {paidValue !== null && energy > 0 && <p className="text-sm mt-1 text-slate-500 dark:text-slate-500">{eur(paidValue / energy)}/kWh</p>}
+        </div>
+        <div className="col-span-2">
+          <label htmlFor={`mc-when-${fid}`} className={label}>{t("Start")}</label>
+          <input id={`mc-when-${fid}`} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} className={input} />
+        </div>
+        <div className="col-span-2">
+          <label htmlFor={`mc-end-${fid}`} className={label}>{t("End (optional)")}</label>
+          <input id={`mc-end-${fid}`} type="datetime-local" value={until} min={when} onChange={(e) => setUntil(e.target.value)}
+            onFocus={() => { if (!until && when) setUntil(when); }}
+            className={`${input} ${endBeforeStart ? "ring-2 ring-red-500" : ""}`} />
+          <p className="text-sm mt-1 text-slate-500 dark:text-slate-500">{durationHint}</p>
+        </div>
+      </div>
+
+      {paidValue === null && <p className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 p-3 text-base text-slate-700 dark:text-slate-300">{costHint}</p>}
+
+      {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
+      <button type="submit" disabled={saving || !kwhValue.trim()}
+        className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+        {saving ? t("Saving…") : session ? t("Save changes") : t("Save charging")}
+      </button>
+    </form>
+  );
+
+  return (
+    <form onSubmit={save} className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label htmlFor={`mc-kwh-${fid}`} className={label}>{t("Energy (kWh)")}</label>
+          <input id={`mc-kwh-${fid}`} required autoFocus={!session} inputMode="decimal" value={kwhValue} onChange={(e) => setKwhValue(e.target.value)} placeholder="32,5" className={input} />
         </div>
         <div>
           <label htmlFor={`mc-when-${fid}`} className={label}>{t("Start")}</label>
@@ -97,33 +143,21 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
           <input id={`mc-end-${fid}`} type="datetime-local" value={until} min={when} onChange={(e) => setUntil(e.target.value)}
             onFocus={() => { if (!until && when) setUntil(when); }}
             className={`${input} ${endBeforeStart ? "ring-2 ring-red-500" : ""}`} />
-          <p className={sheet ? "text-sm text-slate-500 mt-1" : "text-xs text-slate-400 mt-1"}>
-            {endBeforeStart ? <span className="text-red-700 dark:text-red-400">{t("The end must be after the start.")}</span>
-              : durationMin ? t("Duration: {d}", { d: `${Math.floor(durationMin / 60)}h ${String(durationMin % 60).padStart(2, "0")}m` })
-              : t("Used to split off-peak / peak hours.")}
-          </p>
+          <p className="text-xs text-slate-400 mt-1">{durationHint}</p>
         </div>
       </div>
       <div>
         <label htmlFor={`mc-paid-${fid}`} className={label}>{t("Amount paid (€, optional)")}</label>
         <input id={`mc-paid-${fid}`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="7,40" className={`${input} tabular-nums`} />
       </div>
-      <p className={sheet ? "text-sm text-slate-500 text-center" : "text-xs text-slate-400"}>
-        {paidValue !== null
-          ? t("Cost: {amount} (what you paid){perKwh}", { amount: eur(paidValue), perKwh: energy > 0 ? ` · ${eur(paidValue / energy)}/kWh` : "" })
-          : vehicle.kwhPrice > 0
-            ? t("Charged at home? Leave it empty — the home tariff of that day is used (now {price}/kWh).", { price: eur(vehicle.kwhPrice) })
-            : t("Charged at home? Leave it empty and add a tariff in the vehicle's settings.")}
-      </p>
-      {error && <p className={sheet ? "text-base text-center text-red-400" : "text-sm text-red-700 dark:text-red-400"}>{error}</p>}
-      <div className={sheet ? "" : "flex gap-2"}>
+      <p className="text-xs text-slate-400">{costHint}</p>
+      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+      <div className="flex gap-2">
         <button type="submit" disabled={saving || !kwhValue.trim()}
-          className={sheet
-            ? "w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50"
-            : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"}>
+          className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
           {saving ? t("Saving…") : session ? t("Save changes") : t("Save charging")}
         </button>
-        {onCancel && !sheet && (
+        {onCancel && (
           <button type="button" onClick={onCancel} className="px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>
         )}
       </div>

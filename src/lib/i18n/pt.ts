@@ -1379,4 +1379,9 @@ export const ptPhrases: Record<string, string> = {
   "Restored the entry you hadn't saved.": "Recuperámos o registo que não tinhas guardado.",
   "Start over": "Começar de novo",
   "Size, colour, model… one per line": "Tamanho, cor, modelo… um por linha",
+  "Add charge": "Adicionar carregamento",
+  "Charger file (.xlsx)": "Ficheiro do carregador (.xlsx)",
+  "Paid (€)": "Pago (€)",
+  "Sessions already imported are skipped.": "As sessões já importadas são ignoradas.",
+  "Add by hand instead": "Adicionar à mão",
 };

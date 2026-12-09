@@ -162,9 +162,9 @@ export default function WalletsPage() {
   const totalBalance = wallets.reduce((s, w) => s + w.balance, 0);
 
   return (
-    <div className="p-6 md:p-8 max-w-4xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Accounts")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Manage your accounts and transfers")}</p>
@@ -309,7 +309,7 @@ export default function WalletsPage() {
                         {isOut ? "-" : "+"}{fmt(Math.abs(tx.amount))}
                       </span>
                       <button onClick={() => handleDeleteTx(tx)} title={t("Delete")}
-                        className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                        className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
                         </svg>

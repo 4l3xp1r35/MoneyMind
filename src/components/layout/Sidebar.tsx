@@ -6,7 +6,7 @@ import UserMenu from "@/components/layout/UserMenu";
 import { useI18n } from "@/components/I18nProvider";
 import type { MessageKey } from "@/lib/i18n/dictionaries";
 
-const navItems = [
+export const navItems = [
   {
     href: "/dashboard",
     label: "nav.dashboard" as MessageKey,

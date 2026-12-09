@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppHref } from "@/hooks/useAppHref";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
@@ -24,6 +25,7 @@ function writeDismissed(value: string | null) {
  */
 export default function SetupChecklist({ variant = "full" }: { variant?: "full" | "banner" }) {
   const { t } = useI18n();
+  const appHref = useAppHref();
   const [raw, setRaw] = useState<RawItem[] | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
@@ -68,7 +70,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
           <Link href={next.href} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors">
             {next.action}
           </Link>
-          <Link href="/settings?tab=setup" className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
+          <Link href={appHref("/settings?tab=setup")} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">
             {t("setup.seeAll")}
           </Link>
           <button

@@ -1,86 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { useI18n } from "@/components/I18nProvider";
 import AccountSheet from "@/components/mobile/AccountSheet";
+import MobileDrawer, { EDGE_SWIPE_PX, inSection, mobileSections } from "@/components/mobile/MobileDrawer";
 
 /**
- * Bottom bar of the mobile app: the screen's quick actions on top, the section tabs underneath.
- * Each screen passes its own actions (e.g. − Expense / + Income, or ⛽ Refuel / 🛣️ Km).
+ * Bottom bar of the mobile app: the menu button (opens the side menu with every section),
+ * then the screen's quick actions (e.g. − Expense / + Income, or ⛽ Refuel / 🛣️ Km).
+ * Screens without actions show the section name next to the menu button instead.
+ * Swiping right from the left edge of the screen also opens the menu.
  */
 export default function MobileNav({ children }: { children?: React.ReactNode }) {
   const { t } = useI18n();
   const pathname = usePathname() ?? "";
-  const { data: session } = useSession();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const who = session?.user?.name ?? session?.user?.email ?? "";
+  const section = mobileSections().find((s) => inSection(pathname, s.mobileHref));
 
-  const tabs = [
-    {
-      href: "/mobile",
-      label: t("nav.transactions"),
-      active: pathname === "/mobile" || pathname.startsWith("/mobile/import"),
-      icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></>,
-    },
-    {
-      href: "/mobile/vehicles",
-      label: t("nav.vehicles"),
-      active: pathname.startsWith("/mobile/vehicles"),
-      // Same car as the desktop sidebar: the wheels sit in gaps of the body outline, so they line up
-      icon: <><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></>,
-    },
-    {
-      href: "/mobile/shopping",
-      label: t("Lists"),
-      active: pathname.startsWith("/mobile/shopping"),
-      icon: <><path d="M9 6h12M9 12h12M9 18h12" /><path d="M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2" /></>,
-    },
-    {
-      href: "/mobile/debts",
-      label: t("nav.debts"),
-      active: pathname.startsWith("/mobile/debts"),
-      icon: <><path d="M17 3l4 4-4 4" /><path d="M3 7h18" /><path d="M7 21l-4-4 4-4" /><path d="M21 17H3" /></>,
-    },
-  ];
+  // Edge swipe → open the menu
+  useEffect(() => {
+    let start: { x: number; y: number } | null = null;
+    const down = (e: TouchEvent) => { const p = e.touches[0]; start = e.touches.length === 1 && p.clientX <= EDGE_SWIPE_PX ? { x: p.clientX, y: p.clientY } : null; };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      const p = e.touches[0];
+      const dx = p.clientX - start.x, dy = Math.abs(p.clientY - start.y);
+      if (dy > 40) start = null;
+      else if (dx > 50) { start = null; setMenuOpen(true); }
+    };
+    const end = () => { start = null; };
+    document.addEventListener("touchstart", down, { passive: true });
+    document.addEventListener("touchmove", move, { passive: true });
+    document.addEventListener("touchend", end, { passive: true });
+    document.addEventListener("touchcancel", end, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", down);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", end);
+      document.removeEventListener("touchcancel", end);
+    };
+  }, []);
+
+  const burger = (
+    <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+  );
 
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
-      {children && <div className="flex gap-3 px-4 pt-3">{children}</div>}
-      <div className="flex">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={tab.active ? "page" : undefined}
-            className={`flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-xs min-[400px]:text-sm font-semibold transition-colors ${
-              tab.active ? "text-emerald-700 dark:text-emerald-400" : "text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300"
-            }`}
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              {tab.icon}
-            </svg>
-            {tab.label}
-          </Link>
-        ))}
-        {/* Account: who is signed in, switch account, theme, language, sign out */}
-        <button onClick={() => setAccountOpen(true)} aria-haspopup="dialog" aria-label={t("menu.open")}
-          className="flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 min-h-12 text-sm font-semibold text-slate-600 dark:text-slate-400 active:text-slate-700 dark:active:text-slate-300">
-          <span className="w-6 h-6 rounded-full bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center uppercase">{who.trim().charAt(0) || "?"}</span>
-          {t("Me")}
-        </button>
-      </div>
-      {/* Portal: the nav's backdrop-blur would otherwise trap the sheet's fixed position inside the bar */}
+    <>
+      <nav
+        aria-label={t("Menu")}
+        className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
+        <div className="flex gap-3 px-4 pt-3">
+          {children ? (
+            <>
+              <button onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={t("Open menu")}
+                className="w-14 min-h-12 self-stretch shrink-0 rounded-2xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+                {burger}
+              </button>
+              {children}
+            </>
+          ) : (
+            <button onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen}
+              className="flex-1 min-h-12 py-3 px-4 rounded-2xl flex items-center gap-3 bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-lg font-bold active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+              {burger}
+              <span className="flex-1 text-left truncate">{section ? t(section.label) : t("Menu")}</span>
+            </button>
+          )}
+        </div>
+      </nav>
+      {/* Portals: the bar's backdrop-blur would otherwise trap fixed overlays inside it */}
+      {typeof document !== "undefined" && createPortal(
+        <MobileDrawer open={menuOpen} onClose={() => setMenuOpen(false)} onAccount={() => { setMenuOpen(false); setAccountOpen(true); }} />,
+        document.body,
+      )}
       {accountOpen && createPortal(<AccountSheet onClose={() => setAccountOpen(false)} />, document.body)}
-    </nav>
+    </>
   );
 }
 
-/** Space to leave at the bottom of a mobile screen so content isn't hidden by <MobileNav> (with actions). */
-export const MOBILE_NAV_PADDING = "calc(10rem + env(safe-area-inset-bottom))";
+/** Space to leave at the bottom of a mobile screen so content isn't hidden by <MobileNav>. */
+export const MOBILE_NAV_PADDING = "calc(6rem + env(safe-area-inset-bottom))";

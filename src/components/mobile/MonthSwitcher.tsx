@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { EDGE_SWIPE_PX } from "@/components/mobile/MobileDrawer";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 
@@ -33,7 +34,8 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const isCurrent = month >= currentMonthKey();
   return {
-    onTouchStart: (e: React.TouchEvent) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; },
+    // Swipes from the screen's left edge open the side menu, not the previous month
+    onTouchStart: (e: React.TouchEvent) => { const p = e.touches[0]; start.current = p.clientX <= EDGE_SWIPE_PX ? null : { x: p.clientX, y: p.clientY }; },
     // An interrupted gesture (system swipe, incoming call) must not leave a stale start point
     onTouchCancel: () => { start.current = null; },
     onTouchEnd: (e: React.TouchEvent) => {

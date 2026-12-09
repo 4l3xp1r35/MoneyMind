@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppHref } from "@/hooks/useAppHref";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -24,6 +25,7 @@ function monthLabel(m: string) {
 
 export default function ReportPage({ params }: { params: Promise<{ month: string }> }) {
   const { t } = useI18n();
+  const appHref = useAppHref();
   const { month } = use(params);
   const [data,     setData]     = useState<ReportData | null>(null);
   const [budget,   setBudget]   = useState<BudgetItem[]>([]);
@@ -47,10 +49,10 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
     <>
       <style>{`@media print { .no-print { display: none !important } body { background: white } }`}</style>
 
-      <div className="max-w-3xl mx-auto p-8">
+      <div className="max-w-3xl mx-auto p-4 sm:p-8">
         {/* Header */}
-        <div className="flex items-start justify-between mb-8 no-print">
-          <Link href="/dashboard" className="text-slate-400 hover:text-slate-600 text-sm flex items-center gap-1">
+        <div className="flex items-start justify-between flex-wrap gap-3 mb-8 no-print">
+          <Link href={appHref("/dashboard")} className="text-slate-400 hover:text-slate-600 text-sm flex items-center gap-1">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             {t("Dashboard")}
           </Link>

@@ -15,6 +15,35 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Brand palette from DESIGN.md, named. The values are Tailwind's default ramps
+ * (ledger-green = emerald-500, outflow-red = red-500, paper = slate-50, …), so the
+ * emerald-/red-/slate- utilities used across the app and these names stay identical. */
+@theme {
+  --color-ledger-green: #10b981;
+  --color-ledger-green-deep: #047857;
+  --color-ledger-green-press: #065f46;
+  --color-ledger-green-bright: #34d399;
+  --color-ledger-green-chart: #059669;
+  --color-outflow-red: #ef4444;
+  --color-outflow-red-deep: #dc2626;
+  --color-outflow-red-ink: #b91c1c;
+  --color-outflow-red-bright: #f87171;
+  --color-caution-amber: #fbbf24;
+  --color-caution-amber-deep: #d97706;
+  --color-tag-indigo: #6366f1;
+  --color-paper: #f8fafc;
+  --color-surface: #ffffff;
+  --color-hairline: #e2e8f0;
+  --color-quiet-text: #94a3b8;
+  --color-muted-text: #64748b;
+  --color-ink: #1e293b;
+  --color-night-hairline: #334155;
+  --color-night-raised: #1e293b;
+  --color-night-surface: #0f172a;
+  --color-night: #020617;
+  --color-night-ink: #f1f5f9;
+}
+
 .dark {
   --background: #0a0a0a;
   --foreground: #ededed;
@@ -104,6 +133,23 @@ body {
 .mobile-shell table.m-cards td.m-row-del > button { width: 2.75rem; height: 2.75rem; margin: 0; display: flex; align-items: center; justify-content: center; opacity: 1; }
 .mobile-shell table.m-cards td.m-row-del svg { width: 18px; height: 18px; }
 .mobile-shell table.m-cards tbody > tr:has(> td.m-row-del) { padding-right: 3.5rem; }
+/* Touch targets: icon-only and padded buttons reach 44px */
+.mobile-shell button:has(> svg:only-child) { min-width: 2.75rem; min-height: 2.75rem; }
+.mobile-shell button[class*="py-"] { min-height: 2.75rem; }
+/* Desktop centred modals become bottom sheets on a phone (the panel is the .bg-white child) */
+@media (max-width: 639px) {
+  .mobile-shell .fixed.inset-0.z-50.flex.items-center.justify-center { align-items: flex-end; padding: 0; }
+  .mobile-shell .fixed.inset-0.z-50.flex.items-center.justify-center > .bg-white.rounded-2xl {
+    max-width: none; margin: 0; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
+    border-width: 0; border-radius: 1.5rem 1.5rem 0 0;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    animation: m-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes m-sheet-in { from { transform: translateY(24%); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .mobile-shell .fixed.inset-0.z-50.flex.items-center.justify-center > .bg-white.rounded-2xl { animation: none; }
+}
 /* Charts: no focus box / tap flash when a chart is clicked (Recharts makes the SVG focusable) */
 .recharts-wrapper, .recharts-surface { -webkit-tap-highlight-color: transparent; }
 .recharts-wrapper:focus, .recharts-wrapper *:focus:not(:focus-visible) { outline: none; }

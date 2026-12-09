@@ -138,7 +138,7 @@ function SettingsContent() {
   };
 
   return (
-    <div className="p-6 md:p-8 max-w-3xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-3xl mx-auto">
       <div className="mb-7">
         <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("settings.title")}</h1>
         <p className="text-sm text-slate-500 mt-0.5">{t("settings.subtitle")}</p>

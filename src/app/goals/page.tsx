@@ -197,7 +197,7 @@ export default function GoalsPage() {
   const doneCount   = goals.filter((g) => g.savedAmount >= g.targetAmount).length;
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
       {(modal || editing) && (
         <GoalModal
           initial={editing}
@@ -206,7 +206,7 @@ export default function GoalsPage() {
         />
       )}
 
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Financial Goals")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Track your savings targets")}</p>
@@ -219,15 +219,15 @@ export default function GoalsPage() {
 
       {/* Summary */}
       {!loading && goals.length > 0 && (
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
           {[
             { label: "Total Saved",   value: fmt(totalSaved),  color: "text-emerald-700 dark:text-emerald-400" },
             { label: "Total Target",  value: fmt(totalTarget), color: "text-slate-700 dark:text-slate-200" },
             { label: "Goals Reached", value: `${doneCount} / ${goals.length}`, color: "text-indigo-600 dark:text-indigo-400" },
           ].map((s) => (
-            <div key={s.label} className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
+            <div key={s.label} className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 last:col-span-2 sm:last:col-span-1">
               <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t(s.label)}</p>
-              <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
+              <p className={`text-lg font-bold tabular-nums ${s.color}`}>{s.value}</p>
             </div>
           ))}
         </div>

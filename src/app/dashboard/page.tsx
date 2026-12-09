@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppHref } from "@/hooks/useAppHref";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import StatCard from "@/components/dashboard/StatCard";
@@ -60,6 +61,7 @@ function addMonths(d: Date, n: number) {
 
 export default function DashboardPage() {
   const { t } = useI18n();
+  const appHref = useAppHref();
   const [data,       setData]       = useState<DashboardData | null>(null);
   const [holdings,   setHoldings]   = useState<Holding[]>([]);
   const [loading,    setLoading]    = useState(true);
@@ -134,10 +136,10 @@ export default function DashboardPage() {
   }, [holdings, prices]);
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
       <SetupChecklist variant="banner" />
       {/* Header */}
-      <div className="flex items-center justify-between mb-7">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-7">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Dashboard")}</h1>
           <div className="flex items-center gap-2 mt-1">
@@ -172,7 +174,7 @@ export default function DashboardPage() {
           </label>
         )}
         <Link
-          href={`/reports/${monthParam(activeMonth)}`}
+          href={appHref(`/reports/${monthParam(activeMonth)}`)}
           className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

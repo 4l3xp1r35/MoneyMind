@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/money";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
+import { useDoubleTap } from "@/hooks/useDoubleTap";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -410,6 +411,10 @@ export default function MobileDebtsPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [view, setView] = useState<View>(null);
   const [showSettled, setShowSettled] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const tap = useDoubleTap();
+  const selecting = selected.size > 0;
 
   const load = useCallback(async () => {
     const res = await fetch("/api/debts");
@@ -426,18 +431,48 @@ export default function MobileDebtsPage() {
   const iOwe = active.filter((d) => d.kind === "I_OWE").reduce((s, d) => s + d.remaining, 0);
   const owedToMe = active.filter((d) => d.kind === "OWED_TO_ME").reduce((s, d) => s + d.remaining, 0);
   const current = view && view.type !== "new" ? debts?.find((d) => d.id === view.id) : undefined;
+  const visible = [...active, ...(showSettled ? settled : [])];
+  const allSelected = visible.length > 0 && visible.every((d) => selected.has(d.id));
+
+  function toggle(id: string) {
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  async function deleteSelected() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const msg = ids.length === 1
+      ? t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debts?.find((d) => d.id === ids[0])?.name ?? "" })
+      : t("Delete {n} debts? Their transactions stay in Transactions, only unlinked.", { n: ids.length });
+    if (!(await confirmDialog(msg))) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/debts", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      if (res.ok) setSelected(new Set());
+      await load();
+    } finally { setDeleting(false); }
+  }
 
   function card(d: DebtSummary) {
     const owe = d.kind === "I_OWE";
     const total = d.initialAmount + d.increased;
     const progress = total > 0 ? Math.min(100, (d.decreased / total) * 100) : 0;
+    const isSel = selected.has(d.id);
     return (
-      <button key={d.id} onClick={() => setView({ type: "debt", id: d.id })}
-        className={`w-full text-left bg-white dark:bg-slate-900 rounded-2xl px-4 py-3 active:bg-slate-200/60 dark:active:bg-slate-800 ${isSettled(d) ? "opacity-60" : ""}`}>
+      <button key={d.id} aria-pressed={selecting ? isSel : undefined}
+        onClick={() => (selecting ? toggle(d.id) : tap(d.id, () => setView({ type: "debt", id: d.id }), () => toggle(d.id)))}
+        className={`w-full text-left rounded-2xl px-4 py-3 touch-manipulation select-none ${isSel ? "bg-red-50 dark:bg-red-950/30 ring-2 ring-red-500" : "bg-white dark:bg-slate-900 active:bg-slate-200/60 dark:active:bg-slate-800"} ${isSettled(d) && !isSel ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-3">
-          <div className={`w-12 h-11 rounded-2xl flex items-center justify-center shrink-0 text-lg ${owe ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"}`}>
-            {owe ? "↗" : "↙"}
-          </div>
+          {selecting ? (
+            <div aria-hidden className="w-12 h-11 flex items-center justify-center shrink-0">
+              <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${isSel ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
+                {isSel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+              </span>
+            </div>
+          ) : (
+            <div className={`w-12 h-11 rounded-2xl flex items-center justify-center shrink-0 text-lg ${owe ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"}`}>
+              {owe ? "↗" : "↙"}
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{d.name}</p>
             <p className="text-sm text-slate-500 dark:text-slate-500 truncate">{isSettled(d) ? `✓ ${t("Settled")}` : d.lastActivity ? t("Last movement {date}", { date: day(d.lastActivity) }) : t("No movements yet")}</p>
@@ -473,6 +508,15 @@ export default function MobileDebtsPage() {
       </div>
 
       <div className="flex-1 px-4 pt-4 space-y-5">
+        {selecting && (
+          <div className="sticky z-10 flex items-center justify-between gap-2 px-4 h-12 rounded-2xl bg-white dark:bg-slate-900 shadow-sm" style={{ top: "calc(0.5rem + env(safe-area-inset-top))" }}>
+            <span className="text-base font-semibold text-slate-700 dark:text-slate-200">{t("{n} selected", { n: selected.size })}</span>
+            <button onClick={() => setSelected(allSelected ? new Set() : new Set(visible.map((d) => d.id)))}
+              className="h-11 px-3 -mr-3 text-base font-semibold text-emerald-700 dark:text-emerald-400">
+              {allSelected ? t("None") : t("Select all")}
+            </button>
+          </div>
+        )}
         {debts === null ? (
           <div className="space-y-2">{Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-20 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : debts.length === 0 ? (
@@ -506,9 +550,20 @@ export default function MobileDebtsPage() {
       </div>
 
       <MobileNav>
-        <button onClick={() => setView({ type: "new" })} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
-          + {t("New debt")}
-        </button>
+        {selecting ? (
+          <>
+            <button onClick={() => setSelected(new Set())} className="px-5 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-lg">
+              {t("Cancel")}
+            </button>
+            <button onClick={() => void deleteSelected()} disabled={deleting} className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 disabled:opacity-50">
+              🗑 {deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
+            </button>
+          </>
+        ) : (
+          <button onClick={() => setView({ type: "new" })} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800">
+            + {t("New debt")}
+          </button>
+        )}
       </MobileNav>
 
       {view?.type === "new" && <NewDebtSheet onClose={() => setView(null)} onCreated={() => { setView(null); void load(); }} />}

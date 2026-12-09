@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
+import { noDoubleClickSelect, useDoubleTap } from "@/hooks/useDoubleTap";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -262,8 +263,8 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
 
 // ── one debt (card + expanded detail) ───────────────────────────────────────
 
-function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated, onChanged }: {
-  debt: DebtSummary; open: boolean; onToggle: () => void; categories: Category[]; wallets: Wallet[];
+function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories, wallets, onCategoryCreated, onChanged }: {
+  debt: DebtSummary; open: boolean; onToggle: () => void; onTap: () => void; selecting: boolean; selected: boolean; categories: Category[]; wallets: Wallet[];
   onCategoryCreated: (c: Category) => void; onChanged: () => Promise<void> | void;
 }) {
   const { t } = useI18n();
@@ -315,11 +316,18 @@ function DebtCard({ debt, open, onToggle, categories, wallets, onCategoryCreated
 
   return (
     <>
-    <div className={`${cardCls} ${settled ? "opacity-75" : ""}`}>
+    <div className={`${cardCls} ${selected ? "ring-2 ring-red-500 bg-red-50 dark:bg-red-950/30" : ""} ${settled && !selected ? "opacity-75" : ""}`}>
       <div className="relative">
-      <button onClick={onToggle} aria-expanded={open} className={`w-full text-left pl-5 pr-14 py-4 ${open ? "rounded-t-xl" : "rounded-xl"} hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors`}>
+      <button onClick={onTap} onMouseDown={noDoubleClickSelect} aria-expanded={selecting ? undefined : open} aria-pressed={selecting ? selected : undefined}
+        title={selecting ? undefined : t("Double-click to select")}
+        className={`w-full text-left pl-5 pr-14 py-4 select-none ${open ? "rounded-t-xl" : "rounded-xl"} ${selected ? "" : "hover:bg-slate-50 dark:hover:bg-slate-800/40"} transition-colors`}>
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+          {selecting && (
+            <span aria-hidden className={`mt-0.5 w-5 h-5 shrink-0 rounded border-2 flex items-center justify-center ${selected ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
+              {selected && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
             <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">{debt.name}</p>
             <p className="text-xs text-slate-400 mt-0.5">
               {settled ? `✓ ${t("Settled")}` : debt.lastActivity ? t("Last movement {date}", { date: day(debt.lastActivity) }) : t("No movements yet")}
@@ -441,6 +449,10 @@ export default function DebtsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [showSettled, setShowSettled] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const tap = useDoubleTap();
+  const selecting = selected.size > 0;
 
   const load = useCallback(async () => {
     const res = await fetch("/api/debts");
@@ -457,8 +469,31 @@ export default function DebtsPage() {
   const iOwe = active.filter((d) => d.kind === "I_OWE").reduce((s, d) => s + d.remaining, 0);
   const owedToMe = active.filter((d) => d.kind === "OWED_TO_ME").reduce((s, d) => s + d.remaining, 0);
 
+  const visible = [...active, ...(showSettled ? settled : [])];
+  const allSelected = visible.length > 0 && visible.every((d) => selected.has(d.id));
+
+  function toggleSelected(id: string) {
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  async function deleteSelected() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const msg = ids.length === 1
+      ? t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debts?.find((d) => d.id === ids[0])?.name ?? "" })
+      : t("Delete {n} debts? Their transactions stay in Transactions, only unlinked.", { n: ids.length });
+    if (!(await confirmDialog(msg))) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/debts", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      if (res.ok) setSelected(new Set());
+      await load();
+    } finally { setDeleting(false); }
+  }
+
   const card = (d: DebtSummary) => (
     <DebtCard key={d.id} debt={d} open={openId === d.id} onToggle={() => setOpenId(openId === d.id ? null : d.id)}
+      selecting={selecting} selected={selected.has(d.id)}
+      onTap={() => (selecting ? toggleSelected(d.id) : tap(d.id, () => setOpenId((o) => (o === d.id ? null : d.id)), () => toggleSelected(d.id)))}
       categories={categories} wallets={wallets} onCategoryCreated={(c) => setCategories((cs) => [...cs, c])} onChanged={load} />
   );
 
@@ -484,6 +519,22 @@ export default function DebtsPage() {
       </div>
 
       {(showNew || debts?.length === 0) && <NewDebtForm onCreated={() => { setShowNew(false); void load(); }} onCancel={debts?.length ? () => setShowNew(false) : undefined} />}
+
+      {selecting && (
+        <div className={`${cardCls} sticky top-4 z-10 flex items-center justify-between gap-3 flex-wrap px-4 py-3`}>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("{n} selected", { n: selected.size })}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setSelected(allSelected ? new Set() : new Set(visible.map((d) => d.id)))} className={ghostCls}>
+              {allSelected ? t("None") : t("Select all")}
+            </button>
+            <button onClick={() => setSelected(new Set())} className={ghostCls}>{t("Cancel")}</button>
+            <button onClick={() => void deleteSelected()} disabled={deleting}
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50">
+              🗑 {deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
+            </button>
+          </div>
+        </div>
+      )}
 
       {debts === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : (
         <>

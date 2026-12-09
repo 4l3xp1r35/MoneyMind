@@ -134,6 +134,8 @@ export const ptPhrases: Record<string, string> = {
   "Delete my account…": "Apagar a minha conta…",
   "Delete rule": "Apagar regra",
   "Delete selected": "Apagar selecionadas",
+  "Delete {n} debts? Their transactions stay in Transactions, only unlinked.": "Apagar {n} dívidas? As transações ficam nas Transações, apenas desligadas.",
+  "Double-click to select": "Duplo clique para selecionar",
   "Delete this account? Transactions will move to the Main Account.": "Apagar esta conta? As transações passam para a Main Account.",
   "Delete this goal?": "Apagar este objetivo?",
   "Delete this trade?": "Apagar esta operação?",

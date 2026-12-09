@@ -67,3 +67,26 @@ export async function POST(request: NextRequest) {
   const d = await prisma.debt.create({ data: { userId, name, kind: body!.kind as "I_OWE" | "OWED_TO_ME", initialAmount: Math.round(initial * 100) / 100, notes } });
   return NextResponse.json({ id: d.id }, { status: 201 });
 }
+
+/** Body: { ids: string[] } — deletes several debts at once. Their transactions stay, only unlinked. */
+export async function DELETE(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = session.user.id;
+  if (!rateLimit(`debts:${userId}`, 60, 10 * 60_000).ok)
+    return NextResponse.json({ error: "Too many requests, try again later" }, { status: 429 });
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const raw = Array.isArray(body?.ids) ? body.ids : [];
+  const ids = [...new Set(raw.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 64))].slice(0, MAX_DEBTS);
+  if (!ids.length) return NextResponse.json({ error: "Nothing selected" }, { status: 400 });
+
+  // Only the user's own debts — foreign ids are silently ignored.
+  const owned = (await prisma.debt.findMany({ where: { userId, id: { in: ids } }, select: { id: true } })).map((d) => d.id);
+  if (!owned.length) return NextResponse.json({ deleted: 0 });
+  await prisma.$transaction([
+    prisma.transaction.updateMany({ where: { userId, debtId: { in: owned } }, data: { debtId: null, debtRole: null } }),
+    prisma.debt.deleteMany({ where: { userId, id: { in: owned } } }),
+  ]);
+  return NextResponse.json({ deleted: owned.length });
+}

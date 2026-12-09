@@ -34,4 +34,4 @@ export default function Sheet({ onClose, title, label, children }: { onClose: ()
 }
 
 export const sheetLabelCls = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block";
-export const sheetInputCls = "w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500";
+export const sheetInputCls = "w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-oriente";

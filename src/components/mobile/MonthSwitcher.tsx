@@ -55,7 +55,7 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
 export default function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const { t } = useI18n();
   const isCurrent = month >= currentMonthKey();
-  const arrow = "shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-emerald-500";
+  const arrow = "shrink-0 w-11 h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-oriente";
 
   return (
     <div className="flex items-center gap-2">
@@ -63,11 +63,11 @@ export default function MonthSwitcher({ month, onChange }: { month: string; onCh
         <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
       </button>
       <div className="flex-1 min-w-0 flex items-center justify-center gap-1">
-        <p aria-live="polite" className="text-lg font-bold text-slate-900 dark:text-slate-100 capitalize truncate">{formatMonth(month)}</p>
+        <p aria-live="polite" className="text-lg font-bold text-oriente-ink dark:text-slate-100 capitalize truncate">{formatMonth(month)}</p>
         {/* Beside the title, not under it: going back doesn't make the header taller */}
         {!isCurrent && (
           <button type="button" onClick={() => onChange(currentMonthKey())}
-            className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-oriente dark:text-oriente-lit active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-oriente">
             {t("This month")}
           </button>
         )}

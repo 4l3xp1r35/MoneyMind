@@ -42,6 +42,26 @@
   --color-night-surface: #0f172a;
   --color-night: #020617;
   --color-night-ink: #f1f5f9;
+
+  /* Oriente world: the neutral ramp is steel with a teal cast (white concrete by day,
+   * night-teal after dark). Every slate-* utility in the app picks this up. */
+  --color-slate-50: #f6f8f9;
+  --color-slate-100: #edf2f4;
+  --color-slate-200: #dbe4ea;
+  --color-slate-300: #bfced6;
+  --color-slate-400: #8ba1ad;
+  --color-slate-500: #637b88;
+  --color-slate-600: #4b6472;
+  --color-slate-700: #35505e;
+  --color-slate-800: #1a3240;
+  --color-slate-900: #0e2430;
+  --color-slate-950: #071319;
+
+  /* Oriente teal: the one structural accent (ribs, active nav, focus). Never money. */
+  --color-oriente: #0e7490;
+  --color-oriente-deep: #155e75;
+  --color-oriente-lit: #22b8d6;
+  --color-oriente-ink: #0b1f2a;
 }
 
 .dark {
@@ -54,7 +74,12 @@ body {
   color: var(--foreground);
   /* Geist's variable is defined on <body> by next/font, so reference it here */
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  caret-color: var(--color-oriente);
+  scrollbar-color: var(--color-slate-300) transparent;
 }
+.dark body { caret-color: var(--color-oriente-lit); scrollbar-color: var(--color-slate-700) transparent; }
+::selection { background: rgb(14 116 144 / 0.22); color: inherit; }
+.dark ::selection { background: rgb(34 184 214 / 0.3); }
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Mobile shell — desktop pages reused inside /mobile (import, manage vehicles).

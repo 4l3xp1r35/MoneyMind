@@ -70,7 +70,25 @@ export async function GET(request: NextRequest) {
     }),
   ]);
 
+  // Optional per-day totals for the whole filter (the mobile day ribs); keyed like the client groups rows
+  let daily: Record<string, { income: number; expenses: number }> | undefined;
+  if (searchParams.get("daily") === "1") {
+    const rows = await prisma.transaction.findMany({
+      where: statsWhere,
+      select: { occurredAt: true, amount: true, direction: true },
+      take: 5000,
+    });
+    daily = {};
+    for (const r of rows) {
+      const key = r.occurredAt.toISOString().slice(0, 10);
+      const d = (daily[key] ??= { income: 0, expenses: 0 });
+      if (r.direction === "INCOME") d.income += Number(r.amount);
+      else d.expenses += Number(r.amount);
+    }
+  }
+
   return NextResponse.json({
+    daily,
     transactions: transactions.map((t) => ({
       ...t,
       transferPeer:

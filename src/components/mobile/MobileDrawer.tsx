@@ -90,9 +90,9 @@ function Panel({ shown, onClose, onAccount }: { shown: boolean; onClose: () => v
     const active = inSection(pathname, s.mobileHref);
     return (
       <Link key={s.href} href={s.mobileHref} onClick={onClose} aria-current={active ? "page" : undefined}
-        className={`flex items-center gap-4 px-3 min-h-12 rounded-2xl text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${
+        className={`flex items-center gap-4 px-3 min-h-12 rounded-2xl text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-oriente ${
           active
-            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+            ? "bg-oriente/10 text-oriente dark:bg-oriente-lit/10 dark:text-oriente-lit"
             : "text-slate-700 dark:text-slate-300 active:bg-slate-200/60 dark:active:bg-slate-800"
         }`}>
         <span aria-hidden className={`[&>svg]:w-[22px] [&>svg]:h-[22px] ${active ? "" : "text-slate-500 dark:text-slate-500"}`}>{s.icon}</span>
@@ -123,11 +123,11 @@ function Panel({ shown, onClose, onAccount }: { shown: boolean; onClose: () => v
       >
         <div className="flex items-center justify-between gap-3 pl-5 pr-3 pb-3">
           <Link href="/mobile/dashboard" onClick={onClose} className="flex items-center gap-2.5 min-h-12">
-            <span aria-hidden className="w-9 h-9 rounded-xl bg-emerald-700 flex items-center justify-center text-white font-bold">M</span>
+            <span aria-hidden className="w-9 h-9 rounded-xl bg-oriente flex items-center justify-center text-white font-bold">M</span>
             <span className="text-lg font-bold tracking-tight">MoneyMind</span>
           </Link>
           <button onClick={onClose} aria-label={t("Close menu")}
-            className="w-12 h-12 rounded-2xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-oriente">
             <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
@@ -139,8 +139,8 @@ function Panel({ shown, onClose, onAccount }: { shown: boolean; onClose: () => v
         <div className="px-3 pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
           {settings && item(settings)}
           <button onClick={onAccount} aria-haspopup="dialog"
-            className="w-full flex items-center gap-3 px-3 min-h-14 py-2 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-500">
-            <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center uppercase">
+            className="w-full flex items-center gap-3 px-3 min-h-14 py-2 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-oriente">
+            <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-oriente/15 text-oriente dark:text-oriente-lit font-bold flex items-center justify-center uppercase">
               {(name ?? email).trim().charAt(0) || "?"}
             </span>
             <span className="min-w-0 flex-1">

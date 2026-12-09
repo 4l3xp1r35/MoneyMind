@@ -11,6 +11,8 @@ import Sheet from "@/components/mobile/Sheet";
 import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import type { MonthPoint } from "@/components/mobile/ChartDetailSheet";
+import DayRibs, { type DailyTotals } from "@/components/mobile/DayRibs";
+import BigAmount from "@/components/mobile/BigAmount";
 // The 12-month sheet carries the chart library; it loads only when opened
 const ChartDetailSheet = dynamic(() => import("@/components/mobile/ChartDetailSheet"), { ssr: false });
 
@@ -81,45 +83,6 @@ function groupByDate(txs: Transaction[]) {
   return map;
 }
 
-// ── Sparkline ──────────────────────────────────────────────────────────────────
-/**
- * The last 6 months as paired bars inside the balance card (the viewed month at full strength);
- * tapping it opens the 12-month detail. Plain elements, no chart library.
- */
-function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
-  const { t } = useI18n();
-  if (loading) return <div aria-hidden className="shrink-0 w-24 h-14 rounded-xl bg-slate-300/50 dark:bg-slate-700/60 animate-pulse motion-reduce:animate-none" />;
-  if (failed) {
-    return (
-      <button type="button" onClick={onRetry}
-        className="shrink-0 min-h-11 px-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
-        {t("Chart unavailable. Retry")}
-      </button>
-    );
-  }
-  if (data.every((d) => !d.income && !d.expenses)) return null;
-  const max = Math.max(...data.flatMap((d) => [d.income, d.expenses]));
-  const pct = (n: number) => `${Math.max(n > 0 ? 8 : 3, (n / max) * 100)}%`;
-  const sel = data.find((d) => d.key === selected);
-  const label = sel
-    ? t("Open the last 12 months. {month}: income {income}, expenses {expenses}.", { month: formatMonth(sel.key), income: formatMoney(sel.income), expenses: formatMoney(sel.expenses) })
-    : t("Open the last 12 months");
-  return (
-    <button type="button" onClick={onOpen} aria-label={label}
-      className="shrink-0 flex flex-col items-end gap-1 -m-1.5 p-1.5 rounded-xl active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:outline-emerald-500">
-      <span aria-hidden className="flex items-end gap-1.5 h-11">
-        {data.map((d) => (
-          <span key={d.key} className={`flex items-end gap-px h-full ${d.key === selected ? "" : "opacity-50"}`}>
-            <span className="w-1.5 rounded-t-sm bg-emerald-600 dark:bg-emerald-500" style={{ height: pct(d.income) }} />
-            <span className="w-1.5 rounded-t-sm bg-red-500" style={{ height: pct(d.expenses) }} />
-          </span>
-        ))}
-      </span>
-      <span aria-hidden className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("12 months")} ›</span>
-    </button>
-  );
-}
-
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function MobilePage() {
   const { t } = useI18n();
@@ -155,6 +118,8 @@ export default function MobilePage() {
   const [outbox, setOutbox] = useState<OutboxEntry[]>([]);
   const [month, setMonth]               = useState(currentMonthKey);
   const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
+  // Spent / received per day of the viewed month (the ribs); null until loaded
+  const [daily, setDaily]               = useState<DailyTotals | null>(null);
   const [page, setPage]                 = useState(1);
   const [totalPages, setTotalPages]     = useState(1);
   const [loadingMore, setLoadingMore]   = useState(false);
@@ -186,10 +151,10 @@ export default function MobilePage() {
   // Searching looks through every month; otherwise the list shows the selected month
   const fetchPage = useCallback(async (m: string, p: number) => {
     const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
-    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}`;
+    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}${p === 1 ? "&daily=1" : ""}`;
     const res = await fetch(`/api/transactions?${scope}&limit=${PAGE_SIZE}&page=${p}${wq}`);
     if (!res.ok) throw new Error(`transactions ${res.status}`);
-    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
+    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number }; daily?: DailyTotals }>;
   }, [walletFilter, query]);
 
   /** Accounts (with balances) and categories: needed to add entries, so a failure here is a load failure. */
@@ -215,6 +180,7 @@ export default function MobilePage() {
       }
       setTransactions(data.transactions ?? []);
       setSummary(data.summary ?? { income: 0, expenses: 0 });
+      setDaily(data.daily ?? null);
       setTotalPages(data.totalPages || 1);
       setResultCount(data.total ?? 0);
       setPage(1);
@@ -249,8 +215,17 @@ export default function MobilePage() {
     } finally { setLoadingMore(false); }
   }
 
+  /** A rib was tapped: bring that day's group to the top of the screen. */
+  function jumpToDay(day: string) {
+    const el = document.getElementById(`day-${day}`);
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }
+
   function changeMonth(m: string) {
     setDeleteId(null);
+    setDaily(null);
     setMonth(m);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -485,7 +460,7 @@ export default function MobilePage() {
         <p className="text-slate-600 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
         <button
           onClick={() => signIn(undefined, { callbackUrl: "/mobile" })}
-          className="w-full max-w-xs py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800"
+          className="w-full max-w-xs py-3 rounded-2xl bg-oriente text-white font-bold text-lg active:bg-oriente-deep"
         >
           {t("Sign In")}
         </button>
@@ -529,12 +504,12 @@ export default function MobilePage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
+      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
       style={{ paddingBottom: MOBILE_NAV_PADDING }}
     >
-      {/* ── Header: account, month and its figures; compact so the ledger starts on the first screen ── */}
+      {/* ── Header: the sky band. Account, the balance, the month's flow and its ribs ── */}
       <header
-        className="bg-white dark:bg-slate-900 px-4 pb-4"
+        className="px-4 pb-3 bg-gradient-to-b from-white to-slate-100 dark:from-slate-900 dark:to-slate-950 border-b border-slate-200 dark:border-slate-800"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
       >
         <h1 className="sr-only">{query ? t("Search results") : t("Transactions, {month}", { month: formatMonth(month) })}</h1>
@@ -543,40 +518,37 @@ export default function MobilePage() {
             {t("You're offline. New entries are kept on this phone and sent when you reconnect.")}
           </p>
         )}
-        <div className="flex items-center gap-2">
-          {/* Account filter, with that account's (or all accounts') balance */}
+        <div className="flex items-center gap-1">
+          {/* Account filter */}
           <button type="button" onClick={() => setAccountSheet(true)} aria-haspopup="dialog"
             aria-label={t("Showing {name}, balance {balance}. Change account", { name: activeWallet?.name ?? t("All accounts"), balance: eur(activeWallet?.balance ?? totalBalance) })}
-            className="flex-1 min-w-0 flex items-center gap-3 min-h-12 pl-2 pr-3 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700 text-left focus-visible:outline-2 focus-visible:outline-emerald-500">
-            <span aria-hidden className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-lg shrink-0">{activeWallet?.icon ?? "🏦"}</span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
-              {/* An amount is never cut: it keeps its width and the label above truncates instead */}
-              <span className={`block text-sm font-semibold tabular-nums whitespace-nowrap ${(activeWallet?.balance ?? totalBalance) >= 0 ? "text-slate-700 dark:text-slate-300" : "text-red-700 dark:text-red-400"}`}>
-                {eur(activeWallet?.balance ?? totalBalance)}
-              </span>
-            </span>
-            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-600 dark:text-slate-400 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
+            className="flex-1 min-w-0 flex items-center gap-2.5 min-h-11 -ml-1 pl-1 pr-2 rounded-xl text-left active:bg-slate-200/70 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-oriente">
+            <span aria-hidden className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-base shrink-0">{activeWallet?.icon ?? "🏦"}</span>
+            <span className="min-w-0 text-base font-bold text-slate-900 dark:text-slate-100 truncate">{activeWallet?.name ?? t("All accounts")}</span>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-slate-500 dark:text-slate-400 shrink-0"><polyline points="6 9 12 15 18 9" /></svg>
           </button>
-          <button type="button" onClick={() => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); }} aria-label={t("Search")} aria-pressed={searchOpen}
-            className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-emerald-500 ${searchOpen ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
-            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
-          </button>
+          {[
+            { label: t("Search"), pressed: searchOpen, onClick: () => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); },
+              icon: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></> },
+            { label: t("Manage categories"), dialog: true, onClick: () => setCatSheet(true),
+              icon: <><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></> },
+          ].map((b) => (
+            <button key={b.label} type="button" onClick={b.onClick} aria-label={b.label} aria-pressed={b.pressed} aria-haspopup={b.dialog ? "dialog" : undefined}
+              className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-oriente ${b.pressed ? "bg-oriente text-white" : "text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800"}`}>
+              <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{b.icon}</svg>
+            </button>
+          ))}
           <Link href="/mobile/import" aria-label={t("Import")}
-            className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-oriente">
             <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </Link>
-          <button type="button" onClick={() => setCatSheet(true)} aria-label={t("Manage categories")} aria-haspopup="dialog"
-            className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
-            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
-          </button>
         </div>
 
         {searchOpen && (
           <div className="mt-3">
             <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder={t("Search description in every month…")} aria-label={t("Search")}
-              className="w-full px-4 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
+              className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-base placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:border-oriente focus:ring-2 focus:ring-oriente/25" />
             {query && !loading && (
               <p role="status" className="text-sm text-slate-600 dark:text-slate-400 mt-2 px-1">
                 {t(resultCount === 1 ? "{n} result" : "{n} results", { n: resultCount })}
@@ -587,26 +559,29 @@ export default function MobilePage() {
         )}
 
         {!query && (<>
-          <div className="mt-3">
-            <MonthSwitcher month={month} onChange={changeMonth} />
+          {/* The balance: the one number this screen is about */}
+          <div className="mt-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">{t("Balance")}</p>
+              <button type="button" onClick={() => (chartFailed ? loadChart() : setChartDetail(true))} disabled={chartLoading}
+                className="shrink-0 whitespace-nowrap min-h-11 -my-3 -mr-2 px-2 rounded-lg text-sm font-semibold text-oriente dark:text-oriente-lit active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-oriente">
+                {chartFailed ? t("Chart unavailable. Retry") : `${t("12 months")} ›`}
+              </button>
+            </div>
+            <BigAmount value={activeWallet?.balance ?? totalBalance} />
           </div>
 
-          {/* The month in figures (swipe to change month) + its place in the last 6 months */}
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3 touch-pan-y" {...swipe}>
-            <div className="min-w-0">
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
-              </p>
-              <p className={`text-2xl font-bold tracking-tight tabular-nums whitespace-nowrap ${balance > 0 ? "text-emerald-700 dark:text-emerald-400" : balance < 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
-                {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
-              </p>
-              <p className="mt-0.5 flex flex-wrap gap-x-2 text-sm font-semibold tabular-nums">
-                <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
-                <span aria-hidden className="text-slate-600 dark:text-slate-400">·</span>
-                <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
-              </p>
-            </div>
-            <Sparkline data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />
+          {/* The month: its flow and its ribs (swipe to change month) */}
+          <div className="mt-3 touch-pan-y" {...swipe}>
+            <MonthSwitcher month={month} onChange={changeMonth} />
+            <p className="mt-2 flex items-baseline gap-x-3 text-[15px] font-semibold tabular-nums">
+              <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
+              <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
+              {!loadError && (
+                <span className="ml-auto whitespace-nowrap text-oriente-ink dark:text-slate-100"><span className="sr-only">{t("Net this month")}: </span>{formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}</span>
+              )}
+            </p>
+            <DayRibs month={month} daily={daily} today={localDateKey()} loading={loading && !daily} onPick={jumpToDay} />
           </div>
         </>)}
       </header>
@@ -655,7 +630,7 @@ export default function MobilePage() {
         {loading ? (
           <div aria-busy="true" aria-label={t("Loading…")} className="space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-20 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />
+              <div key={i} className="h-[66px] rounded-[18px] bg-slate-200/60 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />
             ))}
           </div>
         ) : loadError ? (
@@ -673,8 +648,7 @@ export default function MobilePage() {
           </div>
         ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
-            <div aria-hidden className="text-4xl mb-3">💸</div>
-            <p className="text-slate-600 dark:text-slate-400 text-base">
+                        <p className="text-slate-600 dark:text-slate-400 text-base">
               {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
             {activeWallet && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
@@ -687,10 +661,10 @@ export default function MobilePage() {
                 {(() => {
                   const net = grouped[date].reduce((n, x) => x.isTransfer ? n : n + (x.direction === "INCOME" ? x.amount : -x.amount), 0);
                   return (
-                    <h2 id={`day-${date}`} className="flex items-baseline justify-between gap-3 mb-2 px-1 text-sm font-semibold text-slate-600 dark:text-slate-400">
-                      <span className="uppercase tracking-wider truncate">{formatDateLabel(date, !!query)}</span>
+                    <h2 id={`day-${date}`} className="scroll-mt-4 flex items-baseline justify-between gap-3 mb-2 px-1">
+                      <span className="text-[17px] font-bold text-oriente-ink dark:text-slate-100 first-letter:uppercase truncate">{formatDateLabel(date, !!query)}</span>
                       {net !== 0 && (
-                        <span className={`shrink-0 whitespace-nowrap tabular-nums ${net > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-300"}`}>
+                        <span className={`shrink-0 whitespace-nowrap text-base font-bold tabular-nums ${net > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
                           <span className="sr-only">{t("Day total")}: </span>{formatMoney(net, { sign: "always" })}
                         </span>
                       )}
@@ -702,9 +676,9 @@ export default function MobilePage() {
                     <li key={tx.id}>
                       {/* Transaction row: the row opens it (a real button); delete sits beside it */}
                       <div id={`tx-${tx.id}`}
-                        className={`flex items-center bg-white dark:bg-slate-900 rounded-2xl pr-2 transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "ring-2 ring-emerald-500" : "ring-0"}`}>
+                        className={`flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[18px] pr-1.5 shadow-[0_1px_2px_rgb(11_31_42/0.04)] transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "ring-2 ring-oriente" : "ring-0"}`}>
                       <button type="button"
-                        className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-1 py-3 rounded-2xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
+                        className="flex-1 min-w-0 flex items-center gap-3 pl-3 pr-1 py-3 rounded-[17px] text-left active:bg-slate-100 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-oriente"
                         onClick={() => {
                           if (deleteId === tx.id) setDeleteId(null);
                           else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
@@ -712,18 +686,21 @@ export default function MobilePage() {
                         }}
                       >
                         {/* Icon */}
-                        <div aria-hidden className={`w-12 h-11 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold ${
-                          tx.isTransfer ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+                        <div aria-hidden className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          tx.isTransfer ? "bg-slate-100 dark:bg-slate-800 text-oriente dark:text-oriente-lit"
                           : tx.direction === "INCOME"
                             ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
-                            : "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400"
+                            : "bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400"
                         }`}>
-                          {tx.isTransfer ? "⇄" : tx.direction === "INCOME" ? "+" : "−"}
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+                            {tx.isTransfer ? <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+                              : tx.direction === "INCOME" ? <path d="M17 7 7 17M15 17H7V9" /> : <path d="M7 17 17 7M9 7h8v8" />}
+                          </svg>
                         </div>
 
                         {/* Info */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-base font-medium text-slate-800 dark:text-slate-200 truncate">
+                          <p className="text-base font-semibold text-oriente-ink dark:text-slate-100 truncate">
                             {tx.description ?? tx.category.name}
                             {(tx._count?.attachments ?? 0) > 0 && <span role="img" aria-label={t("Has attachments")} className="ml-1">📎</span>}
                           </p>
@@ -761,7 +738,7 @@ export default function MobilePage() {
                             else { setDeleteId(tx.id); void handleDelete(tx.id, e.detail === 0); }
                           }}
                           aria-label={t("Delete “{name}”", { name: tx.description ?? tx.category.name })}
-                          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-700 dark:active:text-red-400 focus-visible:outline-2 focus-visible:outline-emerald-500"
+                          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-400 dark:text-slate-500 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-700 dark:active:text-red-400 focus-visible:outline-2 focus-visible:outline-oriente"
                         >
                           <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
@@ -799,7 +776,7 @@ export default function MobilePage() {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="w-full py-3 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800 disabled:opacity-50"
+                className="w-full py-3 rounded-[18px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-oriente dark:text-oriente-lit text-base font-semibold active:bg-slate-100 dark:active:bg-slate-800 disabled:opacity-50"
               >
                 {loadingMore ? t("Loading…") : loadMoreFailed ? t("Couldn't load more. Try again") : t("Load more")}
               </button>
@@ -817,7 +794,7 @@ export default function MobilePage() {
               <button ref={undoBtn} onClick={notice.action.run}
                 // Keyboard focus on Undo stops the clock (a tap never lands here as focus-visible)
                 onFocus={(e) => { const p = pendingRef.current; if (p?.timer && e.currentTarget.matches(":focus-visible")) { clearTimeout(p.timer); p.timer = null; } }}
-                onBlur={() => { const p = pendingRef.current; if (p) { p.deadline = Math.max(p.deadline, Date.now() + 3000); armPendingTimer(); } }} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-emerald-400 dark:text-emerald-700 active:bg-white/10 dark:active:bg-slate-900/10">
+                onBlur={() => { const p = pendingRef.current; if (p) { p.deadline = Math.max(p.deadline, Date.now() + 3000); armPendingTimer(); } }} className="shrink-0 min-h-11 px-4 rounded-xl text-base font-bold text-oriente-lit dark:text-oriente active:bg-white/10 dark:active:bg-slate-900/10">
                 {notice.action.label}
               </button>
             )}
@@ -829,13 +806,13 @@ export default function MobilePage() {
       <MobileNav>
         <button
           onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-lg active:bg-red-700 transition-colors"
+          className="flex-1 py-3 rounded-2xl bg-red-700 text-white font-bold text-lg active:bg-red-800 shadow-[0_4px_12px_-6px_rgb(185_28_28/0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
         >
           {t("− Expense")}
         </button>
         <button
           onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 transition-colors"
+          className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 shadow-[0_4px_12px_-6px_rgb(4_120_87/0.6)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           {t("+ Income")}
         </button>
@@ -876,14 +853,14 @@ export default function MobilePage() {
               const active = walletFilter === w.id;
               return (
                 <button key={w.id || "all"} type="button" onClick={() => chooseWallet(w.id)} aria-pressed={active}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-500 ${active ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : "border-transparent bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left border-2 transition-colors focus-visible:outline-2 focus-visible:outline-oriente ${active ? "border-oriente bg-slate-100 dark:bg-slate-800" : "border-transparent bg-slate-200/60 dark:bg-slate-800 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                   <span aria-hidden className="w-11 h-11 rounded-xl bg-slate-300/70 dark:bg-slate-700 flex items-center justify-center text-xl shrink-0">{w.icon}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-base font-bold text-slate-900 dark:text-slate-100 truncate">{w.name}</span>
                     {"isDefault" in w && w.isDefault && <span className="block text-sm text-slate-600 dark:text-slate-400">{t("Default account")}</span>}
                   </span>
                   <span className={`text-base font-bold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-200" : "text-red-700 dark:text-red-400"}`}>{eur(w.balance)}</span>
-                  {active && <span aria-hidden className="text-emerald-700 dark:text-emerald-400 text-lg shrink-0">✓</span>}
+                  {active && <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-oriente dark:text-oriente-lit shrink-0"><path d="M5 12l5 5L20 7" /></svg>}
                 </button>
               );
             })}

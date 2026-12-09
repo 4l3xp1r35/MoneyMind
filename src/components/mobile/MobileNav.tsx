@@ -52,21 +52,21 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
     <>
       <nav
         aria-label={t("Menu")}
-        className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-t border-slate-200 dark:border-slate-800"
+        className="fixed bottom-0 left-0 right-0 z-30 bg-white/92 dark:bg-slate-950/92 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-8px_24px_-16px_rgb(11_31_42/0.25)]"
         style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex gap-3 px-4 pt-3">
           {children ? (
             <>
               <button onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={t("Open menu")}
-                className="w-14 min-h-12 self-stretch shrink-0 rounded-2xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+                className="w-14 min-h-12 self-stretch shrink-0 rounded-2xl flex items-center justify-center bg-slate-100 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-slate-700 dark:text-slate-200 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-oriente">
                 {burger}
               </button>
               {children}
             </>
           ) : (
             <button onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen}
-              className="flex-1 min-h-12 py-3 px-4 rounded-2xl flex items-center gap-3 bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-lg font-bold active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+              className="flex-1 min-h-12 py-3 px-4 rounded-2xl flex items-center gap-3 bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-lg font-bold active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-oriente">
               {burger}
               <span className="flex-1 text-left truncate">{section ? t(section.label) : t("Menu")}</span>
             </button>

@@ -72,7 +72,7 @@ export default function ChartDetailSheet({ data, selected, onPick, onClose }: { 
             return (
               <li key={d.key}>
                 <button onClick={() => onPick(d.key)} aria-current={d.key === selected ? "date" : undefined}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500 ${d.key === selected ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-oriente ${d.key === selected ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(d.key)}</p>
                     <p className="text-sm tabular-nums">

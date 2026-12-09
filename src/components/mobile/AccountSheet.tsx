@@ -14,7 +14,7 @@ import Sheet from "@/components/mobile/Sheet";
 function Avatar({ label, size = "md" }: { label: string; size?: "sm" | "md" | "lg" }) {
   const cls = size === "lg" ? "w-14 h-12 text-lg" : size === "sm" ? "w-10 h-10 text-sm" : "w-11 h-11 text-base";
   return (
-    <span className={`${cls} shrink-0 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center uppercase`}>
+    <span className={`${cls} shrink-0 rounded-full bg-oriente/15 text-oriente dark:text-oriente-lit font-bold flex items-center justify-center uppercase`}>
       {label.trim().charAt(0) || "?"}
     </span>
   );
@@ -94,7 +94,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div role="group" aria-labelledby="acct-theme" className="grid grid-cols-3 gap-2">
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
-                className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-oriente text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 <span aria-hidden>{th.icon}</span> {t(`theme.${th.id}`)}
               </button>
             ))}
@@ -107,7 +107,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div role="group" aria-labelledby="acct-language" className="grid grid-cols-2 gap-2">
             {LOCALES.map((l) => (
               <button key={l} onClick={() => setLocale(l)} aria-pressed={locale === l}
-                className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-emerald-700 text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-oriente text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 {LOCALE_NAMES[l]}
               </button>
             ))}

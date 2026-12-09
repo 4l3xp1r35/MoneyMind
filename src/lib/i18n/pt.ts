@@ -1378,4 +1378,5 @@ export const ptPhrases: Record<string, string> = {
   "Keep editing": "Continuar a editar",
   "Restored the entry you hadn't saved.": "Recuperámos o registo que não tinhas guardado.",
   "Start over": "Começar de novo",
+  "Size, colour, model… one per line": "Tamanho, cor, modelo… um por linha",
 };

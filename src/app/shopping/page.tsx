@@ -72,7 +72,8 @@ function ItemForm({ initial, lists, onSubmit, onCancel }: {
         </div>
         <div className="col-span-2 sm:col-span-1">
           <label htmlFor={`sh-notes-${id}`} className={labelCls}>{t("Notes (optional)")}</label>
-          <input id={`sh-notes-${id}`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model…")} className={inputCls} />
+          <textarea id={`sh-notes-${id}`} maxLength={500} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model… one per line")}
+            className={`${inputCls} resize-y leading-snug`} />
         </div>
         <div className="col-span-2 sm:col-span-1">
           <label htmlFor={`sh-list-${id}`} className={labelCls}>{t("List")}</label>
@@ -192,7 +193,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
             onSave={async (name) => { const err = await update(i.id, { name }); return err ? t(err) : null; }}>
             {i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-400">×{i.quantity}</span>}
           </InlineName>
-          {i.notes && <button type="button" onClick={() => !i.bought && setEditing(i.id)} disabled={i.bought} className="block text-left text-xs text-slate-500 mt-0.5">{i.notes}</button>}
+          {i.notes && <button type="button" onClick={() => !i.bought && setEditing(i.id)} disabled={i.bought} className="block text-left text-xs text-slate-600 dark:text-slate-400 mt-0.5 whitespace-pre-line break-words">{i.notes}</button>}
         </div>
         {i.url && <div className="shrink-0"><StoreLink url={i.url} /></div>}
         <div className="text-right shrink-0 min-w-[4.5rem]">

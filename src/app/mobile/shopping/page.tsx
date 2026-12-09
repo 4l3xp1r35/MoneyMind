@@ -122,7 +122,9 @@ function ItemSheet({ item, lists, onClose, onSave, onDelete }: {
         </div>
         <div>
           <label htmlFor="m-sh-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
-          <input id="m-sh-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model…")} className={sheetInputCls} />
+          {/* One note per line ("tomorrow rice / then chicken / lemon") */}
+          <textarea id="m-sh-notes" maxLength={500} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Size, colour, model… one per line")}
+            className={`${sheetInputCls} min-h-24 resize-y leading-snug`} />
         </div>
         {lists.length > 1 && (
           <div>
@@ -188,7 +190,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           </InlineName>
           {(i.notes || i.price !== null) && (
             <button onClick={() => setEditing(i)} className="block w-full text-left">
-              {i.notes && <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{i.notes}</span>}
+              {i.notes && <span className="block text-sm text-slate-600 dark:text-slate-400 whitespace-pre-line line-clamp-4 break-words">{i.notes}</span>}
               {i.price !== null && <span className={`block text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400 dark:text-slate-600" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</span>}
             </button>
           )}

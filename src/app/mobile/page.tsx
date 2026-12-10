@@ -11,7 +11,6 @@ import Sheet from "@/components/mobile/Sheet";
 import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import type { MonthPoint } from "@/components/mobile/ChartDetailSheet";
-import DayRibs, { type DailyTotals } from "@/components/mobile/DayRibs";
 import BigAmount from "@/components/mobile/BigAmount";
 // The 12-month sheet carries the chart library; it loads only when opened
 const ChartDetailSheet = dynamic(() => import("@/components/mobile/ChartDetailSheet"), { ssr: false });
@@ -83,6 +82,45 @@ function groupByDate(txs: Transaction[]) {
   return map;
 }
 
+// ── Sparkline ──────────────────────────────────────────────────────────────────
+/**
+ * The last 6 months as paired bars inside the balance card (the viewed month at full strength);
+ * tapping it opens the 12-month detail. Plain elements, no chart library.
+ */
+function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data: MonthPoint[]; loading: boolean; failed: boolean; selected: string; onOpen: () => void; onRetry: () => void }) {
+  const { t } = useI18n();
+  if (loading) return <div aria-hidden className="shrink-0 w-24 h-14 rounded-xl bg-slate-300/50 dark:bg-slate-700/60 animate-pulse motion-reduce:animate-none" />;
+  if (failed) {
+    return (
+      <button type="button" onClick={onRetry}
+        className="shrink-0 min-h-11 px-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700 focus-visible:outline-2 focus-visible:outline-oriente">
+        {t("Chart unavailable. Retry")}
+      </button>
+    );
+  }
+  if (data.every((d) => !d.income && !d.expenses)) return null;
+  const max = Math.max(...data.flatMap((d) => [d.income, d.expenses]));
+  const pct = (n: number) => `${Math.max(n > 0 ? 8 : 3, (n / max) * 100)}%`;
+  const sel = data.find((d) => d.key === selected);
+  const label = sel
+    ? t("Open the last 12 months. {month}: income {income}, expenses {expenses}.", { month: formatMonth(sel.key), income: formatMoney(sel.income), expenses: formatMoney(sel.expenses) })
+    : t("Open the last 12 months");
+  return (
+    <button type="button" onClick={onOpen} aria-label={label}
+      className="shrink-0 flex flex-col items-end gap-1 -m-1.5 p-1.5 rounded-xl active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:outline-oriente">
+      <span aria-hidden className="flex items-end gap-1.5 h-11">
+        {data.map((d) => (
+          <span key={d.key} className={`flex items-end gap-px h-full ${d.key === selected ? "" : "opacity-50"}`}>
+            <span className="w-1.5 rounded-t-sm bg-emerald-600 dark:bg-emerald-500" style={{ height: pct(d.income) }} />
+            <span className="w-1.5 rounded-t-sm bg-red-500" style={{ height: pct(d.expenses) }} />
+          </span>
+        ))}
+      </span>
+      <span aria-hidden className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("12 months")} ›</span>
+    </button>
+  );
+}
+
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function MobilePage() {
   const { t } = useI18n();
@@ -118,8 +156,6 @@ export default function MobilePage() {
   const [outbox, setOutbox] = useState<OutboxEntry[]>([]);
   const [month, setMonth]               = useState(currentMonthKey);
   const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
-  // Spent / received per day of the viewed month (the ribs); null until loaded
-  const [daily, setDaily]               = useState<DailyTotals | null>(null);
   const [page, setPage]                 = useState(1);
   const [totalPages, setTotalPages]     = useState(1);
   const [loadingMore, setLoadingMore]   = useState(false);
@@ -151,10 +187,10 @@ export default function MobilePage() {
   // Searching looks through every month; otherwise the list shows the selected month
   const fetchPage = useCallback(async (m: string, p: number) => {
     const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
-    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}${p === 1 ? "&daily=1" : ""}`;
+    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}`;
     const res = await fetch(`/api/transactions?${scope}&limit=${PAGE_SIZE}&page=${p}${wq}`);
     if (!res.ok) throw new Error(`transactions ${res.status}`);
-    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number }; daily?: DailyTotals }>;
+    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
   }, [walletFilter, query]);
 
   /** Accounts (with balances) and categories: needed to add entries, so a failure here is a load failure. */
@@ -180,7 +216,6 @@ export default function MobilePage() {
       }
       setTransactions(data.transactions ?? []);
       setSummary(data.summary ?? { income: 0, expenses: 0 });
-      setDaily(data.daily ?? null);
       setTotalPages(data.totalPages || 1);
       setResultCount(data.total ?? 0);
       setPage(1);
@@ -215,17 +250,8 @@ export default function MobilePage() {
     } finally { setLoadingMore(false); }
   }
 
-  /** A rib was tapped: bring that day's group to the top of the screen. */
-  function jumpToDay(day: string) {
-    const el = document.getElementById(`day-${day}`);
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-  }
-
   function changeMonth(m: string) {
     setDeleteId(null);
-    setDaily(null);
     setMonth(m);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -561,27 +587,28 @@ export default function MobilePage() {
         {!query && (<>
           {/* The balance: the one number this screen is about */}
           <div className="mt-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">{t("Balance")}</p>
-              <button type="button" onClick={() => (chartFailed ? loadChart() : setChartDetail(true))} disabled={chartLoading}
-                className="shrink-0 whitespace-nowrap min-h-11 -my-3 -mr-2 px-2 rounded-lg text-sm font-semibold text-oriente dark:text-oriente-lit active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-oriente">
-                {chartFailed ? t("Chart unavailable. Retry") : `${t("12 months")} ›`}
-              </button>
-            </div>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">{t("Balance")}</p>
             <BigAmount value={activeWallet?.balance ?? totalBalance} />
           </div>
 
-          {/* The month: its flow and its ribs (swipe to change month) */}
+          {/* The month: its figures and its place in the last 6 months (swipe to change month) */}
           <div className="mt-3 touch-pan-y" {...swipe}>
             <MonthSwitcher month={month} onChange={changeMonth} />
-            <p className="mt-2 flex items-baseline gap-x-3 text-[15px] font-semibold tabular-nums">
-              <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
-              <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
-              {!loadError && (
-                <span className="ml-auto whitespace-nowrap text-oriente-ink dark:text-slate-100"><span className="sr-only">{t("Net this month")}: </span>{formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}</span>
-              )}
-            </p>
-            <DayRibs month={month} daily={daily} today={localDateKey()} loading={loading && !daily} onPick={jumpToDay} />
+            <div className="mt-3 flex items-end justify-between gap-x-4">
+              <div className="min-w-0">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
+                </p>
+                <p className={`text-2xl font-bold tracking-tight tabular-nums whitespace-nowrap ${balance > 0 ? "text-emerald-700 dark:text-emerald-400" : balance < 0 ? "text-red-700 dark:text-red-400" : "text-oriente-ink dark:text-slate-100"}`}>
+                  {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
+                </p>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm font-semibold tabular-nums">
+                  <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
+                  <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
+                </p>
+              </div>
+              <Sparkline data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />
+            </div>
           </div>
         </>)}
       </header>

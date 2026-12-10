@@ -1390,8 +1390,4 @@ export const ptPhrases: Record<string, string> = {
   "Paid (€)": "Pago (€)",
   "Sessions already imported are skipped.": "As sessões já importadas são ignoradas.",
   "Add by hand instead": "Adicionar à mão",
-  "Spending per day": "Gasto por dia",
-  "spent {amount}": "gastou {amount}",
-  "nothing spent": "sem gastos",
-  "received {amount}": "recebeu {amount}",
 };

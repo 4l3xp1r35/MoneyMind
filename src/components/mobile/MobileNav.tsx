@@ -8,7 +8,7 @@ import AccountSheet from "@/components/mobile/AccountSheet";
 import MobileDrawer, { EDGE_SWIPE_PX, inSection, mobileSections } from "@/components/mobile/MobileDrawer";
 
 /**
- * Bottom bar of the mobile app: the menu button (opens the side menu with every section),
+ * Bottom bar of the mobile app: the menu button (opens the menu hub with every section),
  * then the screen's quick actions (e.g. − Expense / + Income, or ⛽ Refuel / 🛣️ Km).
  * Screens without actions show the section name next to the menu button instead.
  * Swiping right from the left edge of the screen also opens the menu.

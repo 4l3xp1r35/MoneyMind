@@ -57,10 +57,10 @@
   --color-slate-900: #0e2430;
   --color-slate-950: #071319;
 
-  /* Oriente teal: the one structural accent (ribs, active nav, focus). Never money. */
-  --color-oriente: #0e7490;
-  --color-oriente-deep: #155e75;
-  --color-oriente-lit: #22b8d6;
+  /* Brand green: the app's main accent (active nav, focus, today's rib, links). */
+  --color-oriente: #047857;
+  --color-oriente-deep: #065f46;
+  --color-oriente-lit: #34d399;
   --color-oriente-ink: #0b1f2a;
 }
 
@@ -78,8 +78,8 @@ body {
   scrollbar-color: var(--color-slate-300) transparent;
 }
 .dark body { caret-color: var(--color-oriente-lit); scrollbar-color: var(--color-slate-700) transparent; }
-::selection { background: rgb(14 116 144 / 0.22); color: inherit; }
-.dark ::selection { background: rgb(34 184 214 / 0.3); }
+::selection { background: rgb(4 120 87 / 0.2); color: inherit; }
+.dark ::selection { background: rgb(52 211 153 / 0.28); }
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Mobile shell — desktop pages reused inside /mobile (import, manage vehicles).

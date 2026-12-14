@@ -149,7 +149,7 @@ function SettingsContent() {
       <nav aria-label={t("settings.title")} className="flex flex-wrap gap-x-1 gap-y-1 mb-6 pb-3 border-b border-slate-200 dark:border-slate-800">
         {TABS.map((tb) => (
           <button key={tb} onClick={() => setTab(tb)} aria-current={tab === tb ? "page" : undefined}
-            className={`px-3 min-h-10 text-sm rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-slate-200/80 dark:bg-white/[0.08] text-slate-900 dark:text-slate-100 font-semibold" : "font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`}>
+            className={`px-3 min-h-10 [@media(pointer:coarse)]:min-h-11 text-sm rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-slate-200/80 dark:bg-white/[0.08] text-slate-900 dark:text-slate-100 font-semibold" : "font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`}>
             {t(`settings.tab.${tb}`)}
           </button>
         ))}
@@ -259,7 +259,7 @@ function SettingsContent() {
       {showConnect && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowConnect(false)}>
       <BackToClose onClose={() => setShowConnect(false)} />
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-black/45" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Connect Platform")}</h2>
@@ -338,7 +338,7 @@ function SettingsContent() {
               {connectError && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{connectError}</p>}
 
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setShowConnect(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
+                <button type="button" onClick={() => setShowConnect(false)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">{t("Cancel")}</button>
                 <button type="submit" disabled={connectSaving} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50">
                   {connectSaving ? t("Connecting…") : t("Connect")}
                 </button>

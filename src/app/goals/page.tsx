@@ -64,7 +64,7 @@ function GoalModal({ initial, onClose, onSaved }: { initial: Goal | null; onClos
 
   return (
     <div ref={ref} onClick={(e) => e.target === ref.current && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45">
       <BackToClose onClose={onClose} />
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
         <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-5">{initial ? t("Edit Goal") : t("New Goal")}</h2>
@@ -143,7 +143,7 @@ function GoalCard({ goal, onEdit, onDelete }: { goal: Goal; onEdit: (g: Goal) =>
           <span className="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200 shrink-0">{pct.toFixed(0)}%</span>
         </div>
         <div className="w-full h-1.5 bg-slate-200/70 dark:bg-slate-800 rounded-full my-2">
-          <div className="h-1.5 rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: goal.color }} />
+          <div className="h-1.5 rounded-full mm-progress" style={{ width: `${pct}%`, backgroundColor: goal.color }} />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           {t("{amount} saved", { amount: fmt(goal.savedAmount) })} · {t("of {amount}", { amount: fmt(goal.targetAmount) })}

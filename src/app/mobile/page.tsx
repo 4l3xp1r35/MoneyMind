@@ -26,6 +26,7 @@ import { OUTBOX_EVENT, flushOutbox, readOutbox, removeFromOutbox, retryOutboxEnt
 import Icon from "@/components/Icon";
 import CategoryGlyph from "@/components/CategoryGlyph";
 import SwipeRow from "@/components/mobile/SwipeRow";
+import LoadError from "@/components/ui/LoadError";
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Category {
   id: string;
@@ -676,18 +677,7 @@ export default function MobilePage() {
             ))}
           </div>
         ) : loadError ? (
-          <div role="alert" className="text-center py-16 px-4">
-            <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              {loadError === "offline" ? t("You're offline") : t("Couldn't load your transactions")}
-            </p>
-            <p className="text-base text-slate-600 dark:text-slate-400 mt-1">
-              {loadError === "offline" ? t("They'll load as soon as you reconnect.") : t("Your data is safe. This is a connection or server problem.")}
-            </p>
-            <button onClick={() => { load(); loadChart(); }}
-              className="mt-5 min-h-11 px-6 rounded-xl bg-white dark:bg-slate-900 text-base font-semibold text-slate-800 dark:text-slate-200 active:bg-slate-200/60 dark:active:bg-slate-800">
-              {t("Try again")}
-            </button>
-          </div>
+          <LoadError title={t("Couldn't load your transactions")} offline={loadError === "offline"} onRetry={() => { load(); loadChart(); }} />
         ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
                         <p className="text-slate-600 dark:text-slate-400 text-base">
@@ -732,8 +722,8 @@ export default function MobilePage() {
                       ].filter(Boolean).join(" · ");
                     })();
                     return (
-                      <li key={tx.id}>
-                        <SwipeRow open={swipeId === tx.id} onOpenChange={(o) => setSwipeId(o ? tx.id : swipeId === tx.id ? null : swipeId)}
+                      <li key={tx.id} className={highlightId === tx.id ? "mm-row-in" : undefined}>
+                        <SwipeRow open={swipeId === tx.id} removes={!tx.isTransfer} onOpenChange={(o) => setSwipeId(o ? tx.id : swipeId === tx.id ? null : swipeId)}
                           actionLabel={t("Delete")} actionAria={t("Delete “{name}”", { name })}
                           onAction={(viaKeyboard) => {
                             setSwipeId(null);
@@ -775,7 +765,7 @@ export default function MobilePage() {
                         )}
                         {/* Transfers have two sides and no undo: confirm inline */}
                         {deleteId === tx.id && tx.isTransfer && (
-                          <div className="flex items-center justify-end gap-2 px-4 pb-2">
+                          <div className="mm-reveal flex items-center justify-end gap-2 px-4 pb-2">
                             <button onClick={() => setDeleteId(null)}
                               className="min-h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800">
                               {t("Cancel")}
@@ -808,7 +798,7 @@ export default function MobilePage() {
       {/* ── Notice above the bottom bar ── */}
       <div role="status" aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
         {notice && (
-          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-12 shadow-xl">
+          <div className="mm-dialog pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-12 shadow-xl">
             <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900">{notice.text}</p>
             {notice.action && (
               <button ref={undoBtn} onClick={notice.action.run}

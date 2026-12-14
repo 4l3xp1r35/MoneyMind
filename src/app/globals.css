@@ -68,6 +68,9 @@
   --color-mod-vehicles: var(--mod-vehicles);
   --color-mod-shopping: var(--mod-shopping);
   --color-mod-settings: var(--mod-settings);
+  /* The current module's hue (set by <ModuleScope> as --module-hue); neutral outside a module.
+     Lets shared components say "this module's colour" (text-module, bg-module/10, border-module) without naming one. */
+  --color-module: var(--module-hue, var(--mod-overview));
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -116,9 +119,6 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.04);
   --shadow-md: 0 2px 6px -1px rgb(0 0 0 / 0.08);
 
-  /* Charts and the odd legacy name */
-  --color-ledger-green-chart: #13946a;
-  --color-outflow-red: #ef4444;
   /* Off-system hues, quietened: Tailwind's indigo, orange and amber at 70% chroma, same lightness */
   --color-indigo-50: oklch(96.2% 0.013 272.31);
   --color-indigo-100: oklch(93% 0.024 272.79);
@@ -204,6 +204,7 @@ body {
 .mobile-shell .m-tabs > button {
   margin: 0; padding: 0.625rem 0.25rem; min-height: 3rem; border: 0; border-radius: 0.75rem;
   white-space: normal; text-align: center; line-height: 1.15rem; font-size: 0.875rem; font-weight: 600;
+  transition: background-color 150ms linear, color 150ms linear, box-shadow 150ms linear;
 }
 .mobile-shell .m-tabs > button[aria-selected="true"] { background: var(--color-white, #fff); color: var(--color-slate-900, #0f172a); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
 .dark .mobile-shell .m-tabs > button[aria-selected="true"] { background: var(--color-slate-950, #020617); color: var(--color-white, #fff); }
@@ -213,7 +214,8 @@ body {
  *   .m-select       the row checkbox (pinned top-left)
  *   .m-full         spans the whole card width
  *   .m-actions      row buttons (bottom, right-aligned)
- *   .m-hide         not shown on mobile                                    */
+ *   .m-hide         not shown on mobile
+ *   .m-end          an amount that ends the row, right-aligned               */
 .mobile-shell table.m-cards { display: block; width: 100%; min-width: 0 !important; table-layout: auto; }
 .mobile-shell table.m-cards colgroup,
 .mobile-shell table.m-cards thead { display: none; }
@@ -244,6 +246,8 @@ body {
 .mobile-shell table.m-cards td.m-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: -0.25rem; }
 .mobile-shell table.m-cards td.m-actions:empty { display: none; }
 .mobile-shell table.m-cards td.m-hide { display: none; }
+/* A value that ends the row (an amount): right-aligned beside the title */
+.mobile-shell table.m-cards td.m-end { text-align: right !important; align-self: center; }
 /* Row menu (⋯) pinned top-right instead of taking its own line */
 .mobile-shell table.m-cards td.m-corner { position: absolute; top: 0.5rem; right: -0.5rem; margin: 0; grid-column: auto; }
 .mobile-shell table.m-cards tbody > tr:has(> td.m-corner) { padding-right: 2.75rem; }
@@ -272,10 +276,9 @@ body {
     max-width: none; margin: 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
     border-width: 0; border-radius: 1.25rem 1.25rem 0 0;
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
-    animation: m-sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mm-sheet-in var(--dur-sheet) var(--ease-out);
   }
 }
-@keyframes m-sheet-in { from { transform: translateY(24%); opacity: 0.6; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .mobile-shell .fixed.inset-0.z-50.flex.items-center.justify-center > .bg-white.rounded-2xl { animation: none; }
 }
@@ -300,3 +303,77 @@ body {
   box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25);
 }
 .recharts-tooltip-label { color: var(--chart-ink); }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Motion. Fast, quiet, explanatory: things arrive from where they live and
+ * leave the way they came. No bounce, no stagger. Exits are quicker than
+ * entrances. Under reduced motion, spatial movement becomes a short fade.
+ * ─────────────────────────────────────────────────────────────────────────── */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);   /* arrivals: decelerate */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);        /* departures: accelerate away */
+  --dur-press: 120ms;
+  --dur-quick: 160ms;
+  --dur-sheet: 240ms;
+  --dur-leave: 180ms;
+}
+@keyframes mm-fade-in { from { opacity: 0; } }
+@keyframes mm-fade-out { to { opacity: 0; } }
+@keyframes mm-sheet-in { from { transform: translateY(100%); } }
+@keyframes mm-sheet-out { to { transform: translateY(100%); } }
+@keyframes mm-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+@keyframes mm-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes mm-check { from { opacity: 0; transform: scale(0.5); } }
+@keyframes mm-reveal { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Bottom sheet: rises from the bottom edge, falls back to it (from wherever a drag left it) */
+.mm-backdrop { animation: mm-fade-in var(--dur-sheet) var(--ease-out); }
+.mm-backdrop[data-closing] { animation: mm-fade-out var(--dur-leave) var(--ease-in) forwards; }
+.mm-sheet { animation: mm-sheet-in var(--dur-sheet) var(--ease-out); }
+.mm-sheet[data-closing] { animation: mm-sheet-out var(--dur-leave) var(--ease-in) forwards; pointer-events: none; }
+/* Menus grow out of the button that opened them */
+.mm-menu { animation: mm-pop-in var(--dur-quick) var(--ease-out); transform-origin: top right; }
+.mm-menu.bottom-full { transform-origin: bottom right; }
+/* Centred dialogs settle into place */
+.mm-dialog { animation: mm-dialog-in 200ms var(--ease-out); }
+/* Desktop's centred modals (wallets, goals, investments…) settle in; on the phone they are sheets (above) */
+@media (min-width: 640px) {
+  .fixed.inset-0.z-50.flex.items-center.justify-center > .bg-white.rounded-2xl { animation: mm-dialog-in 200ms var(--ease-out); }
+}
+/* A dialog that is a bottom sheet on the phone and a centred card from 640px */
+.mm-adaptive { animation: mm-sheet-in var(--dur-sheet) var(--ease-out); }
+@media (min-width: 640px) { .mm-adaptive { animation: mm-dialog-in 200ms var(--ease-out); } }
+/* Revealed content (expanded rows, inline confirms) eases in below its trigger */
+.mm-reveal { animation: mm-reveal var(--dur-quick) var(--ease-out); }
+/* A tick lands in its box */
+.mm-check { animation: mm-check var(--dur-quick) var(--ease-out); }
+/* A new or restored list row fades in where it lands */
+.mm-row-in { animation: mm-fade-in 220ms var(--ease-out); }
+/* Route change: content fades in; nothing slides, so navigation never feels slow */
+.mm-page { animation: mm-fade-in var(--dur-quick) ease-out; }
+/* A row being removed collapses its own height, so the list closes the gap instead of jumping */
+.mm-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-leave) var(--ease-in), opacity var(--dur-leave) var(--ease-in); }
+.mm-collapse > * { min-height: 0; overflow: hidden; }
+.mm-collapse[data-leaving] { grid-template-rows: 0fr; opacity: 0; }
+/* Progress fills glide to their new value */
+.mm-progress { transition: width 250ms var(--ease-out), background-color 150ms linear; }
+/* Primary bar buttons give under the thumb */
+.mm-press { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-press) linear, opacity var(--dur-press) linear; }
+.mm-press:not(:disabled):active { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-backdrop { animation: mm-fade-in var(--dur-quick) linear; }
+  .mm-backdrop[data-closing] { animation: mm-fade-out 120ms linear forwards; }
+  .mm-sheet { animation: mm-fade-in var(--dur-quick) linear; }
+  .mm-sheet[data-closing] { animation: mm-fade-out 120ms linear forwards; }
+  .mm-check { animation: none; }
+  .mm-progress { transition: none; }
+  .mm-menu, .mm-dialog, .mm-adaptive, .mm-reveal,
+  .fixed.inset-0.z-50.flex.items-center.justify-center > .bg-white.rounded-2xl { animation: mm-fade-in 120ms linear; }
+  .mm-page { animation: none; }
+  .mm-collapse { transition: opacity 120ms linear; }
+  .mm-collapse[data-leaving] { grid-template-rows: 1fr; }
+  .mm-press:not(:disabled):active { transform: none; }
+  /* Skeletons hold still; spinners keep turning (they mean "working") */
+  .animate-pulse { animation: none; }
+}

@@ -31,8 +31,11 @@ export function useDragToClose(sheet: React.RefObject<HTMLElement | null>, onClo
       if (start.current === null) return;
       const dy = e.clientY - start.current;
       start.current = null;
-      reset();
-      if (dy > 96) onClose();
+      if (dy > 96) {
+        // Leave from where the finger let go: only spring back if the close was refused
+        onClose();
+        requestAnimationFrame(() => { if (sheet.current && !sheet.current.hasAttribute("data-closing")) reset(); });
+      } else reset();
     },
     onPointerCancel: () => { start.current = null; reset(); },
   };

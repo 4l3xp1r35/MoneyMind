@@ -1,6 +1,11 @@
-/** Phone versions of the app's routes. Every desktop section has a /mobile twin. */
+import { modules } from "@/lib/modules";
+
+/**
+ * Phone versions of the app's routes. Every module declares its phone route in the registry;
+ * routes that are not a plain "/mobile" + desktop path are listed here.
+ */
 const SPECIAL: Record<string, string> = {
-  "/transactions": "/mobile",
+  ...Object.fromEntries(modules.filter((m) => m.mobile.href !== `/mobile${m.href}`).map((m) => [m.href, m.mobile.href])),
   "/transactions/import": "/mobile/import",
 };
 

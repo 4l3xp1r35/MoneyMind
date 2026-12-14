@@ -6,6 +6,7 @@ import { intlLocale } from "@/lib/i18n/dictionaries";
 import { DEFAULT_OFF_PEAK, hmToMinutes, localDay, minutesToHm, tariffOn, type Tariff } from "@/lib/vehicles/tariffs";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
 const price4 = (n: number) => `${new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(n)} €`;
 const dayLabel = (d: string) => (d <= "2000-01-01" ? null : new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" }));
 const num = (v: string) => Number(v.replace(",", "."));
@@ -176,7 +177,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
                 <p className={text}>{describe(tf)}</p>
               </div>
               <button type="button" onClick={() => void remove(tf)} aria-label={t("Delete")}
-                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
+                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}><Icon name="close" size={16} /></button>
             </li>
           ))}
         </ul>

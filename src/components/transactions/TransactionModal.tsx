@@ -70,7 +70,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   const [showNewCat, setShowNewCat] = useState(false);
   const [wallets, setWallets] = useState<Wallet[]>([]);
 
-  const reloadCategories = () => fetch("/api/category").then((r) => r.json()).then(setCategories);
+  const reloadCategories = () => fetch("/api/category").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +80,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setNewCatName("");
     setCatError("");
     reloadCategories();
-    fetch("/api/type").then((r) => r.json()).then(setTypes);
+    fetch("/api/type").then((r) => r.json()).then((x) => setTypes(Array.isArray(x) ? x : [])).catch(() => {});
     fetch("/api/wallets").then((r) => r.json()).then((d) => {
       const list: Wallet[] = d.wallets ?? [];
       setWallets(list);
@@ -175,7 +175,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     >
       <BackToClose onClose={onClose} />
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/45" />
 
       {/* Modal */}
       <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">

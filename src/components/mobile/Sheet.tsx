@@ -3,6 +3,8 @@
 import { useId } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { useDragToClose } from "@/hooks/useDragToClose";
+import { useSheetClose } from "@/hooks/useSheetClose";
+import { useScrollLock } from "@/hooks/useScrollLock";
 
 /**
  * Bottom sheet used by the mobile screens: dimmed backdrop (tap to close) + panel from the bottom.
@@ -10,11 +12,14 @@ import { useDragToClose } from "@/hooks/useDragToClose";
  */
 export default function Sheet({ onClose, title, label, children }: { onClose: () => void; title?: string; label?: string; children: React.ReactNode }) {
   const titleId = useId();
-  const ref = useDialog(onClose);
-  const drag = useDragToClose(ref, onClose);
+  const { closing, close, onAnimationEnd } = useSheetClose(onClose, () => ref.current);
+  const dismiss = () => close();
+  const ref = useDialog(dismiss);
+  const drag = useDragToClose(ref, dismiss);
+  useScrollLock();
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/45" onClick={onClose} aria-hidden />
+      <div className="mm-backdrop fixed inset-0 z-40 bg-black/45" data-closing={closing || undefined} onClick={dismiss} aria-hidden />
       <div
         ref={ref}
         role="dialog"
@@ -22,7 +27,9 @@ export default function Sheet({ onClose, title, label, children }: { onClose: ()
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : label}
         tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-[20px] px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
+        data-closing={closing || undefined}
+        onAnimationEnd={onAnimationEnd}
+        className="mm-sheet fixed bottom-0 left-0 right-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-t-[20px] px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
         style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
       >
         <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-9 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" /></div>

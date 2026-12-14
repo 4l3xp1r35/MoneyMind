@@ -84,7 +84,7 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
                 </a>
               )}
               <button type="button" onClick={() => void remove(a)} aria-label={t("Remove")}
-                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
+                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}><Icon name="close" size={16} /></button>
             </li>
           ))}
         </ul>

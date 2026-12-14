@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import Icon from "@/components/Icon";
 
 const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "🚗", "✈️", "🎯", "🛒"];
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
@@ -87,7 +88,7 @@ export default function AccountsStep({
                   className="ml-auto text-slate-500 dark:text-slate-400 hover:text-red-500 text-sm px-2"
                   aria-label={t("onb.acc.remove", { name: a.name })}
                 >
-                  ✕
+                  <Icon name="close" size={16} />
                 </button>
               </li>
             ))}

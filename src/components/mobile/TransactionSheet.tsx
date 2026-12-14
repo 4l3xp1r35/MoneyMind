@@ -4,12 +4,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits, isTransferCategoryName } from "@/lib/categories";
 import { useDragToClose } from "@/hooks/useDragToClose";
+import { useSheetClose } from "@/hooks/useSheetClose";
+import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/components/I18nProvider";
 import { amountToInput, currencyAfterAmount, parseAmount } from "@/lib/money";
 import { useOnline } from "@/hooks/useOnline";
 import { useDialog } from "@/hooks/useDialog";
 import { useSession } from "next-auth/react";
 import { addToOutbox, newClientId, type OutboxPayload } from "@/lib/outbox";
+import { useScrollLock } from "@/hooks/useScrollLock";
 
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
@@ -72,6 +75,8 @@ interface SheetProps {
 }
 
 export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued, onDelete }: SheetProps) {
+  const { closing, close, onAnimationEnd } = useSheetClose(onClose, () => dialogRef.current);
+  useScrollLock();
   const { t } = useI18n();
   const isEdit = mode?.type === "edit";
   const tx = isEdit ? (mode as { type: "edit"; tx: EditableTransaction }).tx : null;
@@ -109,12 +114,12 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
   /** Closing with unsaved work asks first (a tap above the sheet is often just meant to hide the keyboard). */
   function requestClose() {
-    if (!dirty) { onClose(); return; }
+    if (!dirty) { close(); return; }
     (document.activeElement as HTMLElement | null)?.blur?.();
     setConfirmDiscard(true);
     dialogRef.current?.scrollTo({ top: 0 });
   }
-  function discard() { clearDraft(); onClose(); }
+  function discard() { clearDraft(); close(); }
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ amount?: string; category?: string }>({});
@@ -176,7 +181,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
     const categoryName = categories.find((c) => c.id === categoryId)?.name ?? "";
     /** New entries that can't reach the server are kept on the phone (edits still need the server). */
     const queue = () => {
-      if (addToOutbox(payload, categoryName, userId)) { clearDraft(); onQueued!(); return true; }
+      if (addToOutbox(payload, categoryName, userId)) { clearDraft(); haptic("success"); close(onQueued!); return true; }
       setError(t("You're offline and this phone can't store the entry. Save again when you're back online."));
       return false;
     };
@@ -201,7 +206,9 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
       }
       const created = await res.json().catch(() => ({})) as { id?: string };
       if (!isEdit) { try { localStorage.setItem(LAST_CATEGORY_KEY(direction), categoryId); } catch { /* private mode */ } clearDraft(); }
-      onSaved({ id: isEdit ? tx!.id : created.id, isEdit, amount: payload.amount, direction, categoryName: selectedCat?.name ?? "", occurredAt: date });
+      const info = { id: isEdit ? tx!.id : created.id, isEdit, amount: payload.amount, direction, categoryName: selectedCat?.name ?? "", occurredAt: date };
+      haptic("success");
+      close(() => onSaved(info));
     } catch {
       // No answer (no connection, or the timeout): a new entry goes to the queue, which resends it
       // with the same client id, so it is created once even if this request did arrive
@@ -221,14 +228,17 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
     <>
       {/* backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+        className="mm-backdrop fixed inset-0 z-40 bg-black/50"
+        data-closing={closing || undefined}
         onClick={requestClose}
         aria-hidden
       />
 
       {/* sheet */}
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={ids.title} tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 pb-8 shadow-2xl outline-none"
+        data-closing={closing || undefined}
+        onAnimationEnd={onAnimationEnd}
+        className="mm-sheet fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 pb-8 shadow-2xl outline-none"
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
         {/* drag handle (same as Sheet) */}
@@ -271,19 +281,17 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
         {/* direction toggle (only for new entries) */}
         {!isEdit && (
-          <div role="group" aria-label={t("Type")} className="flex rounded-2xl overflow-hidden mb-5 border border-slate-200 dark:border-slate-700">
+          <div role="group" aria-label={t("Type")} className="relative flex rounded-2xl overflow-hidden mb-5 bg-slate-200/60 dark:bg-slate-800">
+            {/* One thumb slides to the chosen side and takes its colour */}
+            <span aria-hidden className={`absolute inset-y-0 left-0 w-1/2 rounded-2xl transition-[transform,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${direction === "INCOME" ? "translate-x-full bg-emerald-700" : "bg-red-600"}`} />
             {(["EXPENSE", "INCOME"] as const).map((d) => (
               <button
                 key={d}
                 type="button"
                 aria-pressed={direction === d}
-                onClick={() => setDirection(d)}
-                className={`flex-1 py-3 text-base font-semibold transition-colors ${
-                  direction === d
-                    ? d === "EXPENSE"
-                      ? "bg-red-600 text-white"
-                      : "bg-emerald-700 text-white"
-                    : "text-slate-600 dark:text-slate-400 bg-slate-200/60 dark:bg-slate-800"
+                onClick={() => { if (direction !== d) haptic("tap"); setDirection(d); }}
+                className={`relative flex-1 py-3 text-base font-semibold transition-colors duration-200 ${
+                  direction === d ? "text-white" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
                 {d === "EXPENSE" ? t("− Expense") : t("+ Income")}
@@ -411,7 +419,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             : isExpense ? t("Add Expense") : t("Add Income")}
         </button>
         {isEdit && onDelete && (
-          <button type="button" onClick={onDelete} disabled={saving}
+          <button type="button" onClick={() => close(onDelete)} disabled={saving}
             className="mt-2 w-full min-h-11 rounded-xl text-base font-semibold text-red-700 dark:text-red-400 active:bg-red-50 dark:active:bg-red-950/40 disabled:opacity-50">
             {t("Delete transaction")}
           </button>

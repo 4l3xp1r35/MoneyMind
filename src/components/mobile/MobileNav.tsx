@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
 import AccountSheet from "@/components/mobile/AccountSheet";
-import MobileDrawer, { EDGE_SWIPE_PX, inSection, mobileSections } from "@/components/mobile/MobileDrawer";
+import MobileDrawer, { EDGE_SWIPE_PX } from "@/components/mobile/MobileDrawer";
+import { useWorkspace } from "@/components/workspace";
+import { isInModule, moduleHue } from "@/lib/modules";
+import ModuleIcon from "@/components/layout/ModuleIcon";
 
 /**
  * Bottom bar of the phone app, the same on every screen: the module switcher bottom-left
@@ -18,7 +21,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
   const pathname = usePathname() ?? "";
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const section = mobileSections().find((s) => inSection(pathname, s.mobileHref));
+  const section = useWorkspace().modules.find((m) => isInModule(pathname, m));
 
   // Edge swipe → open the menu
   useEffect(() => {
@@ -47,7 +50,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
   // The switcher always sits bottom-left and shows the module you are in; screens without
   // actions also name it, so the bar never holds an empty slab.
   const label = section ? t(section.label) : t("Menu");
-  const glyph = section ? <span aria-hidden className={`[&>svg]:w-[22px] [&>svg]:h-[22px] ${section.tone}`}>{section.icon}</span> : (
+  const glyph = section ? <span aria-hidden className="[&>svg]:w-[22px] [&>svg]:h-[22px]" style={{ color: moduleHue(section.id) }}><ModuleIcon id={section.id} /></span> : (
     <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
   );
   const chevron = (
@@ -83,7 +86,7 @@ export default function MobileNav({ children }: { children?: React.ReactNode }) 
 }
 
 /** Every control in the bar: 48px tall, one corner radius. */
-const BAR_BASE = "h-12 rounded-xl inline-flex items-center justify-center font-semibold text-[17px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40";
+const BAR_BASE = "mm-press h-12 rounded-xl inline-flex items-center justify-center font-semibold text-[17px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40";
 /** The screen's one primary action (New …, + Income): filled brand. */
 export const barPrimary = `${BAR_BASE} flex-1 gap-2 px-4 bg-emerald-700 text-white active:bg-emerald-800`;
 /** Other actions in the bar: the raised surface; add a text colour for meaning (money out, fuel…). */

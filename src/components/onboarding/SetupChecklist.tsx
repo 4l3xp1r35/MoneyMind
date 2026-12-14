@@ -98,7 +98,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
           </Link>
         </div>
         <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-emerald-500 mm-progress" style={{ width: `${pct}%` }} />
         </div>
       </div>
 

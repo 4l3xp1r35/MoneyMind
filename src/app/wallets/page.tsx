@@ -10,6 +10,7 @@ import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
 import BarAction from "@/components/mobile/BarAction";
 import MoreMenu from "@/components/MoreMenu";
+import LoadError from "@/components/ui/LoadError";
 interface Wallet {
   id: string;
   name: string;
@@ -85,11 +86,16 @@ export default function WalletsPage() {
 
   const selectedWallet = wallets.find(w => w.id === selectedId);
 
+  const [failed, setFailed] = useState(false);
   async function fetchWallets() {
     setLoading(true);
     try {
       const res = await fetch("/api/wallets");
-      if (res.ok) setWallets((await res.json()).wallets ?? []);
+      if (!res.ok) throw new Error(String(res.status));
+      setWallets((await res.json()).wallets ?? []);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -163,7 +169,8 @@ export default function WalletsPage() {
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Accounts")}</h1>
         </div>
         <div className="flex gap-2">
-          <button
+          {/* A transfer needs two accounts */}
+          {wallets.length > 1 && <button
             onClick={() => { setShowTransfer(true); setFromId(wallets.find(w => w.isDefault)?.id ?? ""); }}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
@@ -171,7 +178,7 @@ export default function WalletsPage() {
               <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
             </svg>
             {t("Transfer")}
-          </button>
+          </button>}
           <BarAction label={t("New Account")} onClick={() => setShowCreate(true)}>
             <button
               onClick={() => setShowCreate(true)}
@@ -198,7 +205,14 @@ export default function WalletsPage() {
       {/* Wallet cards */}
       {loading ? (
         <div className="max-w-2xl space-y-2">
-          {[1,2].map(i => <div key={i} className="h-14 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
+          {[1,2].map(i => <div key={i} className="h-14 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />)}
+        </div>
+      ) : failed ? (
+        <LoadError title={t("Couldn't load your accounts")} onRetry={fetchWallets} />
+      ) : wallets.length === 0 ? (
+        <div className="max-w-2xl py-16 text-center">
+          <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t("No accounts yet")}</p>
+          <p className="text-base text-slate-600 dark:text-slate-400 mt-1">{t("Add the bank accounts, cards and cash you spend from. Each keeps its own balance.")}</p>
         </div>
       ) : (
         <ul className="max-w-2xl divide-y divide-slate-200 dark:divide-slate-800">
@@ -280,7 +294,7 @@ export default function WalletsPage() {
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowCreate(false)}>
       <BackToClose onClose={() => setShowCreate(false)} />
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-black/45" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("New Account")}</h2>
@@ -336,7 +350,7 @@ export default function WalletsPage() {
       {showTransfer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowTransfer(false)}>
       <BackToClose onClose={() => setShowTransfer(false)} />
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div className="absolute inset-0 bg-black/45" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Transfer Between Accounts")}</h2>

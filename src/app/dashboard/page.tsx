@@ -3,7 +3,10 @@
 import { useAppHref } from "@/hooks/useAppHref";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import StatCard from "@/components/dashboard/StatCard";
+import Figure from "@/components/ui/Figure";
+import MonthSwitcher from "@/components/mobile/MonthSwitcher";
+import { PanelPlaceholder } from "@/components/ui/Panel";
+import PanelGrid from "@/components/ui/PanelGrid";
 import IncomeExpenseChart from "@/components/dashboard/IncomeExpenseChart";
 import PortfolioChart from "@/components/dashboard/PortfolioChart";
 import NetWorthChart from "@/components/dashboard/NetWorthChart";
@@ -15,8 +18,8 @@ import SetupChecklist from "@/components/onboarding/SetupChecklist";
 import AllAccountsGlyph from "@/components/layout/AllAccountsGlyph";
 
 import { useI18n } from "@/components/I18nProvider";
-import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import LoadError from "@/components/ui/LoadError";
 const CLASS_META: Record<string, { label: string; color: string }> = {
   CRYPTO:    { label: "Crypto",    color: "#f7a600" },
   STOCK:     { label: "Stock",     color: "#6366f1" },
@@ -50,14 +53,8 @@ interface Holding {
 function fmt(n: number) {
   return formatMoney(n);
 }
-function monthLabel(d: Date) {
-  return d.toLocaleString(intlLocale(), { month: "long", year: "numeric" });
-}
 function monthParam(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-function addMonths(d: Date, n: number) {
-  return new Date(d.getFullYear(), d.getMonth() + n, 1);
 }
 
 export default function DashboardPage() {
@@ -85,20 +82,24 @@ export default function DashboardPage() {
     const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
-  const isCurrentMonth = monthParam(activeMonth) === monthParam(new Date());
 
   const prices = useLivePrices(holdings);
 
+  // A failed load shows an error with a retry, never zeros that look like real figures
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(`/api/dashboard?month=${monthParam(activeMonth)}${walletId ? `&walletId=${encodeURIComponent(walletId)}` : ""}`).then((r) => r.json()),
-      fetch("/api/holdings").then((r) => r.json()),
+      fetch(`/api/dashboard?month=${monthParam(activeMonth)}${walletId ? `&walletId=${encodeURIComponent(walletId)}` : ""}`)
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }),
+      // Holdings only add the portfolio panel: without them the dashboard still stands
+      fetch("/api/holdings").then((r) => (r.ok ? r.json() : [])).catch(() => []),
     ])
-      .then(([dash, hs]) => { setData(dash); setHoldings(Array.isArray(hs) ? hs : []); })
-      .catch(() => {})
+      .then(([dash, hs]) => { setData(dash); setHoldings(Array.isArray(hs) ? hs : []); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [activeMonth, walletId]);
+  }, [activeMonth, walletId, attempt]);
 
   // Live portfolio value
   const portfolioValue = useMemo(() => {
@@ -143,26 +144,8 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between flex-wrap gap-3 mb-7">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Dashboard")}</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <button
-              onClick={() => setActiveMonth((m) => addMonths(m, -1))}
-              aria-label={t("Previous month")}
-              className="p-2 -m-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors"
-            >
-              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <span className="text-sm text-slate-500 dark:text-slate-400 min-w-[130px] text-center">{monthLabel(activeMonth)}</span>
-            <button
-              onClick={() => setActiveMonth((m) => addMonths(m, 1))}
-              disabled={isCurrentMonth}
-              aria-label={t("Next month")}
-              className="p-2 -m-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-            {!isCurrentMonth && (
-              <button onClick={() => setActiveMonth(new Date())} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline ml-1">{t("Today")}</button>
-            )}
+          <div className="mt-1">
+            <MonthSwitcher month={monthParam(activeMonth)} onChange={(k) => { const [y, m] = k.split("-").map(Number); setActiveMonth(new Date(y, m - 1, 1)); }} />
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -171,7 +154,7 @@ export default function DashboardPage() {
             <span className="sr-only">{t("Account")}</span>
             <AllAccountsGlyph size={15} className="pointer-events-none absolute left-2.5 text-slate-500 dark:text-slate-400" />
             <select value={walletId} onChange={(e) => chooseWallet(e.target.value)} aria-label={t("Account")}
-              className="appearance-none h-9 pl-8 pr-8 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:focus-visible:ring-brand-lit transition-colors">
+              className="appearance-none h-9 [@media(pointer:coarse)]:h-11 pl-8 pr-8 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:focus-visible:ring-brand-lit transition-colors">
               <option value="">{t("All accounts")}</option>
               {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
             </select>
@@ -180,7 +163,7 @@ export default function DashboardPage() {
         )}
         <Link
           href={appHref(`/reports/${monthParam(activeMonth)}`)}
-          className="flex items-center gap-2 h-9 px-3 text-sm text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="flex items-center gap-2 h-9 [@media(pointer:coarse)]:h-11 px-3 text-sm text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
@@ -197,6 +180,9 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {failed && !loading ? (
+        <LoadError title={t("Couldn't load the dashboard")} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : (<>
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 mb-8 lg:divide-x divide-slate-200 dark:divide-slate-800">
         {loading ? (
@@ -205,12 +191,10 @@ export default function DashboardPage() {
           ))
         ) : (
           <>
-            <StatCard title={t("Income")}       value={fmt(data?.currentMonth.income    ?? 0)} accent="green" />
-            <StatCard title={t("Expenses")}     value={fmt(data?.currentMonth.expenses  ?? 0)} accent="red" />
-            <StatCard
-              title={t("Net savings")} value={fmt(data?.currentMonth.savings ?? 0)} accent="blue"
-            />
-            <StatCard title={t("Savings rate")} value={`${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`} accent="purple" subtitle={t("Of total income")} />
+            <Figure label={t("Income")}       value={fmt(data?.currentMonth.income    ?? 0)} tone="positive" />
+            <Figure label={t("Expenses")}     value={fmt(data?.currentMonth.expenses  ?? 0)} tone="negative" />
+            <Figure label={t("Net savings")}  value={fmt(data?.currentMonth.savings   ?? 0)} />
+            <Figure label={t("Savings rate")} value={`${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`} note={t("Of total income")} />
           </>
         )}
       </div>
@@ -263,34 +247,21 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Charts Row 1 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-10 gap-y-8 mb-8">
-        <div className="lg:col-span-2">
-          {loading ? <div className="border-t border-slate-200 dark:border-slate-800 pt-5 h-64" /> : <IncomeExpenseChart data={data?.monthlyChart ?? []} />}
-        </div>
-        <div>
-          {loading ? <div className="border-t border-slate-200 dark:border-slate-800 pt-5 h-64" /> : <TopCategoriesChart data={data?.topCategories ?? []} groups={data?.topGroups ?? []} />}
-        </div>
-      </div>
-
-      {/* Charts Row 2 */}
-      <div className={`grid grid-cols-1 gap-x-10 gap-y-8 mb-8 ${activeWallet ? "" : "lg:grid-cols-2"}`}>
-        {!activeWallet && (
-          <div>
-            {loading ? <div className="border-t border-slate-200 dark:border-slate-800 pt-5 h-56" /> : <PortfolioChart data={data?.portfolioChart ?? []} />}
-          </div>
-        )}
-        <div>
-          {loading ? <div className="border-t border-slate-200 dark:border-slate-800 pt-5 h-56" /> : <NetWorthChart data={data?.netWorthChart ?? []} accountName={activeWallet ? activeWallet.name : null} />}
-        </div>
-      </div>
-
-      {/* Recent Transactions */}
-      {loading ? (
-        <div className="border-t border-slate-200 dark:border-slate-800 pt-5 h-48" />
-      ) : (
-        <RecentTransactions transactions={data?.recentTransactions ?? []} />
-      )}
+      {/* Panels: each names the module it reports on; the grid shows those the workspace has */}
+      <PanelGrid slots={[
+        { id: "cash-flow", module: "transactions", span: "wide",
+          node: loading ? <PanelPlaceholder /> : <IncomeExpenseChart data={data?.monthlyChart ?? []} /> },
+        { id: "spending", module: "transactions", span: "narrow",
+          node: loading ? <PanelPlaceholder /> : <TopCategoriesChart data={data?.topCategories ?? []} groups={data?.topGroups ?? []} /> },
+        // Investments aren't tied to an account, so the portfolio panel leaves when one is chosen
+        ...(activeWallet ? [] : [{ id: "portfolio", module: "investments", span: "half" as const,
+          node: loading ? <PanelPlaceholder className="h-56" /> : <PortfolioChart data={data?.portfolioChart ?? []} /> }]),
+        { id: "net-worth", span: activeWallet ? "full" : "half",
+          node: loading ? <PanelPlaceholder className="h-56" /> : <NetWorthChart data={data?.netWorthChart ?? []} accountName={activeWallet ? activeWallet.name : null} /> },
+        { id: "recent", module: "transactions", span: "full",
+          node: loading ? <PanelPlaceholder className="h-48" /> : <RecentTransactions transactions={data?.recentTransactions ?? []} /> },
+      ]} />
+      </>)}
     </div>
   );
 }

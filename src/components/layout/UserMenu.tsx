@@ -128,7 +128,7 @@ export default function UserMenu() {
                   aria-label={t("menu.forget", { email: a.email })}
                   className="px-2 text-slate-500 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                 >
-                  ✕
+                  <Icon name="close" size={16} />
                 </button>
               </div>
             ))}

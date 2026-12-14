@@ -6,6 +6,7 @@ import RuleDialog, { type RuleTarget } from "@/components/transactions/RuleDialo
 import { normalizePattern, TRANSFER_OPT, type Category, type CategoryRule, type Wallet } from "@/lib/importReview";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
 /**
  * Automatic import rules ("description contains X → category / transfer"), grouped by target.
  * Create, edit the text, move a group to another category, delete.
@@ -146,7 +147,7 @@ export default function RulesManager() {
                 ) : (
                   <span key={r.id} className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200">
                     <button onClick={() => setEditing({ id: r.id, text: r.pattern })} title={t("Edit")} className="pl-3 pr-1.5 py-1 font-mono hover:text-emerald-600">{r.pattern}</button>
-                    <button onClick={() => void remove(r)} title={t("Delete rule")} aria-label={t("Delete rule")} className="pr-2.5 pl-1 py-1 text-slate-500 dark:text-slate-400 hover:text-red-500">✕</button>
+                    <button onClick={() => void remove(r)} title={t("Delete rule")} aria-label={t("Delete rule")} className="pr-2.5 pl-1 py-1 text-slate-500 dark:text-slate-400 hover:text-red-500"><Icon name="close" size={16} /></button>
                   </span>
                 ))}
               </div>

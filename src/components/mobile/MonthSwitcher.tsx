@@ -51,11 +51,11 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
   };
 }
 
-/** ‹ December 2026 › with a "This month" shortcut when looking at another month. */
+/** ‹ December 2026 › with a "This month" shortcut when looking at another month. Shared by the phone feed, the dashboard and the budget. */
 export default function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const { t } = useI18n();
   const isCurrent = month >= currentMonthKey();
-  const arrow = "shrink-0 w-11 h-11 -my-1 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-brand";
+  const arrow = "shrink-0 w-11 h-11 -my-1 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-brand";
 
   // Compact and borderless: ‹ December 2026 ›, left-aligned with the content
   return (
@@ -70,7 +70,7 @@ export default function MonthSwitcher({ month, onChange }: { month: string; onCh
       {/* Beside the switcher, not under it: going back doesn't make the header taller */}
       {!isCurrent && (
         <button type="button" onClick={() => onChange(currentMonthKey())}
-          className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-brand dark:text-brand-lit active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-brand">
+          className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-brand dark:text-brand-lit hover:bg-slate-100 dark:hover:bg-slate-800 active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-brand">
           {t("This month")}
         </button>
       )}

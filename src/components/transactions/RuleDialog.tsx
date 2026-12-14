@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { categoryFits } from "@/lib/categories";
 import BackToClose from "@/components/BackToClose";
@@ -38,12 +38,6 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
   const [pattern, setPattern] = useState(seed.pattern);
   const [target, setTarget] = useState(seed.target ?? "");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const patterns = useMemo(() => splitPatterns(pattern).map(normalizePattern).filter(Boolean), [pattern]);
   const tooShort = patterns.some((p) => p.length < 3);
   const matches = useMemo(() => (rows ?? []).filter((r) => !r.imported && !r.pairId && matchesAny(r.description, patterns)), [rows, patterns]);
@@ -72,11 +66,12 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <BackToClose onClose={onClose} />
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="mm-backdrop absolute inset-0 bg-black/45" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-labelledby="rule-title"
-        className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5">
+        className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto mm-adaptive rounded-t-[20px] sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5"
+        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div>
-          <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">⚡ {t("Create automatic rule")}</h2>
+          <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Create automatic rule")}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Next imports will categorize matching transactions by themselves.")}</p>
         </div>
 

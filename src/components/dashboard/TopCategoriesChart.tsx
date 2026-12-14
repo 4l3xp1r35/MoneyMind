@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
+import Panel from "@/components/ui/Panel";
 
 interface CategoryData {
   name: string;
@@ -40,12 +41,9 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
   const isEmpty = slices.length === 0;
 
   return (
-    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
-          {byGroup ? t("Spending by group") : t("Top spending categories")}
-        </h2>
-        {hasGroups && (
+    <Panel
+      title={byGroup ? t("Spending by group") : t("Top spending categories")}
+      aside={hasGroups && (
           <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5" role="tablist">
             {(["groups", "categories"] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setOpen(null); }}
@@ -54,8 +52,7 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
               </button>
             ))}
           </div>
-        )}
-      </div>
+        )}>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
           {t("No expense data yet")}
@@ -111,6 +108,6 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
           </ul>
         </>
       )}
-    </div>
+    </Panel>
   );
 }

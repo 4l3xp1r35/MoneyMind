@@ -13,6 +13,7 @@ import {
 import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatMoneyCompact } from "@/lib/money";
+import Panel from "@/components/ui/Panel";
 interface DataPoint {
   month: string;
   invested: number;
@@ -31,11 +32,7 @@ export default function PortfolioChart({ data }: Props) {
   const isEmpty = data.every((d) => d.invested === 0);
 
   return (
-    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
-      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mb-1">
-        {t("Capital invested over time")}
-      </h2>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{t("Cumulative net invested from trade history")}</p>
+    <Panel title={t("Capital invested over time")} description={t("Cumulative net invested from trade history")}>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
           {t("No trade history yet")}
@@ -77,6 +74,6 @@ export default function PortfolioChart({ data }: Props) {
           </AreaChart>
         </ResponsiveContainer>
       )}
-    </div>
+    </Panel>
   );
 }

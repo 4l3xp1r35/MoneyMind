@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 import BackToClose from "@/components/BackToClose";
+import Icon from "@/components/Icon";
 
 interface WalletRef { id: string; name: string; icon: string }
 interface TransferView {
@@ -224,11 +225,11 @@ export function TransferModal({ transferId, onClose, onChanged }: { transferId: 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <BackToClose onClose={onClose} />
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none" />
+      <div className="absolute inset-0 bg-black/45 pointer-events-none" />
       <div role="dialog" aria-modal="true" className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">⇄ {t("Transfer")}</h2>
-          <button onClick={onClose} aria-label={t("Close")} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
+          <button onClick={onClose} aria-label={t("Close")} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><Icon name="close" size={16} /></button>
         </div>
         <div className="px-6 py-5">
           <TransferEditor transferId={transferId} onCancel={onClose}

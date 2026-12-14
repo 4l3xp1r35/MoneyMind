@@ -212,6 +212,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
               <th className="pb-3 pr-3 w-8">
                 <input
                   type="checkbox"
+                  aria-label={t("Select all")}
                   checked={allChecked}
                   ref={(el) => { if (el) el.indeterminate = someChecked; }}
                   onChange={toggleAll}
@@ -247,6 +248,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   <td className="py-3 pr-3">
                     <input
                       type="checkbox"
+                      aria-label={t("Select “{name}”", { name: tx.description ?? tx.category?.name ?? "" })}
                       checked={isSelected}
                       onChange={() => toggleOne(tx.id)}
                       className="rounded border-slate-300 dark:border-slate-600 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500 cursor-pointer"

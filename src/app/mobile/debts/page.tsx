@@ -238,7 +238,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-base font-medium text-slate-900 dark:text-slate-100 truncate">{r.description || r.category}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
                     </span>
                     <span className={`text-base font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
                   </button>
@@ -348,7 +348,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           {total > 0 && (
             <>
               <div className="mt-3 h-2.5 rounded-full bg-slate-300/70 dark:bg-slate-700 overflow-hidden">
-                <div className="h-full rounded-full bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full mm-progress bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{t(l.decreasedLabel)} {eur(debt.decreased)} {t("of")} {eur(total)} · {Math.round(progress)}%</p>
             </>
@@ -379,11 +379,11 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
                     aria-label={t("Edit transaction")} className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-300/50 dark:active:bg-slate-700/50">
                     <span className="flex-1 min-w-0">
                       <span className="block text-base text-slate-800 dark:text-slate-200 truncate">{e.description || e.category}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
                     </span>
                     <span className="text-base font-semibold tabular-nums text-slate-800 dark:text-slate-200 shrink-0">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
                   </button>
-                  <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0">✕</button>
+                  <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0"><Icon name="close" size={16} /></button>
                 </div>
               ))}
               {debt.initialAmount > 0 && (
@@ -478,7 +478,7 @@ export default function MobileDebtsPage() {
         </div>
         {total > 0 && (
           <div className="mt-2 h-1.5 rounded-full bg-slate-200/60 dark:bg-slate-800 overflow-hidden">
-            <div className="h-full rounded-full bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
+            <div className="h-full rounded-full mm-progress bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
           </div>
         )}
       </button>
@@ -489,7 +489,7 @@ export default function MobileDebtsPage() {
     <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
       <div className="px-4 pb-4" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 mb-3">{t("nav.debts")}</h1>
-        <dl className="flex gap-8">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
             <dt className="text-sm text-slate-500 dark:text-slate-400">{t("I owe")}</dt>
             <dd className="text-xl font-semibold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</dd>

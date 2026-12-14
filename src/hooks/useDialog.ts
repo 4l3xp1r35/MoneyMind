@@ -76,7 +76,13 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
     stack.push(id);
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const el = ref.current;
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    // Focus moves inside: the dialog itself when it is focusable (tabIndex={-1}), else its first control
+    const focusInside = () => {
+      if (!el) return;
+      if (el.hasAttribute("tabindex")) { el.focus({ preventScroll: true }); return; }
+      el.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+    };
+    if (el && !el.contains(document.activeElement)) focusInside();
 
     if (!listening) { window.addEventListener("popstate", onPopState); listening = true; }
     const entry: Entry = { id, marker: Math.random().toString(36).slice(2), pushed: false, popped: false, navigated: false, close: () => closeRef.current() };
@@ -98,6 +104,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
       if (items.length === 0) { e.preventDefault(); el.focus(); return; }
       const first = items[0], last = items[items.length - 1];
       const active = document.activeElement;
+      if (!el.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
       if (e.shiftKey && (active === first || active === el)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
     };

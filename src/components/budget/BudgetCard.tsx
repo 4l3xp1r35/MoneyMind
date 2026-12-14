@@ -48,9 +48,10 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
         aria-label={`${item.categoryName}, ${tr(statusLabel[item.status])}. ${item.budgetId ? t("Edit budget") : t("Set budget")}`}
         className="flex-1 min-w-0 py-3 text-left rounded-lg hover:bg-slate-100/70 dark:hover:bg-white/[0.04] -mx-2 px-2 transition-colors"
       >
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">{item.categoryName}</span>
-          <span className="text-[15px] tabular-nums shrink-0">
+        {/* Long names keep at least 8rem; when the amounts don't fit beside them they drop to the next line */}
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="flex-1 basis-32 min-w-0 text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">{item.categoryName}</span>
+          <span className="text-[15px] tabular-nums shrink-0 ml-auto">
             <span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
             {item.limit !== null && <span className="text-slate-600 dark:text-slate-400"> / {fmt(item.limit)}</span>}
           </span>
@@ -58,7 +59,7 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
         {item.limit !== null ? (
           <>
             <span className="block h-1 mt-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <span className={`block h-full rounded-full transition-[width] duration-500 ${s.bar}`} style={{ width: `${pct}%` }} />
+              <span className={`block h-full rounded-full mm-progress ${s.bar}`} style={{ width: `${pct}%` }} />
             </span>
             <span className="block mt-1.5 text-[13px] tabular-nums text-slate-600 dark:text-slate-400">
               {item.remaining !== null && item.remaining >= 0 && t("{amount} left", { amount: fmt(item.remaining) })}

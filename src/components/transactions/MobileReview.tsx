@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { haptic } from "@/lib/haptics";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useDialog } from "@/hooks/useDialog";
+import { useDragToClose } from "@/hooks/useDragToClose";
+import { useSheetClose } from "@/hooks/useSheetClose";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -12,6 +16,8 @@ import {
 import { formatMoney } from "@/lib/money";
 import BackToClose from "@/components/BackToClose";
 import { noticeDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
+import { useScrollLock } from "@/hooks/useScrollLock";
 
 /**
  * Mobile review step of the statement import: a bank-app style feed grouped by day,
@@ -81,22 +87,23 @@ const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) 
 // ── small building blocks ───────────────────────────────────────────────────
 
 function BottomSheet({ onClose, title, children, footer }: { onClose: () => void; title?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, []);
+  const titleId = useId();
+  const { closing, close, onAnimationEnd } = useSheetClose(onClose, () => ref.current);
+  const dismiss = () => close();
+  const ref = useDialog(dismiss);
+  const drag = useDragToClose(ref, dismiss);
+  useScrollLock();
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
-      <BackToClose onClose={onClose} />
-      <div role="dialog" aria-modal="true"
-        className="fixed bottom-0 inset-x-0 z-50 max-h-[92dvh] flex flex-col rounded-t-3xl bg-white dark:bg-slate-900 shadow-2xl">
-        <div className="pt-3 pb-1 shrink-0">
-          <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
-          {title && <div className="px-5 pt-3">{title}</div>}
+      <div className="mm-backdrop fixed inset-0 z-40 bg-black/45" data-closing={closing || undefined} onClick={dismiss} aria-hidden />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} tabIndex={-1}
+        data-closing={closing || undefined} onAnimationEnd={onAnimationEnd}
+        className="mm-sheet fixed bottom-0 inset-x-0 z-50 max-h-[92dvh] flex flex-col rounded-t-[20px] bg-white dark:bg-slate-900 shadow-2xl outline-none">
+        <div className="shrink-0">
+          <div aria-hidden {...drag} className="pt-3 pb-2 cursor-grab"><div className="w-9 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" /></div>
+          {title && <div id={titleId} className="px-5 pt-1 pb-1">{title}</div>}
         </div>
-        <div className="flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
         {footer && (
           <div className="shrink-0 px-5 pt-3 border-t border-slate-100 dark:border-slate-800"
             style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>{footer}</div>
@@ -124,7 +131,7 @@ function usePress(onTap: () => void, onLong: () => void) {
     onPointerDown: (e: React.PointerEvent) => {
       fired.current = false; start.current = { x: e.clientX, y: e.clientY };
       clear();
-      timer.current = setTimeout(() => { fired.current = true; navigator.vibrate?.(15); onLong(); }, 450);
+      timer.current = setTimeout(() => { fired.current = true; haptic("tap"); onLong(); }, 450);
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (start.current && (Math.abs(e.clientX - start.current.x) > 8 || Math.abs(e.clientY - start.current.y) > 8)) clear();
@@ -299,7 +306,7 @@ export default function MobileReview(p: MobileReviewProps) {
           <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-4 py-3">
             <span className="text-xl">✅</span>
             <p className="flex-1 text-sm text-emerald-800 dark:text-emerald-300">{t(p.lastBatch === 1 ? "{n} transaction imported · {total} total so far" : "{n} transactions imported · {total} total so far", { n: p.lastBatch, total: p.totalImported })}</p>
-            <button onClick={p.onDismissBatch} aria-label={t("Close")} className="w-10 h-10 -mr-2 rounded-xl text-emerald-700 dark:text-emerald-400 active:bg-emerald-100 dark:active:bg-emerald-900/40">✕</button>
+            <button onClick={p.onDismissBatch} aria-label={t("Close")} className="w-10 h-10 -mr-2 rounded-xl text-emerald-700 dark:text-emerald-400 active:bg-emerald-100 dark:active:bg-emerald-900/40"><Icon name="close" size={16} /></button>
           </div>
         )}
 
@@ -830,7 +837,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
         <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums pr-2">{Math.min(handled + 1, queue.length)} / {queue.length}</p>
       </div>
       <div className="h-1.5 mx-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden shrink-0">
-        <div className="h-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${progress}%` }} />
+        <div className="h-full bg-emerald-500 mm-progress" style={{ width: `${progress}%` }} />
       </div>
 
       {!r ? (

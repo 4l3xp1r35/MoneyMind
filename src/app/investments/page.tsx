@@ -196,7 +196,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
     <div
       ref={backdropRef}
       onClick={(e) => e.target === backdropRef.current && onClose()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45"
     >
       <BackToClose onClose={onClose} />
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
@@ -527,15 +527,16 @@ export default function InvestmentsPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-xl w-fit">
+        <div role="tablist" className="flex gap-1 mb-6 bg-slate-100 dark:bg-slate-800/50 p-1 rounded-xl w-fit">
           {(["portfolio", "trades"] as const).map((tb) => (
             <button
               key={tb}
               onClick={() => setTab(tb)}
-              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-colors capitalize ${
+              role="tab" aria-selected={tab === tb}
+              className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-[color,background-color,box-shadow] duration-150 capitalize ${
                 tab === tb
                   ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               {tb === "portfolio" ? t("Portfolio") : t("Trade History")}
@@ -543,7 +544,7 @@ export default function InvestmentsPage() {
           ))}
         </div>
 
-        {tab === "trades" && <TradesTab />}
+        {tab === "trades" && <div className="mm-page"><TradesTab /></div>}
 
         {tab === "portfolio" && rows.length === 0 ? (
           <div className="py-24 text-center">
@@ -720,7 +721,7 @@ export default function InvestmentsPage() {
                               <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
                             </div>
                             <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full">
-                              <div className="h-1 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: a.color }} />
+                              <div className="h-1 rounded-full mm-progress" style={{ width: `${pct}%`, backgroundColor: a.color }} />
                             </div>
                             <p className="text-xs tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">{fmt(a.value)}</p>
                           </div>
@@ -763,7 +764,7 @@ export default function InvestmentsPage() {
                                 <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
                               </div>
                               <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full">
-                                <div className="h-1 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: a.color }} />
+                                <div className="h-1 rounded-full mm-progress" style={{ width: `${pct}%`, backgroundColor: a.color }} />
                               </div>
                               <p className="text-xs tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">{fmt(a.value)}</p>
                             </div>

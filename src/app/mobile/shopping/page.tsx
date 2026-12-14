@@ -1,5 +1,6 @@
 "use client";
 
+import { haptic } from "@/lib/haptics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barDanger } from "@/components/mobile/MobileNav";
@@ -175,10 +176,10 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
   function row(i: ShoppingItem) {
     return (
       <div key={i.id} className="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl pl-2 pr-4 py-2 min-h-[4.5rem]">
-        <button onClick={() => void update(i.id, { bought: !i.bought })} aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
+        <button onClick={() => { if (!i.bought) haptic("tap"); void update(i.id, { bought: !i.bought }); }} aria-label={i.bought ? t("Mark as not bought") : t("Mark as bought")}
           className="w-12 h-11 shrink-0 flex items-center justify-center rounded-xl active:bg-slate-200/60 dark:active:bg-slate-800">
-          <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center ${i.bought ? "bg-emerald-700 border-emerald-700" : "border-slate-400 dark:border-slate-500"}`}>
-            {i.bought && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+          <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-colors duration-150 ${i.bought ? "bg-emerald-700 border-emerald-700" : "border-slate-400 dark:border-slate-500"}`}>
+            {i.bought && <svg className="mm-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
           </span>
         </button>
         <div className="flex-1 min-w-0 py-1">
@@ -191,7 +192,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           </InlineName>
           {(i.notes || i.price !== null) && (
             <button onClick={() => setEditing(i)} className="block w-full text-left">
-              {i.notes && <span className="block text-sm text-slate-600 dark:text-slate-400 whitespace-pre-line line-clamp-4 break-words">{i.notes}</span>}
+              {i.notes && <span className="text-sm text-slate-600 dark:text-slate-400 whitespace-pre-line line-clamp-4 break-words">{i.notes}</span>}
               {i.price !== null && <span className={`block text-sm font-semibold tabular-nums ${i.bought ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</span>}
             </button>
           )}
@@ -249,15 +250,17 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
             {bought.length > 0 && (
               <div className="pt-4">
                 <div className="flex items-center justify-between px-1 mb-2">
-                  <button onClick={() => setShowBought((v) => !v)} className="h-11 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                    {showBought ? "▾" : "▸"} {t("Bought")} ({bought.length})
+                  <button onClick={() => setShowBought((v) => !v)} aria-expanded={showBought} className="h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-400">
+                    <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                      className={`transition-transform duration-150 motion-reduce:transition-none ${showBought ? "rotate-90" : ""}`}><polyline points="9 6 15 12 9 18" /></svg>
+                    {t("Bought")} ({bought.length})
                   </button>
                   {showBought && (
                     <button onClick={async () => { if ((await confirmDialog(t("Remove the {n} bought items from the list?", { n: bought.length })))) void clearBought(); }}
                       className="h-11 px-3 text-sm font-semibold text-red-700 dark:text-red-400">{t("Clear bought")}</button>
                   )}
                 </div>
-                {showBought && <div className="space-y-2">{bought.map(row)}</div>}
+                {showBought && <div className="mm-reveal space-y-2">{bought.map(row)}</div>}
               </div>
             )}
           </>
@@ -313,7 +316,7 @@ export default function MobileListsPage() {
       hold.current.fired = true;
       setSelecting(true);
       setPicked((p) => new Set(p).add(id));
-      navigator.vibrate?.(10);
+      haptic("tap");
     }, 450);
   }
   function holdCancel() { if (hold.current.timer) { clearTimeout(hold.current.timer); hold.current.timer = null; } }
@@ -442,7 +445,7 @@ export default function MobileListsPage() {
                 )}
                 <span className="text-2xl leading-none w-8 text-center shrink-0" aria-hidden>{l.icon}</span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-base font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">{l.name}</span>
+                  <span className="text-base font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">{l.name}</span>
                   <span className="block text-sm text-slate-500 dark:text-slate-400 tabular-nums">
                     {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
                   </span>

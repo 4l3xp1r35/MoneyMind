@@ -8,13 +8,15 @@ import UserMenu from "@/components/layout/UserMenu";
 import BrandMark from "@/components/layout/BrandMark";
 import { useI18n } from "@/components/I18nProvider";
 
-export { navGroups, navItems, type NavGroup } from "@/components/layout/nav";
-import { navGroups, navItems } from "@/components/layout/nav";
+import { useWorkspace } from "@/components/workspace";
+import { isInModule, moduleHue } from "@/lib/modules";
+import ModuleIcon from "@/components/layout/ModuleIcon";
 
 export default function Sidebar() {
   const pathname = usePathname() ?? "";
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { families } = useWorkspace();
 
   return (
     <>
@@ -42,15 +44,13 @@ export default function Sidebar() {
 
       {/* Modules, grouped */}
       <nav aria-label={t("Sections")} className="flex-1 overflow-y-auto px-2.5 pb-4">
-        {navGroups.map((g) => {
-          const items = navItems.filter((i) => i.group === g.id);
-          if (!items.length) return null;
+        {families.map((g) => {
           return (
             <div key={g.id} className={g.id === "overview" ? "" : "mt-5"}>
               {g.label && <p className="px-2.5 mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{t(g.label)}</p>}
               <ul className="space-y-px">
-                {items.map((item) => {
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                {g.modules.map((item) => {
+                  const active = isInModule(pathname, item);
                   return (
                     <li key={item.href}>
                       <Link
@@ -62,7 +62,7 @@ export default function Sidebar() {
                             : "hover:bg-slate-100/70 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
                         }`}
                       >
-                        <span aria-hidden className={`[&>svg]:w-4 [&>svg]:h-4 ${item.tone}`}>{item.icon}</span>
+                        <span aria-hidden className="[&>svg]:w-4 [&>svg]:h-4" style={{ color: moduleHue(item.id) }}><ModuleIcon id={item.id} /></span>
                         {t(item.label)}
                       </Link>
                     </li>

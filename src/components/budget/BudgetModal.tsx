@@ -113,7 +113,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <BackToClose onClose={onClose} />
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/45" />
       <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>

@@ -1,16 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 type Action = { label: string; run: () => void };
 type Ctx = { set: (a: Action | null) => void };
 
 const BarActionContext = createContext<Ctx | null>(null);
 
-/** Holds the screen's primary action for <MobileNav> (used by <MobileScreen>). */
+/**
+ * Holds the screen's primary action for <MobileNav> (used by <MobileScreen>).
+ * The context value is stable: a new one per render would re-run every <BarAction>'s effect,
+ * which sets the action again, which re-renders the host: an endless render loop.
+ */
 export function useBarActionHost() {
   const [action, setAction] = useState<Action | null>(null);
-  return { action, provider: (children: React.ReactNode) => <BarActionContext.Provider value={{ set: setAction }}>{children}</BarActionContext.Provider> };
+  const ctx = useMemo<Ctx>(() => ({ set: setAction }), []);
+  const provider = useCallback((children: React.ReactNode) => <BarActionContext.Provider value={ctx}>{children}</BarActionContext.Provider>, [ctx]);
+  return { action, provider };
 }
 
 /**

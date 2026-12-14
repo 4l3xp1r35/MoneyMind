@@ -227,8 +227,9 @@ export default function ImportPage() {
   const [addNotice, setAddNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/category").then((r) => r.json()).then((list: Category[]) => { setCategories(list); setCatsLoaded(true); }).catch(() => {});
-    fetch("/api/category-rules").then((r) => r.ok ? r.json() : []).then(setRules).catch(() => {});
+    // A failed request must not become the category list (a 500 body is an object, and .filter on it crashes the page)
+    fetch("/api/category").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((list: Category[]) => { setCategories(Array.isArray(list) ? list : []); setCatsLoaded(true); }).catch(() => {});
+    fetch("/api/category-rules").then((r) => r.ok ? r.json() : []).then((x) => setRules(Array.isArray(x) ? x : [])).catch(() => {});
     fetch("/api/wallets").then((r) => r.ok ? r.json() : { wallets: [] }).then(({ wallets }: { wallets: Wallet[] }) => {
       setWallets(wallets);
       setWalletId((cur) => cur || (wallets.find((w) => w.isDefault) ?? wallets[0])?.id || "");
@@ -1120,7 +1121,7 @@ export default function ImportPage() {
         </div>
 
         <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-          <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${fast.running ? Math.max(pct, 4) : 100}%` }} />
+          <div className="h-full bg-emerald-500 mm-progress" style={{ width: `${fast.running ? Math.max(pct, 4) : 100}%` }} />
         </div>
 
         {/* What was left out, as information */}
@@ -1186,8 +1187,8 @@ export default function ImportPage() {
       {/* Header */}
       {!mobileReview && (
       <div className="flex items-center gap-3 mb-6">
-        <Link href={backHref} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        <Link href={backHref} aria-label={t("Back")} className="w-11 h-11 -ml-3 shrink-0 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
+          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </Link>
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Import")}</h1>
@@ -1619,7 +1620,7 @@ export default function ImportPage() {
             {ruleNotice && (
               <div className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
                 <span className="flex-1">✓ {ruleNotice}</span>
-                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-700 dark:text-emerald-400">✕</button>
+                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-700 dark:text-emerald-400"><Icon name="close" size={16} /></button>
               </div>
             )}
             {showRules && (
@@ -2082,7 +2083,7 @@ export default function ImportPage() {
                             {!r.imported && (
                               <button onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, linkOn: false } : x))}
                                 title={t("Not a transfer — pick a category instead")}
-                                className="shrink-0 px-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-500">✕</button>
+                                className="shrink-0 px-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-500"><Icon name="close" size={16} /></button>
                             )}
                           </div>
                         ) : isManualTransfer(r) ? (() => {
@@ -2105,7 +2106,7 @@ export default function ImportPage() {
                               {!r.imported && (
                                 <button onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, transferTo: undefined, rule: undefined } : x))}
                                   title={t("Not a transfer — pick a category instead")}
-                                  className="shrink-0 px-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-500">✕</button>
+                                  className="shrink-0 px-1 text-xs text-slate-500 dark:text-slate-400 hover:text-red-500"><Icon name="close" size={16} /></button>
                               )}
                             </div>
                           );
@@ -2229,12 +2230,15 @@ export default function ImportPage() {
       {showCatManager && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
       <BackToClose onClose={() => setShowCatManager(false)} />
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setShowCatManager(false)} />
+          <div className="mm-backdrop absolute inset-0 bg-black/45" onClick={() => setShowCatManager(false)} />
           <div role="dialog" aria-modal="true" aria-label={t("Manage categories")}
-            className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-4">
+            className="relative w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto mm-adaptive rounded-t-[20px] sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-4"
+            style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Manage categories")}</h2>
-              <button onClick={() => setShowCatManager(false)} aria-label={t("Close")} className="w-10 h-10 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+              <button onClick={() => setShowCatManager(false)} aria-label={t("Close")} className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
             </div>
             <CategoryManager categories={categories} onChange={(list) => setCategories(list as Category[])} hideNames={["Transfer"]} />
             <p className="text-xs text-slate-500 dark:text-slate-400">{t("A category already used by saved transactions can't be deleted — rename it or change its type instead.")}</p>

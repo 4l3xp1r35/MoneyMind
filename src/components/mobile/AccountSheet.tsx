@@ -79,7 +79,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
                 </button>
                 <button onClick={() => { forgetAccount(a.email); setOthers((o) => o.filter((x) => x.email !== a.email)); }}
                   aria-label={t("menu.forget", { email: a.email })}
-                  className="w-14 shrink-0 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-lg active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400">✕</button>
+                  className="w-14 shrink-0 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 text-lg active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400"><Icon name="close" size={16} /></button>
               </div>
             ))}
             <button onClick={() => switchTo()} className={row}>

@@ -343,7 +343,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
         {total > 0 && (
           <div className="mt-3">
             <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div className={`h-full rounded-full ${owe ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${progress}%` }} />
+              <div className="h-full rounded-full mm-progress bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {t(labels.decreasedLabel)} {eur(debt.decreased)} {t("of")} {eur(total)} · {Math.round(progress)}%

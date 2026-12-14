@@ -222,7 +222,9 @@ The neutral and emerald ramps are Tailwind's `slate-*` and `emerald-*` names re-
 - **Money Out** (money-out / money-out-lit): expense amounts, negative balances and nets, down-trend arrows, the out-series of charts (`--chart-out`), error text and destructive actions. **Money Out Fill** (money-out-fill, red-600) is the background of a confirmed destructive button.
 
 ### Tertiary: module hues
-Each module owns one muted pair, defined as `--mod-<name>` in `globals.css` and exposed as `text-mod-<name>`: the ink shade in light (all measured at 5.3:1 or better on white) and the lit shade in dark (6.7:1 or better on the dark surface). Current pairs: Overview and Settings (graphite), Accounts (steel slate), Transactions (sage), Budget (ochre), Goals (teal), Debts (clay), Investments (lavender, also `--chart-invest`), Vehicles (steel blue), Shopping (mauve).
+Each module owns one muted pair, defined as `--mod-<name>` in `globals.css` and exposed as `text-mod-<name>` (or `moduleHue(id)` from `lib/modules.ts` where the module is data): the ink shade in light (all measured at 5.3:1 or better on white) and the lit shade in dark (6.7:1 or better on the dark surface). Current pairs: Overview and Settings (graphite), Accounts (steel slate), Transactions (sage), Budget (ochre), Goals (teal), Debts (clay), Investments (lavender, also `--chart-invest`), Vehicles (steel blue), Shopping (mauve).
+
+Inside a module, `<ModuleScope>` sets `--module-hue` and `data-module` on the frame, so shared components can say "this module's colour" with `text-module` / `border-module` / `bg-module/10` without knowing which module they are in. Outside any module, `module` falls back to the graphite overview hue.
 
 ### Neutral
 - **Graphite Canvas** (canvas-dark, slate-950): the dark page ground, the mobile bottom bar (90% with blur), the menu sheet.
@@ -277,7 +279,7 @@ Each module owns one muted pair, defined as `--mod-<name>` in `globals.css` and 
 ### Named Rules
 **The Canvas-First Rule.** Content is rows and hairline-divided groups on the canvas. A container (a rounded surface group) appears only where grouping needs one: a day's entries, a menu section, a sheet. Never wrap a single figure, a chart, or a whole page section in a bordered card.
 
-**The Nav Group Rule.** A new domain joins a group in `navGroups` (Overview, Finance, Life, System today; a new family such as Business is a new group) with an entry in `navItems` carrying its `group` and `tone`. It never adds top-level chrome: no new bars, tabs, or header rows. The same grouping drives the sidebar and the mobile menu.
+**The Nav Group Rule.** A new domain joins a family in the module registry (`lib/modules.ts`: Overview, Finance, Life, System today; a new family such as Business is a new entry in `moduleFamilies`) with a module entry carrying its `family` and `workspaces`. It never adds top-level chrome: no new bars, tabs, or header rows. The same grouping drives the sidebar and the mobile menu.
 
 ## Elevation & Depth
 
@@ -331,11 +333,13 @@ Restrained and touch-generous; colour says what the button does, not how importa
 ### Navigation
 - **Sidebar (desktop):** 232px on the surface tone, the "M" mark and wordmark at 15px semibold at the top, grouped items, the account menu at the foot behind a hairline. Group headings are 12px medium in muted ink, sentence case. Items are 32px tall, 13.5px, with a 16px icon in the module's hue; hover takes a faint fill; active takes the raised fill, primary ink and weight 500. Icons are 1.75-stroke line drawings.
 - **Mobile bottom bar:** the same on every phone screen. Fixed, canvas at 90% with backdrop blur and a top hairline. Bottom-left, always: the module switcher (raised surface, 48px tall, the current module's hued icon and an up chevron; on screens without actions it also names the module, as a compact pill, never a full-width slab). Then the screen's actions from three shared styles in `MobileNav.tsx`: `barPrimary` (filled brand, one per screen), `barSecondary` (raised surface, text colour carries meaning), `barDanger` (selection-mode delete). All 48px, one 12px radius. There is no permanent tab bar.
+- **Overlays not built on Sheet** (desktop modals) start with `<BackToClose>`: it makes the overlay a modal dialog (role and name from its heading, focus moved inside and trapped, Escape and Back close, focus returns to the opener). Close buttons use the drawn `close` icon, never a ✕ character.
+- **Touch size:** every control is at least 44px on touch screens. Desktop-density controls (the ⋯ menu, header buttons) keep 36px for a mouse and grow with `[@media(pointer:coarse)]`.
 - **Primary action placement:** a screen's one creating action (New account, New goal, Add holding) is wrapped in `<BarAction>` (`components/mobile/BarAction.tsx`). On the phone it renders in the bottom bar as the filled brand button ("+ Label"), within thumb reach; on desktop it stays in the page header. Secondary actions (Transfer, Reload) stay in the header.
-- **Mobile menu (module switcher):** a bottom sheet sized to its content (max 85dvh), dimmed backdrop, grabber that drags to close. Header: the signed-in account (opens the account sheet), a Settings icon button, close. Below a hairline, the module families from `navGroups` (Overview, Finances, Personal) as compact two-column 48px rows: hued 20px icon and 15px label, no tiles or fills at rest; the active module is a raised white/slate-800 row in semibold. Every module is two taps away. A new module is one more row; a new domain (e.g. business) is one more family heading, never a new bar.
+- **Mobile menu (module switcher):** a bottom sheet sized to its content (max 85dvh), dimmed backdrop, grabber that drags to close. Header: the signed-in account (opens the account sheet), a Settings icon button, close. Below a hairline, the module families of the active workspace (`useWorkspace().families`: Overview, Finances, Personal) as compact two-column 48px rows: hued 20px icon and 15px label, no tiles or fills at rest; the active module is a raised white/slate-800 row in semibold. Every module is two taps away. A new module is one more row; a new domain (e.g. business) is one more family heading, never a new bar.
 
 ### Bottom Sheet (signature)
-The phone's one overlay form. Dimmed backdrop (black 45%), surface panel rising from the bottom with 20px top corners, a 36 by 4px drag handle that drags to close, 18px semibold title, 16px padding and safe-area padding at the foot. It is a modal dialog: named by its title, focus kept inside, Escape closes. Under `.mobile-shell`, desktop centred modals become bottom sheets below 640px, entering over 280ms on a decelerating curve; reduced motion removes the animation.
+The phone's one overlay form. Dimmed backdrop (black 45%), surface panel rising from the bottom with 20px top corners, a 36 by 4px drag handle that drags to close, 18px semibold title, 16px padding and safe-area padding at the foot. It is a modal dialog: named by its title, focus kept inside, Escape closes. It rises from the bottom edge over 240ms and falls back over 180ms (`.mm-sheet`, `useSheetClose`), starting from wherever a drag left it; it unmounts when the exit animation ends. While open the page behind does not scroll (`useScrollLock`, counted for nested sheets) and the panel contains its own overscroll. Every sheet, including the module menu and the import review sheets, uses these same pieces; none carries its own timings. Under `.mobile-shell`, desktop centred modals become bottom sheets below 640px with the same entrance.
 
 ### Lists of things (goals, accounts, lists, debts)
 Hairline rows on the canvas, not cards: an emoji or icon at the left, a 16px semibold title with a 12–14px meta line, the figure right-aligned in tabular ink, and row actions behind one "⋯" `MoreMenu` (never a pencil + trash pair). Summary figures above a list are a bare strip of label-over-value pairs, not a grid of stat tiles. On the phone, `.m-cards` tables follow the same rule (hairline-split rows, no container chrome).
@@ -349,6 +353,32 @@ The phone Transactions screen. Rows sit on the canvas, never in a card per day. 
 ### The "M" Mark
 A graphite rounded tile with an emerald-400 "M" polyline (`BrandMark.tsx`, same drawing as `public/icon.svg`). It stays; it is the one place the lit emerald is used decoratively.
 
+## Modules & Workspaces
+
+The interface is a shell that hosts modules; finance is the first set of them, not the frame. Everything that names, routes, colours or places a module reads one registry.
+
+- **Registry (`src/lib/modules.ts`).** One entry per module: `id`, label key, `family` (Overview, Finances, Personal, System), `workspaces` it belongs to, desktop `href`, phone route and whether the phone screen is `own` (a phone-specific page under `/mobile`) or `shared` (the desktop page inside `<MobileScreen>`). It is plain data so the middleware can read the routes; each module's line glyph sits beside it in `components/layout/ModuleIcon.tsx`. The sidebar, the phone module sheet, the bar switcher, phone routing (`lib/mobileRoutes.ts`), the module scope and the dashboard all derive from it.
+- **Workspaces (`components/workspace.tsx`).** `useWorkspace()` returns the active workspace's kind, modules and families. Today there is one, `personal`, and no provider is mounted. A business workspace is a new `WorkspaceKind`, modules listing it, and a `WorkspaceProvider` near the root; navigation, the dashboard and the bar switcher follow without changes. No switcher UI exists until a second workspace does.
+- **Families, not bars.** A new domain (business operations: inventory, clients, suppliers, invoices, projects, equipment) is a new family heading in the sidebar and the module sheet, never a new navigation bar or tab row.
+- **Frames.** Desktop module routes use `<AppShell>` (`components/layout/AppShell.tsx`: sidebar plus content, module-scoped); a route layout is one line, plus any server guard. The phone has its own frames: `own` screens build their page under `/mobile`, `shared` screens get `<MobileScreen>` (phone type scale, table→card rules, bottom bar). Desktop and phone therefore evolve independently per module: a module can start `shared` and move to `own` without touching its desktop page.
+- **Domain-free primitives (`components/ui`, plus `ConfirmDialog`, `MoreMenu`, `mobile/Sheet`, `mobile/SwipeRow`, `mobile/BarAction`).** They speak in roles, never in finance: `<Panel title description aside>` is a titled region; `<Figure label value note tone>` is a headline number whose `tone` is `positive` / `negative` / `neutral` (money in/out today, stock in/out or paid/overdue tomorrow); `<PanelGrid>` lays panels out on six columns. `<LoadError title onRetry>` is the one failed-load state (what failed, that nothing was lost, Try again; offline worded apart): a failed load never renders as zeros or as an empty state. `MonthSwitcher` is the one month control (phone feed, dashboard, budget). Finance-specific pieces (`TransactionSheet`, `BigAmount`, `CategoryGlyph`, charts) live in their module folders.
+- **Overview pages are lists of panels.** The dashboard passes `<PanelGrid>` a list of slots `{ id, module, span, node }` (`narrow` 2/6, `half` 3/6, `wide` 4/6, `full`). A slot names the module whose data it shows and is dropped when the active workspace lacks that module; cross-module slots (net worth) name none. Any kind of content can be a slot: a chart, a list, a figure strip, a progress list.
+- **Context actions.** The screen owns its actions, not the shell. A screen declares its one creating action with `<BarAction label onClick>`: on the phone it becomes the bar's primary button next to the module switcher, on desktop the header button. Swipe and ⋯ menus carry row actions. So a new module brings its own "New invoice" without the shell knowing invoices exist.
+
+**Adding a module:** routes under `src/app/<module>` with a one-line `<AppShell>` layout (and `/mobile/<module>`, or a `shared` entry in `app/mobile/(sections)`); one registry entry and its glyph in `ModuleIcon`; its `--mod-<id>` hue pair in `:root`, `.dark` and `@theme inline` (see the Module Hue Rule); its `nav.<id>` label in the dictionaries. Nothing else in the shell changes.
+
+## Motion
+
+Motion explains; it never decorates. Tokens and classes live in `src/app/globals.css` under "Motion".
+
+- **Timing:** press 120ms, routine state 160ms, sheets in 240ms, anything leaving 180ms. Exits are quicker than entrances. Nothing waits on a delay.
+- **Easing:** arrivals decelerate (`--ease-out`, cubic-bezier(0.22, 1, 0.36, 1)), departures accelerate (`--ease-in`). No bounce, no elastic, no stagger.
+- **Where things come from:** sheets from the bottom edge (`.mm-sheet`), menus out of their ⋯ button (`.mm-menu`), dialogs settle 8px (`.mm-dialog`, `.mm-adaptive` for sheet-on-phone dialogs), revealed content eases 4px down from its trigger (`.mm-reveal`). Route changes only fade (`.mm-page`, via `app/template.tsx`), so moving between modules never feels slower.
+- **Lists:** a removed row collapses its own height (`.mm-collapse`) so the list closes the gap; a new or restored row fades in where it lands (`.mm-row-in`).
+- **Feedback:** bar buttons give 3% under the thumb (`.mm-press`); a two-way choice has one thumb that slides to the chosen side; progress fills glide 250ms (`.mm-progress`).
+- **Haptics** (`lib/haptics.ts`, touch screens that support it): `tap` when a threshold is crossed (swipe action armed, item ticked, toggle changed), `success` when something is saved, `warning` when something is removed. Never on navigation or scrolling.
+- **Reduced motion:** spatial movement becomes a fade of 160ms or less; the page fade, press scale, progress glide and skeleton pulse stop. Spinners keep turning, because they mean "working".
+
 ## Do's and Don'ts
 
 ### Do:
@@ -357,7 +387,7 @@ A graphite rounded tile with an emerald-400 "M" polyline (`BrandMark.tsx`, same 
 - **Do** colour amounts by direction: money-in green (#0d7a58 / #52c999), money-out red (#b91c1c / #f87171); use red also for errors and destructive actions.
 - **Do** set every amount with tabular figures.
 - **Do** give a new module one muted `--mod-<name>` pair (ink at 5:1 or better on white, lit shade for dark) and use it only on the module's icon and small markers.
-- **Do** add a new domain to a group in `navGroups`, creating a new group for a new family of modules.
+- **Do** add a new domain as a module in `lib/modules.ts`, creating a new family for a new set of modules.
 - **Do** step small sizes up once on phone, use 16px text in every phone input, and keep touch targets at 44px.
 - **Do** support light and dark in every change, with dark as the default.
 - **Do** keep the "M" mark as drawn.

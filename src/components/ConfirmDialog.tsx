@@ -89,11 +89,11 @@ function ConfirmBox({ pending, close }: { pending: Pending; close: (result: bool
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close(false); }}>
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] pointer-events-none" aria-hidden />
+      <div className="mm-backdrop absolute inset-0 bg-slate-900/50 pointer-events-none" aria-hidden />
       <div
         ref={ref} tabIndex={-1}
         role="alertdialog" aria-modal="true" aria-labelledby={pending.title || pending.kind === "confirm" ? "confirm-title" : "confirm-msg"} aria-describedby="confirm-msg"
-        className="relative w-full sm:max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 outline-none"
+        className="mm-adaptive relative w-full sm:max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 outline-none"
       >
         <div className="flex items-start gap-3">
           <span className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${danger ? "bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400" : pending.kind === "confirm" ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`} aria-hidden>

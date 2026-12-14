@@ -6,9 +6,9 @@ import { formatMonth } from "@/components/mobile/MonthSwitcher";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 
-/** DESIGN.md tokens for chart marks: ledger-green-chart (3.7:1 on white, 4.3:1 on slate-900) and outflow-red. */
-const CHART_INCOME = "#059669";
-const CHART_EXPENSES = "#ef4444";
+/** Chart marks for money in/out (globals.css --chart-in / --chart-out, light and dark). */
+const CHART_INCOME = "var(--chart-in)";
+const CHART_EXPENSES = "var(--chart-out)";
 
 export interface MonthPoint {
   key: string;   // "YYYY-MM"

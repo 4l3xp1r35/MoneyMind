@@ -184,6 +184,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
 
       {/* Category */}
       <select
+        aria-label={t("Category")}
         value={filters.categoryId}
         onChange={(e) => set("categoryId", e.target.value)}
         className="py-2 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
@@ -208,7 +209,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
               className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Previous month")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <input type="month" value={filters.month} onChange={(e) => set("month", e.target.value)} className={controlCls} />
+            <input type="month" aria-label={t("Month")} value={filters.month} onChange={(e) => set("month", e.target.value)} className={controlCls} />
             <button type="button" onClick={() => set("month", shiftMonth(filters.month || currentMonth(), 1))}
               className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Next month")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>

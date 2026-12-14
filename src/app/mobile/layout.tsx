@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import OutboxSync from "@/components/mobile/OutboxSync";
+import ModuleScope from "@/components/layout/ModuleScope";
 
 export const metadata: Metadata = {
   title: "MoneyMind",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 
 export default function MobileLayout({ children }: { children: React.ReactNode }) {
   // Standalone full-screen layout — no sidebar, no desktop nav
-  return <><OutboxSync />{children}</>;
+  return <><OutboxSync /><ModuleScope className="contents">{children}</ModuleScope></>;
 }

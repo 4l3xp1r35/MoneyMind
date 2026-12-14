@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { applyTheme, readTheme } from "@/lib/theme";
 interface ReportData {
   currentMonth: { income: number; expenses: number; savings: number; savingsRate: number };
   topCategories: { name: string; amount: number; percentage: number }[];
@@ -31,6 +32,15 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
   const [budget,   setBudget]   = useState<BudgetItem[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [loading,  setLoading]  = useState(true);
+
+  // Paper is white: print in the light theme whatever the screen uses, then restore it
+  useEffect(() => {
+    const before = () => { document.documentElement.classList.remove("dark"); document.documentElement.style.colorScheme = "light"; };
+    const after = () => applyTheme(readTheme());
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => { window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -71,7 +81,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
         </div>
 
         {loading ? (
-          <div className="space-y-4">{Array.from({length:4}).map((_,i)=><div key={i} className="h-24 bg-slate-100 rounded-xl animate-pulse"/>)}</div>
+          <div className="space-y-4">{Array.from({length:4}).map((_,i)=><div key={i} className="h-24 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse"/>)}</div>
         ) : (
           <>
             {/* Summary */}
@@ -81,10 +91,10 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
                 {[
                   { label: "Income",       value: fmt(data?.currentMonth.income    ?? 0), color: "text-emerald-700 dark:text-emerald-400" },
                   { label: "Expenses",     value: fmt(data?.currentMonth.expenses  ?? 0), color: "text-red-700 dark:text-red-400" },
-                  { label: "Net savings",  value: fmt(data?.currentMonth.savings   ?? 0), color: "text-blue-600" },
-                  { label: "Savings rate", value: `${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`, color: "text-indigo-600" },
+                  { label: "Net savings",  value: fmt(data?.currentMonth.savings   ?? 0), color: "text-slate-900 dark:text-slate-100" },
+                  { label: "Savings rate", value: `${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`, color: "text-slate-900 dark:text-slate-100" },
                 ].map((s) => (
-                  <div key={s.label} className="border border-slate-200 rounded-xl px-4 py-3">
+                  <div key={s.label} className="border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3">
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">{t(s.label)}</p>
                     <p className={`text-lg font-semibold ${s.color}`}>{s.value}</p>
                   </div>
@@ -96,18 +106,18 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {(data?.topCategories.length ?? 0) > 0 && (
               <section className="mb-8">
                 <h2 className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">{t("Top Expense Categories")}</h2>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                   {data!.topCategories.map((c, i) => (
                     <div key={c.name} className={`flex items-center justify-between px-4 py-3 ${i < data!.topCategories.length - 1 ? "border-b border-slate-100" : ""}`}>
                       <div className="flex items-center gap-3 flex-1 min-w-0">
                         <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-4">{i + 1}</span>
-                        <span className="text-sm text-slate-700">{c.name}</span>
-                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full mx-2 hidden sm:block">
-                          <div className="h-1.5 bg-red-400 rounded-full" style={{ width: `${c.percentage}%` }} />
+                        <span className="text-sm text-slate-700 dark:text-slate-200">{c.name}</span>
+                        <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full mx-2 hidden sm:block">
+                          <div className="h-1.5 bg-red-400 rounded-full mm-progress" style={{ width: `${c.percentage}%` }} />
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-sm font-semibold text-slate-700">{fmt(c.amount)}</span>
+                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{fmt(c.amount)}</span>
                         <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">{c.percentage}%</span>
                       </div>
                     </div>
@@ -120,10 +130,10 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {budget.filter((b) => b.limit !== null).length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">{t("Budget Overview")}</h2>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                   {budget.filter((b) => b.limit !== null).map((b, i, arr) => (
                     <div key={b.categoryName} className={`flex items-center justify-between px-4 py-3 ${i < arr.length - 1 ? "border-b border-slate-100" : ""}`}>
-                      <span className="text-sm text-slate-700">{b.categoryName}</span>
+                      <span className="text-sm text-slate-700 dark:text-slate-200">{b.categoryName}</span>
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-slate-500 dark:text-slate-400">{fmt(b.spent)} / {fmt(b.limit!)}</span>
                         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.status === "over" ? "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400" : b.status === "warning" ? "bg-amber-100 text-amber-600" : "bg-emerald-100 text-emerald-700 dark:text-emerald-400"}`}>
@@ -140,9 +150,9 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {holdings.length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">{t("Portfolio (")}{holdings.length}{" "}{t("holdings)")}</h2>
-                <div className="border border-slate-200 rounded-xl px-4 py-3 flex justify-between items-center">
-                  <span className="text-sm text-slate-600">{t(holdings.length === 1 ? "{n} asset at cost basis" : "{n} assets at cost basis", { n: holdings.length })}</span>
-                  <span className="text-lg font-semibold text-slate-800">{fmt(portfolioCost)}</span>
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex justify-between items-center">
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{t(holdings.length === 1 ? "{n} asset at cost basis" : "{n} assets at cost basis", { n: holdings.length })}</span>
+                  <span className="text-lg font-semibold text-slate-800 dark:text-slate-100">{fmt(portfolioCost)}</span>
                 </div>
               </section>
             )}
@@ -151,11 +161,11 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {(data?.recentTransactions.length ?? 0) > 0 && (
               <section>
                 <h2 className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">{t("Recent transactions")}</h2>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                   {data!.recentTransactions.map((t, i, arr) => (
                     <div key={t.id} className={`flex items-center justify-between px-4 py-2.5 ${i < arr.length - 1 ? "border-b border-slate-100" : ""}`}>
                       <div className="min-w-0">
-                        <p className="text-sm text-slate-700 truncate">{t.description}</p>
+                        <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{t.description}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{t.category} · {new Date(t.occurredAt).toLocaleDateString(intlLocale())}</p>
                       </div>
                       <span className={`text-sm font-semibold shrink-0 ml-4 ${t.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>

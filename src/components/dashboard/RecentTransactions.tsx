@@ -31,25 +31,25 @@ export default function RecentTransactions({ transactions }: Props) {
         <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
           {t("Recent transactions")}
         </h2>
-        <span className="text-xs text-slate-400">{t("Last 8")}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{t("Last 8")}</span>
       </div>
 
       {transactions.length === 0 ? (
-        <div className="py-10 text-center text-sm text-slate-400">{t("No transactions yet")}</div>
+        <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{t("No transactions yet")}</div>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left border-b border-slate-100 dark:border-slate-800">
-              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Date")}</th>
-              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Description")}</th>
-              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Category")}</th>
-              <th className="pb-2 text-xs font-medium text-slate-500 text-right">{t("Amount")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 dark:text-slate-400 pr-4">{t("Date")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 dark:text-slate-400 pr-4">{t("Description")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 dark:text-slate-400 pr-4">{t("Category")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 dark:text-slate-400 text-right">{t("Amount")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
             {transactions.map((tx) => (
               <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                <td className="py-2.5 pr-4 text-slate-400 text-xs whitespace-nowrap">
+                <td className="py-2.5 pr-4 text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">
                   {formatDate(tx.occurredAt)}
                 </td>
                 <td className="py-2.5 pr-4 text-slate-700 dark:text-slate-300 font-medium truncate max-w-[180px]">

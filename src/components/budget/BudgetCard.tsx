@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import MoreMenu from "@/components/MoreMenu";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -20,11 +21,12 @@ interface Props {
   onDelete: (budgetId: string) => void;
 }
 
+// A budget is a hairline row: the bar and the figure carry the status; colour only when it needs attention
 const statusStyles = {
-  ok:      { bar: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400", badge: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" },
-  warning: { bar: "bg-amber-400",   text: "text-amber-600 dark:text-amber-400",     badge: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300" },
-  over:    { bar: "bg-red-500",     text: "text-red-700 dark:text-red-400",          badge: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" },
-  unset:   { bar: "bg-slate-300 dark:bg-slate-600", text: "text-slate-500", badge: "bg-slate-100 dark:bg-slate-800 text-slate-500" },
+  ok:      { bar: "bg-slate-500 dark:bg-slate-400", text: "text-slate-900 dark:text-slate-100" },
+  warning: { bar: "bg-amber-500",                   text: "text-amber-700 dark:text-amber-400" },
+  over:    { bar: "bg-red-500",                     text: "text-red-700 dark:text-red-400" },
+  unset:   { bar: "bg-slate-300 dark:bg-slate-600", text: "text-slate-900 dark:text-slate-100" },
 };
 
 const statusLabel = { ok: "On track", warning: "Approaching", over: "Over budget", unset: "No limit" };
@@ -39,79 +41,43 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
   const pct = Math.min(item.percentage ?? 0, 100);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4">
-      {/* Header */}
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <p className="font-medium text-slate-800 dark:text-slate-100 text-sm">{item.categoryName}</p>
-          <span className={`inline-block mt-0.5 text-xs px-2 py-0.5 rounded-full font-medium ${s.badge}`}>
-            {tr(statusLabel[item.status])}
+    <li className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={() => onEdit(item)}
+        aria-label={`${item.categoryName}, ${tr(statusLabel[item.status])}. ${item.budgetId ? t("Edit budget") : t("Set budget")}`}
+        className="flex-1 min-w-0 py-3 text-left rounded-lg hover:bg-slate-100/70 dark:hover:bg-white/[0.04] -mx-2 px-2 transition-colors"
+      >
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">{item.categoryName}</span>
+          <span className="text-[15px] tabular-nums shrink-0">
+            <span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
+            {item.limit !== null && <span className="text-slate-600 dark:text-slate-400"> / {fmt(item.limit)}</span>}
           </span>
-        </div>
-        <div className="flex gap-1">
-          <button
-            onClick={() => onEdit(item)}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-            title={item.budgetId ? t("Edit budget") : t("Set budget")}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-            </svg>
-          </button>
-          {item.budgetId && (
-            <button
-              onClick={() => onDelete(item.budgetId!)}
-              className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-              title={t("Remove budget")}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4h6v2" />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-3">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${s.bar}`}
-          style={{ width: `${item.limit ? pct : 0}%` }}
-        />
-      </div>
-
-      {/* Numbers */}
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-500">
-          {t("Spent")}{" "}<span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
         </span>
         {item.limit !== null ? (
-          <span className="text-slate-500">
-            {t("of")}{" "}<span className="font-semibold text-slate-700 dark:text-slate-300">{fmt(item.limit)}</span>
-            {item.remaining !== null && item.remaining >= 0 && (
-              <span className="text-slate-400"> · {t("{amount} left", { amount: fmt(item.remaining) })}</span>
-            )}
-            {item.remaining !== null && item.remaining < 0 && (
-              <span className="text-red-700 dark:text-red-400 font-medium"> · {t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
-            )}
-          </span>
+          <>
+            <span className="block h-1 mt-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+              <span className={`block h-full rounded-full transition-[width] duration-500 ${s.bar}`} style={{ width: `${pct}%` }} />
+            </span>
+            <span className="block mt-1.5 text-[13px] tabular-nums text-slate-600 dark:text-slate-400">
+              {item.remaining !== null && item.remaining >= 0 && t("{amount} left", { amount: fmt(item.remaining) })}
+              {item.remaining !== null && item.remaining < 0 && (
+                <span className="text-red-700 dark:text-red-400">{t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
+              )}
+              {item.status === "warning" && <> · {tr(statusLabel.warning)}</>}
+            </span>
+          </>
         ) : (
-          <button
-            onClick={() => onEdit(item)}
-            className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium"
-          >
-            {t("Set limit →")}
-          </button>
+          <span className="block mt-0.5 text-[13px] text-slate-600 dark:text-slate-400">{t("Set limit →")}</span>
         )}
-      </div>
-
-      {/* Percentage */}
-      {item.percentage !== null && (
-        <p className={`text-xs font-semibold mt-1 text-right ${s.text}`}>
-          {item.percentage.toFixed(0)}%
-        </p>
+      </button>
+      {!item.budgetId ? <span aria-hidden className="w-11 shrink-0" /> : (
+        <MoreMenu label={t("Budget options")} items={[
+          { label: t("Edit budget"), onSelect: () => onEdit(item) },
+          { label: t("Remove budget"), onSelect: () => onDelete(item.budgetId!), danger: true },
+        ]} />
       )}
-    </div>
+    </li>
   );
 }

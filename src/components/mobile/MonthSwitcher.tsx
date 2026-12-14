@@ -55,26 +55,25 @@ export function useMonthSwipe(month: string, onChange: (m: string) => void) {
 export default function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const { t } = useI18n();
   const isCurrent = month >= currentMonthKey();
-  const arrow = "shrink-0 w-11 h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-brand";
+  const arrow = "shrink-0 w-11 h-11 -my-1 flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-brand";
 
+  // Compact and borderless: ‹ December 2026 ›, left-aligned with the content
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center -ml-3">
       <button onClick={() => onChange(shiftMonth(month, -1))} aria-label={t("Previous month")} className={arrow}>
-        <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
       </button>
-      <div className="flex-1 min-w-0 flex items-center justify-center gap-1">
-        <p aria-live="polite" className="text-lg font-semibold text-slate-900 dark:text-slate-100 capitalize truncate">{formatMonth(month)}</p>
-        {/* Beside the title, not under it: going back doesn't make the header taller */}
-        {!isCurrent && (
-          <button type="button" onClick={() => onChange(currentMonthKey())}
-            className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-brand dark:text-brand-lit active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-brand">
-            {t("This month")}
-          </button>
-        )}
-      </div>
+      <p aria-live="polite" className="min-w-0 px-0.5 text-base font-semibold text-slate-900 dark:text-slate-100 capitalize truncate">{formatMonth(month)}</p>
       <button onClick={() => onChange(shiftMonth(month, 1))} disabled={isCurrent} aria-label={t("Next month")} className={arrow}>
-        <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
       </button>
+      {/* Beside the switcher, not under it: going back doesn't make the header taller */}
+      {!isCurrent && (
+        <button type="button" onClick={() => onChange(currentMonthKey())}
+          className="shrink-0 min-h-11 px-2 rounded-xl text-sm font-semibold text-brand dark:text-brand-lit active:bg-slate-200/60 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-brand">
+          {t("This month")}
+        </button>
+      )}
     </div>
   );
 }

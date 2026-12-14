@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { categoryFits } from "@/lib/categories";
+import BackToClose from "@/components/BackToClose";
 import {
   matchesAny, normalizePattern, splitPatterns, TRANSFER_OPT,
   type Category, type CategoryRule, type ReviewRow, type Wallet,
@@ -70,12 +71,13 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <BackToClose onClose={onClose} />
       <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-labelledby="rule-title"
-        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5">
+        className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5">
         <div>
           <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">⚡ {t("Create automatic rule")}</h2>
-          <p className="text-sm text-slate-500 mt-1">{t("Next imports will categorize matching transactions by themselves.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Next imports will categorize matching transactions by themselves.")}</p>
         </div>
 
         {/* IF */}
@@ -87,7 +89,7 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
           <input id="rule-pattern" autoFocus value={pattern} onChange={(e) => setPattern(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") save(); }}
             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p className="text-xs text-slate-400">{t("Keep only the fixed part (e.g. the store name) — remove numbers and dates that change. Several? Separate with commas.")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("Keep only the fixed part (e.g. the store name) — remove numbers and dates that change. Several? Separate with commas.")}</p>
           {tooShort && <p className="text-xs text-amber-600">{t("Too short — use at least 3 letters so it doesn't catch unrelated transactions.")}</p>}
         </div>
 
@@ -127,11 +129,11 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
           {matches.length > 0 && (
             <ul className="space-y-1 max-h-40 overflow-y-auto">
               {matches.slice(0, 8).map((r, k) => (
-                <li key={k} className={`text-xs truncate ${cat && !categoryFits(cat, r.direction) ? "text-slate-400 line-through" : "text-slate-600 dark:text-slate-300"}`}>
+                <li key={k} className={`text-xs truncate ${cat && !categoryFits(cat, r.direction) ? "text-slate-500 line-through" : "text-slate-600 dark:text-slate-300"}`}>
                   {r.direction === "EXPENSE" ? "−" : "+"}{r.amount} € · {highlight(r.description)}
                 </li>
               ))}
-              {matches.length > 8 && <li className="text-xs text-slate-400">{t("…and {n} more", { n: matches.length - 8 })}</li>}
+              {matches.length > 8 && <li className="text-xs text-slate-500 dark:text-slate-400">{t("…and {n} more", { n: matches.length - 8 })}</li>}
             </ul>
           )}
           {cat && fitting.length < matches.length && (

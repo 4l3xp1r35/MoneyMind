@@ -35,7 +35,7 @@ export default function VehicleForm({ initial, submitLabel, onSubmit, onCancel, 
     finally { setSaving(false); }
   }
 
-  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : labelCls;
+  const label = sheet ? "text-sm font-semibold text-slate-500 dark:text-slate-400 mb-1.5 block" : labelCls;
 
   return (
     <form onSubmit={submit} className={sheet ? "space-y-5" : "space-y-4"}>

@@ -48,7 +48,7 @@ export const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slat
 export const inputCls = "px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 export const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50";
 export const ghostCls = "px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50";
-export const labelCls = "block text-xs font-medium text-slate-500 mb-1";
+export const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
 
 /** All odometer points (manual readings + km typed at refuels), oldest first. */
 export function odometerPoints(readings: Reading[], fuel: FuelEntry[]): { t: number; km: number }[] {
@@ -77,9 +77,9 @@ export function kmByMonth(points: { t: number; km: number }[]): Map<string, numb
 export function SafeStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
     <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-      <p className="text-xs text-slate-500 font-medium mb-0.5">{label}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-0.5">{label}</p>
       <p className={`text-lg font-semibold tabular-nums ${accent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
-      {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
+      {sub && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -96,8 +96,8 @@ const TrashIcon = () => (
 /** 40×40 touch-friendly row action, always visible. */
 export function IconButton({ kind, label, onClick, disabled }: { kind: "edit" | "delete"; label: string; onClick: () => void; disabled?: boolean }) {
   const color = kind === "delete"
-    ? "text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 focus-visible:text-red-600"
-    : "text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 focus-visible:text-emerald-600";
+    ? "text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 focus-visible:text-red-600"
+    : "text-slate-500 dark:text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 focus-visible:text-emerald-600";
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label}
       className={`inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-40 ${color}`}>
@@ -156,10 +156,10 @@ export function BulkBar({ t, total, selectedCount, busy, onDeleteSelected, onDel
           <button type="button" onClick={onDeleteSelected} disabled={busy} className={`${danger} bg-red-600 hover:bg-red-700 text-white`}>
             <TrashIcon /> {t("Delete selected")}
           </button>
-          <button type="button" onClick={onClear} disabled={busy} className="min-h-10 px-3 text-sm text-slate-500 hover:underline">{t("Clear selection")}</button>
+          <button type="button" onClick={onClear} disabled={busy} className="min-h-10 px-3 text-sm text-slate-500 dark:text-slate-400 hover:underline">{t("Clear selection")}</button>
         </>
       ) : (
-        <span className="text-xs text-slate-400">{t("Tick rows to delete several at once.")}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{t("Tick rows to delete several at once.")}</span>
       )}
       <button type="button" onClick={onDeleteAll} disabled={busy}
         className={`${danger} ml-auto border border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40`}>
@@ -178,7 +178,7 @@ export function ActionCard({ icon, title, description, children }: { icon: strin
     <div className={`${cardCls} p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4`}>
       <div className="min-w-0">
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{icon} {title}</h2>
-        <p className="text-xs text-slate-400 mt-0.5">{description}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{description}</p>
       </div>
       <div className="flex gap-2 flex-wrap shrink-0">{children}</div>
     </div>
@@ -187,5 +187,5 @@ export function ActionCard({ icon, title, description, children }: { icon: strin
 
 /** Title strip at the top of a list card. */
 export function ListTitle({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{children}</p>;
+  return <p className="text-xs font-medium text-slate-500 dark:text-slate-400 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{children}</p>;
 }

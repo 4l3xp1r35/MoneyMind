@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
+import BackToClose from "@/components/BackToClose";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -111,6 +112,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
+      <BackToClose onClose={onClose} />
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
@@ -118,9 +120,9 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
             <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
               {item.budgetId ? t("Edit Budget") : t("Set Budget")}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">{item.categoryName}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.categoryName}</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors">
+          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -133,7 +135,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
             <button
               type="button"
               onClick={() => switchMode("fixed")}
-              className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-700 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+              className={`flex-1 py-1.5 transition-colors ${mode === "fixed" ? "bg-emerald-700 text-white" : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
             >
               {t("€ Fixed")}
             </button>
@@ -141,7 +143,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               type="button"
               onClick={() => switchMode("percent")}
               disabled={!hasIncome}
-              className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-700 text-white" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+              className={`flex-1 py-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${mode === "percent" ? "bg-emerald-700 text-white" : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               title={!hasIncome ? t("No income recorded this month") : undefined}
             >
               {t("% of Income")}
@@ -150,7 +152,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
 
           {/* Income context */}
           {hasIncome && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {t("Last month's income:")}{" "}<span className="font-medium text-slate-600 dark:text-slate-300">{formatMoney(monthIncome!)}</span>
             </p>
           )}
@@ -176,7 +178,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
                   onChange={(e) => handlePercentChange(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 pr-8 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">%</span>
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 text-sm">%</span>
               </div>
             </div>
           )}
@@ -187,7 +189,7 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
               {mode === "percent" ? t("Calculated limit (€)") : t("Monthly limit (€)")}
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">€</span>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 text-sm">€</span>
               <input
                 ref={mode === "fixed" ? inputRef : undefined}
                 type="number"
@@ -197,11 +199,11 @@ export default function BudgetModal({ open, item, month, onClose, onSaved }: Pro
                 value={amount}
                 onChange={(e) => handleAmountChange(e.target.value)}
                 readOnly={mode === "percent" && !!percent}
-                className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-7 pr-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 ${mode === "percent" && percent ? "text-slate-400 bg-slate-50 dark:bg-slate-800/50" : ""}`}
+                className={`w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-7 pr-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 ${mode === "percent" && percent ? "text-slate-500 bg-slate-50 dark:bg-slate-800/50" : ""}`}
               />
             </div>
             {item.spent > 0 && (
-              <p className="text-xs text-slate-400 mt-1">{t("Already spent €")}{item.spent.toFixed(2)}{" "}{t("this month")}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("Already spent €")}{item.spent.toFixed(2)}{" "}{t("this month")}</p>
             )}
             {mode === "percent" && hasIncome && percent && !isNaN(computedAmount) && (
               <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">

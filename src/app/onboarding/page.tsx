@@ -15,7 +15,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   // ?restart=1 (from Settings → Getting started) reopens the setup even when it's complete
   const restart = (await searchParams).restart === "1";
   const step = await getOnboardingStep(userId);
-  if (!step && !restart) redirect("/dashboard");
+  if (!step && !restart) redirect("/");
 
   const [categories, wallets] = await Promise.all([
     prisma.category.findMany({ where: { userId }, select: { name: true, direction: true } }),

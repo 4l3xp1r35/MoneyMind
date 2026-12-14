@@ -40,10 +40,10 @@ export default function OnboardingWizard({
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{restart ? t("onb.setup") : t("onb.welcome")}</h1>
         <ol className="flex items-center justify-center gap-3 mt-3 text-xs">
           {STEPS.map((s, i) => (
-            <li key={s.id} className={`flex items-center gap-1.5 ${i <= current ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>
+            <li key={s.id} className={`flex items-center gap-1.5 ${i <= current ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500"}`}>
               <span className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold ${i <= current ? "bg-emerald-700 text-white" : "bg-slate-200 dark:bg-slate-800"}`}>{i + 1}</span>
               {t(s.label)}
-              {i < STEPS.length - 1 && <span className="text-slate-300 dark:text-slate-700 ml-1.5">—</span>}
+              {i < STEPS.length - 1 && <span className="text-slate-300 dark:text-slate-400 ml-1.5">—</span>}
             </li>
           ))}
         </ol>
@@ -52,12 +52,12 @@ export default function OnboardingWizard({
       {step === "categories" && <CategoriesStep existing={existingCategories} onDone={() => setStep("accounts")} />}
       {step === "accounts" && <AccountsStep existing={existingAccounts} onDone={() => setStep("import")} />}
       {step === "import" && (
-        <ImportStep onImport={() => goTo("/transactions/import")} onSkip={() => goTo("/dashboard")} />
+        <ImportStep onImport={() => goTo("/transactions/import")} onSkip={() => goTo("/")} />
       )}
 
       {restart && (
         <div className="text-center">
-          <button type="button" onClick={() => goTo("/settings?tab=setup")} className="text-xs text-slate-400 hover:underline">
+          <button type="button" onClick={() => goTo("/settings?tab=setup")} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">
             {t("onb.exit")}
           </button>
         </div>

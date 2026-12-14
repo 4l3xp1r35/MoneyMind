@@ -146,17 +146,19 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 mt-1">
             <button
               onClick={() => setActiveMonth((m) => addMonths(m, -1))}
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+              aria-label={t("Previous month")}
+              className="p-2 -m-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <span className="text-sm text-slate-500 min-w-[130px] text-center">{monthLabel(activeMonth)}</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400 min-w-[130px] text-center">{monthLabel(activeMonth)}</span>
             <button
               onClick={() => setActiveMonth((m) => addMonths(m, 1))}
               disabled={isCurrentMonth}
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              aria-label={t("Next month")}
+              className="p-2 -m-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
             {!isCurrentMonth && (
               <button onClick={() => setActiveMonth(new Date())} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline ml-1">{t("Today")}</button>
@@ -165,7 +167,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
         {wallets.length > 1 && (
-          <label className="relative flex items-center text-sm text-slate-500">
+          <label className="relative flex items-center text-sm text-slate-500 dark:text-slate-400">
             <span className="sr-only">{t("Account")}</span>
             <AllAccountsGlyph size={15} className="pointer-events-none absolute left-2.5 text-slate-500 dark:text-slate-400" />
             <select value={walletId} onChange={(e) => chooseWallet(e.target.value)} aria-label={t("Account")}
@@ -173,7 +175,7 @@ export default function DashboardPage() {
               <option value="">{t("All accounts")}</option>
               {wallets.map((w) => <option key={w.id} value={w.id}>{w.icon} {w.name}</option>)}
             </select>
-            <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-2.5 text-slate-500"><polyline points="6 9 12 15 18 9" /></svg>
+            <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-2.5 text-slate-500 dark:text-slate-400"><polyline points="6 9 12 15 18 9" /></svg>
           </label>
         )}
         <Link
@@ -203,14 +205,12 @@ export default function DashboardPage() {
           ))
         ) : (
           <>
-            <StatCard title={t("Income")}       value={fmt(data?.currentMonth.income    ?? 0)} accent="green"  subtitle="This month" />
-            <StatCard title={t("Expenses")}     value={fmt(data?.currentMonth.expenses  ?? 0)} accent="red"    subtitle="This month" />
+            <StatCard title={t("Income")}       value={fmt(data?.currentMonth.income    ?? 0)} accent="green" />
+            <StatCard title={t("Expenses")}     value={fmt(data?.currentMonth.expenses  ?? 0)} accent="red" />
             <StatCard
               title={t("Net savings")} value={fmt(data?.currentMonth.savings ?? 0)} accent="blue"
-              trend={(data?.currentMonth.savings ?? 0) > 0 ? "up" : (data?.currentMonth.savings ?? 0) < 0 ? "down" : "neutral"}
-              trendLabel="This month"
             />
-            <StatCard title={t("Savings rate")} value={`${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`} accent="purple" subtitle="Of total income" />
+            <StatCard title={t("Savings rate")} value={`${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`} accent="purple" subtitle={t("Of total income")} />
           </>
         )}
       </div>
@@ -230,7 +230,7 @@ export default function DashboardPage() {
                   </svg>
                   {ins.delta > 0 ? "+" : ""}{ins.delta}%
                 </span>
-                <span className="text-xs text-slate-500 tabular-nums">{fmt(ins.previous)} → {fmt(ins.current)}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{fmt(ins.previous)} → {fmt(ins.current)}</span>
               </li>
             ))}
           </ul>
@@ -239,11 +239,11 @@ export default function DashboardPage() {
 
       {/* Portfolio Value Banner */}
       {!loading && !activeWallet && holdings.length > 0 && (
-        <div className="mb-6 border-t border-slate-200 dark:border-slate-800 pt-5 text-slate-900 dark:text-slate-100 flex items-center justify-between">
+        <div className="mb-6 border-t border-slate-200 dark:border-slate-800 pt-5 text-slate-900 dark:text-slate-100 flex items-center gap-16">
           <div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-0.5">{t("Portfolio value")}</p>
             {portfolioValue != null ? (
-              <p className="text-2xl font-semibold tracking-tight tabular-nums">{fmt(portfolioValue)}</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatMoney(portfolioValue, { currency: "USD" })}</p>
             ) : (
               <div className="h-8 w-36 bg-slate-100 dark:bg-slate-800 rounded animate-pulse mt-1" />
             )}
@@ -251,7 +251,7 @@ export default function DashboardPage() {
               {hasPrices ? (
                 <><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse motion-reduce:animate-none" /><p className="text-xs text-slate-500 dark:text-slate-400">{t("Live prices")}</p></>
               ) : (
-                <p className="text-xs text-slate-500">{t("Loading prices…")}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t("Loading prices…")}</p>
               )}
             </div>
           </div>

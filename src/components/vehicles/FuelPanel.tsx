@@ -11,6 +11,7 @@ import {
  ActionCard, ListTitle } from "./shared";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const NEW_CATEGORY = "__new__";
 interface Candidate { id: string; amount: number; date: string; description: string | null; wallet: string | null }
@@ -242,7 +243,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
     <div className="space-y-3">
       <ActionCard icon="⛽" title={t("Refuels")} description={t("Type it in, import the PDF invoice or take a photo of the receipt — values are filled in for you to check.")}>
           <button onClick={() => photoRef.current?.click()} disabled={scanning} className={btnCls}>
-            {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Scan receipt")}`}
+            {scanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : <><Icon name="camera" className="mr-1.5 -mt-0.5" />{t("Scan receipt")}</>}
           </button>
           <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scan(e.target.files?.[0])} />
           <button onClick={() => pdfRef.current?.click()} disabled={scanning} className={ghostCls}>📄 {t("Import invoice (PDF)")}</button>
@@ -261,7 +262,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
         <div className={`${cardCls} p-5 space-y-4 border-emerald-300 dark:border-emerald-800`}>
           <div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Import refuels from Transactions")}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{t("Expenses you already have are linked to this vehicle — they are not duplicated or changed. Then add the liters by hand or with the receipt photo.")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("Expenses you already have are linked to this vehicle — they are not duplicated or changed. Then add the liters by hand or with the receipt photo.")}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -282,12 +283,12 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
           </div>
 
           {candidates === null ? (
-            <p className="text-sm text-slate-400">{t("Loading…")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p>
           ) : candidates.length === 0 ? (
-            <p className="text-sm text-slate-400">{t("No expenses to import in this category (already linked ones are hidden).")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("No expenses to import in this category (already linked ones are hidden).")}</p>
           ) : (
             <div className="rounded-lg border border-slate-200 dark:border-slate-700 max-h-72 overflow-y-auto">
-              <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900">
+              <div className="flex items-center justify-between px-3 py-2 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900">
                 <span>{t("{n} of {total} selected", { n: picked.size, total: candidates.length })}</span>
                 <span className="flex gap-3">
                   <button type="button" onClick={() => setPicked(new Set(candidates.map((c) => c.id)))} className="text-emerald-700 dark:text-emerald-400 hover:underline">{t("Select all")}</button>
@@ -300,8 +301,8 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                     <label className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <input type="checkbox" checked={picked.has(c.id)} className="rounded text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500"
                         onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} />
-                      <span className="w-24 shrink-0 text-slate-500">{dateOnly(c.date)}</span>
-                      <span className="flex-1 min-w-0 truncate text-slate-700 dark:text-slate-200">{c.description || "—"}{c.wallet && <span className="text-slate-400"> · {c.wallet}</span>}</span>
+                      <span className="w-24 shrink-0 text-slate-500 dark:text-slate-400">{dateOnly(c.date)}</span>
+                      <span className="flex-1 min-w-0 truncate text-slate-700 dark:text-slate-200">{c.description || "—"}{c.wallet && <span className="text-slate-500 dark:text-slate-400"> · {c.wallet}</span>}</span>
                       <span className="tabular-nums font-medium text-slate-700 dark:text-slate-200">{eur(c.amount)}</span>
                     </label>
                   </li>
@@ -333,15 +334,15 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
             <div>
               <label htmlFor="fuel-total" className={labelCls}>{t("Total paid (€)")}</label>
               <input id="fuel-total" inputMode="decimal" required value={total} onChange={(e) => setTotal(e.target.value)} placeholder="71,80" className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
-              {perLiter !== null && <p className={`text-xs mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-600" : "text-slate-400"}`}>{eur(perLiter)}/L</p>}
+              {perLiter !== null && <p className={`text-xs mt-1 ${perLiter < 0.5 || perLiter > 4 ? "text-amber-600" : "text-slate-500 dark:text-slate-400"}`}>{eur(perLiter)}/L</p>}
             </div>
             <div>
-              <label htmlFor="fuel-odo" className={labelCls}>{t("Odometer (km)")} <span className="font-normal text-slate-400">{t("(optional)")}</span></label>
+              <label htmlFor="fuel-odo" className={labelCls}>{t("Odometer (km)")} <span className="font-normal text-slate-500 dark:text-slate-400">{t("(optional)")}</span></label>
               <input id="fuel-odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} placeholder={lastKm !== null ? String(lastKm) : "125000"} className={`${inputCls} w-full`} />
               {odoLow && <p className="text-xs mt-1 text-amber-600">{t("Lower than the last reading ({km}).", { km: num(lastKm!, 0) })}</p>}
             </div>
             <div className="col-span-2">
-              <label htmlFor="fuel-station" className={labelCls}>{t("Station")} <span className="font-normal text-slate-400">{t("(optional)")}</span></label>
+              <label htmlFor="fuel-station" className={labelCls}>{t("Station")} <span className="font-normal text-slate-500 dark:text-slate-400">{t("(optional)")}</span></label>
               <input id="fuel-station" value={station} maxLength={80} onChange={(e) => setStation(e.target.value)} placeholder="Galp, BP, Repsol…" className={`${inputCls} w-full ${fromReceipt ? "ring-2 ring-amber-400" : ""}`} />
             </div>
           </div>
@@ -382,11 +383,11 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
         <BulkBar t={t} total={entries.length} selectedCount={sel.selected.size} busy={bulkBusy}
           onDeleteSelected={() => void removeMany([...sel.selected])} onDeleteAll={() => void removeMany("all")} onClear={sel.clear} />
         {entries.length === 0 ? (
-          <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No refuels yet.")}</p>
+          <p className="px-4 py-10 text-sm text-slate-500 dark:text-slate-400 text-center">{t("No refuels yet.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="m-cards w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
+              <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="pl-4 pr-1 py-2 w-8">
                     <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sel.allSelected}
@@ -410,23 +411,23 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                     </td>
                     <td className="m-title px-4 py-2.5 whitespace-nowrap">
                       {dateOnly(f.date)}
-                      {f.source === "receipt" && <span title={t("Read from a receipt")} className="ml-1">📷</span>}
+                      {f.source === "receipt" && <span title={t("Read from a receipt")} className="ml-1 text-slate-500 dark:text-slate-400"><Icon name="camera" size={13} className="-mt-0.5" /></span>}
                       {f.source === "transaction" && <span title={t("Linked from Transactions")} className="ml-1">🔗</span>}
                     </td>
                     <td data-label={t("Total")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">
                       {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-700 dark:text-emerald-400">✓</span>}
                     </td>
-                    <td className="m-full px-4 py-2.5 text-slate-500 max-w-48 truncate" title={f.description ?? undefined}>{f.station ?? f.description ?? "—"}</td>
+                    <td className="m-full px-4 py-2.5 text-slate-500 dark:text-slate-400 max-w-48 truncate" title={f.description ?? undefined}>{f.station ?? f.description ?? "—"}</td>
                     <td data-label={t("Liters")} className="px-4 py-2.5 text-right tabular-nums">
                       {f.liters !== null ? liters(f.liters) : (
                         <button onClick={() => openComplete(f)} className="text-xs font-medium text-amber-600 hover:underline">{t("Add liters")}</button>
                       )}
                     </td>
-                    <td data-label="€/L" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.liters ? eur(f.totalCost / f.liters) : "—"}</td>
+                    <td data-label="€/L" className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">{f.liters ? eur(f.totalCost / f.liters) : "—"}</td>
                     <td className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">
                       {eur(f.totalCost)}{f.transactionId && <span title={t("Already in your transactions")} className="ml-1 text-emerald-700 dark:text-emerald-400">✓</span>}
                     </td>
-                    <td data-label="km" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
+                    <td data-label="km" className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">{f.odometerKm !== null ? num(f.odometerKm, 0) : "—"}</td>
                     <td className="m-actions px-2 py-1 text-right whitespace-nowrap">
                       <IconButton kind="edit" label={t("Edit")} onClick={() => openComplete(f)} />
                       <IconButton kind="delete" label={t("Delete")} onClick={() => void remove(f)} />
@@ -436,7 +437,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                     <tr className="bg-slate-50 dark:bg-slate-800/40">
                       <td colSpan={8} className="px-4 py-3">
                         <form onSubmit={saveComplete} className="space-y-3">
-                          <p className="text-xs text-slate-500">{t("Refuel of {date} · {amount}", { date: dateOnly(f.date), amount: eur(f.totalCost) })}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{t("Refuel of {date} · {amount}", { date: dateOnly(f.date), amount: eur(f.totalCost) })}</p>
                           <div className="flex items-end gap-2 flex-wrap">
                             <div>
                               <label htmlFor="c-lit" className={labelCls}>{t("Liters")}</label>
@@ -450,13 +451,13 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
                               <label htmlFor="c-station" className={labelCls}>{t("Station")}</label>
                               <input id="c-station" value={cStation} maxLength={80} onChange={(e) => setCStation(e.target.value)} className={`${inputCls} w-40`} />
                             </div>
-                            {Number(cLit.replace(",", ".")) > 0 && <span className="text-xs text-slate-400 pb-2.5">{eur(f.totalCost / Number(cLit.replace(",", ".")))}/L</span>}
+                            {Number(cLit.replace(",", ".")) > 0 && <span className="text-xs text-slate-500 dark:text-slate-400 pb-2.5">{eur(f.totalCost / Number(cLit.replace(",", ".")))}/L</span>}
                           </div>
                           {cMsg && <p className={`text-xs ${cMsg.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-600"}`}>{cMsg.text}</p>}
                           <div className="flex gap-2 flex-wrap">
                             <button type="submit" disabled={cSaving || cScanning} className={btnCls}>{cSaving ? t("Saving…") : cFromReceipt ? `✓ ${t("Confirm and save")}` : t("Save")}</button>
                             <button type="button" onClick={() => completePhotoRef.current?.click()} disabled={cScanning} className={ghostCls}>
-                              {cScanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : `📷 ${t("Receipt photo")}`}
+                              {cScanning ? (ocrPct !== null ? t("Reading receipt… {p}%", { p: ocrPct }) : t("Reading receipt…")) : <><Icon name="camera" className="mr-1.5 -mt-0.5" />{t("Receipt photo")}</>}
                             </button>
                             <input ref={completePhotoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void scanForEntry(e.target.files?.[0])} />
                             <button type="button" onClick={() => completePdfRef.current?.click()} disabled={cScanning} className={ghostCls}>📄 {t("Invoice (PDF)")}</button>

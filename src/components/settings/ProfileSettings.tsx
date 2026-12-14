@@ -13,7 +13,7 @@ const inputCls =
   "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4";
 const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50";
-const labelCls = "block text-xs font-medium text-slate-500 mb-1";
+const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
@@ -100,9 +100,9 @@ export default function ProfileSettings() {
           <Segmented<ThemePreference>
             value={theme}
             onChange={setTheme}
-            options={[{ id: "light", label: `☀️ ${t("theme.light")}` }, { id: "dark", label: `🌙 ${t("theme.dark")}` }, { id: "system", label: `💻 ${t("theme.system")}` }]}
+            options={[{ id: "light", label: t("theme.light") }, { id: "dark", label: t("theme.dark") }, { id: "system", label: t("theme.system") }]}
           />
-          <p className="text-xs text-slate-400 mt-1">{t("prefs.themeHint")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("prefs.themeHint")}</p>
         </div>
         <div>
           <p className={labelCls}>{t("menu.language")}</p>
@@ -120,7 +120,7 @@ export default function ProfileSettings() {
         <div>
           <label htmlFor="profile-email" className={labelCls}>{t("profile.email")}</label>
           <input id="profile-email" value={me?.email ?? ""} disabled className={inputCls} />
-          <p className="text-xs text-slate-400 mt-1">{t("profile.emailHint")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("profile.emailHint")}</p>
         </div>
         <div className="flex items-center gap-3">
           <button type="submit" disabled={!me || savingName || name.trim() === (me?.name ?? "")} className={btnCls}>
@@ -134,7 +134,7 @@ export default function ProfileSettings() {
       {me && (
         <form onSubmit={savePassword} className={cardCls}>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("profile.password")}</h2>
-          {!me.hasPassword && <p className="text-xs text-slate-500">{t("profile.noPasswordHint")}</p>}
+          {!me.hasPassword && <p className="text-xs text-slate-500 dark:text-slate-400">{t("profile.noPasswordHint")}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {me.hasPassword && (
               <div>

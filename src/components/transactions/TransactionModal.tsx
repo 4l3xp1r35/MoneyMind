@@ -5,6 +5,8 @@ import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
 import { categoryFits } from "@/lib/categories";
 
 import { useI18n } from "@/components/I18nProvider";
+import BackToClose from "@/components/BackToClose";
+import Icon from "@/components/Icon";
 interface Category {
   id: string;
   name: string;
@@ -171,6 +173,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
+      <BackToClose onClose={onClose} />
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
 
@@ -183,7 +186,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           </h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -204,7 +207,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                     ? d === "INCOME"
                       ? "bg-emerald-700 text-white"
                       : "bg-red-600 text-white"
-                    : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
               >
                 {d === "INCOME" ? t("Income") : t("Expense")}
@@ -283,7 +286,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {filteredTypes.length > 0 && (
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                {t("Type")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
+                {t("Type")}{" "}<span className="text-slate-500 dark:text-slate-400 font-normal">{t("(optional)")}</span>
               </label>
               <select
                 value={form.typeId}
@@ -301,7 +304,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Description */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              {t("Description")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
+              {t("Description")}{" "}<span className="text-slate-500 dark:text-slate-400 font-normal">{t("(optional)")}</span>
             </label>
             <input
               type="text"
@@ -349,7 +352,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Recurrence */}
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              {t("Repeat")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
+              {t("Repeat")}{" "}<span className="text-slate-500 dark:text-slate-400 font-normal">{t("(optional)")}</span>
             </label>
             <div className="flex gap-2 flex-wrap">
               {([["", "Once"], ["WEEKLY", "Weekly"], ["MONTHLY", "Monthly"], ["YEARLY", "Yearly"]] as const).map(([val, label]) => (
@@ -360,7 +363,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     form.recurrence === val
                       ? "bg-emerald-700 border-emerald-500 text-white"
-                      : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
                   {t(label)}
@@ -368,7 +371,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               ))}
             </div>
             {form.recurrence && (
-              <p className="text-xs text-slate-400 mt-1.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
                 {t("A new transaction will be created automatically every")}{" "}{form.recurrence.toLowerCase()}{" "}{t("from the selected date.")}
               </p>
             )}
@@ -383,7 +386,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {/* Invoice PDFs (kept in the user's Google Drive) — needs a saved transaction */}
           {form.id
             ? <AttachmentsPanel transactionId={form.id} />
-            : <p className="text-xs text-slate-400">📎 {t("Save the transaction first to attach its invoice.")}</p>}
+            : <p className="text-xs text-slate-500 dark:text-slate-400"><Icon name="paperclip" size={13} className="mr-1 -mt-0.5" />{t("Save the transaction first to attach its invoice.")}</p>}
 
           {/* Actions */}
           <div className="flex gap-2 pt-1">

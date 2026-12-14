@@ -59,7 +59,7 @@ export default function AccountsStep({
 
   return (
     <>
-      <p className="text-sm text-slate-500 text-center">
+      <p className="text-sm text-slate-500 dark:text-slate-400 text-center">
         {hasExisting ? t("onb.acc.introMore") : t("onb.acc.intro")}
       </p>
 
@@ -84,7 +84,7 @@ export default function AccountsStep({
                 <button
                   type="button"
                   onClick={() => setAccounts(accounts.filter((_, j) => j !== i))}
-                  className="ml-auto text-slate-400 hover:text-red-500 text-sm px-2"
+                  className="ml-auto text-slate-500 dark:text-slate-400 hover:text-red-500 text-sm px-2"
                   aria-label={t("onb.acc.remove", { name: a.name })}
                 >
                   ✕
@@ -136,7 +136,7 @@ export default function AccountsStep({
 
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
-          className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
+          className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
           {hasExisting ? t("onb.acc.skipKeep") : t("onb.acc.skip")}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || accounts.length === 0}

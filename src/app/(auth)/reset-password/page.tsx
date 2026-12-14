@@ -56,14 +56,14 @@ function ResetPasswordForm() {
 
       {!token ? (
         <>
-          <p className="text-sm text-slate-500 mb-6">{t("This reset link is invalid. Please request a new one.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("This reset link is invalid. Please request a new one.")}</p>
           <Link href="/forgot-password" className="text-sm text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
             {t("Request a new link")}
           </Link>
         </>
       ) : done ? (
         <>
-          <p className="text-sm text-slate-500 mb-6">{t("Your password has been updated. You can now sign in with your new password.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Your password has been updated. You can now sign in with your new password.")}</p>
           <Link
             href="/login"
             className="block w-full text-center py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg transition-colors"
@@ -73,7 +73,7 @@ function ResetPasswordForm() {
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-500 mb-6">{t("Choose a new password for your account.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Choose a new password for your account.")}</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

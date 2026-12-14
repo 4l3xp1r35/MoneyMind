@@ -5,7 +5,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import type { CategoryScope } from "@/lib/categories";
 
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog, promptDialog } from "@/components/ConfirmDialog";
 export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null }
 export interface CategoryGroup { id: string; name: string; color: string; categoryIds: string[] }
 
@@ -103,7 +103,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   async function setGroup(c: ManagedCategory, value: string) {
     let groupId: string | null = value || null;
     if (value === NEW_GROUP) {
-      const name = window.prompt(t("Name of the new group (e.g. Home, Car, Leisure):"))?.trim();
+      const name = await promptDialog(t("Name of the new group (e.g. Home, Car, Leisure):"), { confirmLabel: t("Add") });
       if (!name) return;
       const g = await createGroup(name);
       if (!g) return;
@@ -147,15 +147,15 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   }
 
   const SCOPES: { id: CategoryScope; label: string; on: string }[] = [
-    { id: "EXPENSE", label: t("Expense"), on: "bg-red-600 text-white" },
-    { id: "INCOME", label: t("Income"), on: "bg-emerald-700 text-white" },
-    { id: "BOTH", label: t("Both"), on: "bg-indigo-600 text-white" },
+    { id: "EXPENSE", label: t("Expense"), on: "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm" },
+    { id: "INCOME", label: t("Income"), on: "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm" },
+    { id: "BOTH", label: t("Both"), on: "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm" },
   ];
   const scopeSwitch = (value: CategoryScope, change: (d: CategoryScope) => void, label: string) => (
     <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
       {SCOPES.map((sc) => (
         <button key={sc.id} type="button" role="radio" aria-checked={value === sc.id} onClick={() => change(sc.id)}
-          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${value === sc.id ? sc.on : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
+          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${value === sc.id ? sc.on : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"}`}>
           {sc.label}
         </button>
       ))}
@@ -172,22 +172,19 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   return (
     <div className="space-y-4">
       {/* Groups ("master" categories used to sum categories in charts) */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+      <section className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-2">
         <div>
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Groups")}</p>
             {groups.length > 1 && (
-              <button type="button" onClick={() => void autoColors()} className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">
-                🎨 {t("Automatic colours")}
+              <button type="button" onClick={() => void autoColors()} className="px-2 py-1 text-xs rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800">
+                {t("Automatic colours")}
               </button>
             )}
           </div>
-          <p className="text-xs text-slate-400">{t("Put several categories under one group (e.g. Home = Water + Electricity + Rent). The dashboard chart then shows the group total.")}</p>
-          <p className="text-xs text-slate-500 mt-1">
-            {groups.length === 0
-              ? t("1. Write a group name below and press Add. 2. Tick the categories that belong to it.")
-              : t("Tap a group to choose its categories, rename it or change its colour.")}
-          </p>
+          {groups.length === 0 && (
+            <p className="text-[13px] text-slate-600 dark:text-slate-400">{t("Put several categories under one group (e.g. Home = Water + Electricity + Rent). The dashboard chart then shows the group total.")}</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {groups.map((g) => (
@@ -195,12 +192,12 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors ${editingGroup?.id === g.id ? "border-emerald-500" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
               <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
               <span className="text-slate-700 dark:text-slate-200">{g.name}</span>
-              <span className="text-xs text-slate-400">{g.categoryIds.length}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{g.categoryIds.length}</span>
             </button>
           ))}
           <form onSubmit={(e) => { e.preventDefault(); if (newGroupName.trim()) void createGroup(newGroupName.trim()).then((g) => { if (g) { setNewGroupName(""); setEditingGroup(g); } }); }} className="inline-flex items-center gap-1">
             <input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} maxLength={60} placeholder={t("New group…")} aria-label={t("New group…")}
-              className="w-36 px-3 py-1.5 text-sm rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              className="w-36 px-3 py-1.5 text-sm rounded-full border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder-slate-600 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             {newGroupName.trim() && <button type="submit" className="px-3 py-1.5 text-sm font-semibold rounded-full bg-emerald-700 text-white">{t("Add")}</button>}
           </form>
         </div>
@@ -216,13 +213,13 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
             </div>
             <button type="button" onClick={() => void saveGroup(editingGroup)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-700 text-white">{t("Save")}</button>
             <button type="button" onClick={() => void deleteGroup(editingGroup)} className="px-3 py-1.5 text-sm rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">{t("Delete")}</button>
-            <button type="button" onClick={() => setEditingGroup(null)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500">{t("Close")}</button>
+            <button type="button" onClick={() => setEditingGroup(null)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">{t("Close")}</button>
 
             {/* Which categories belong to this group */}
             <div className="w-full pt-2">
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
                 {t("Categories in “{name}”", { name: editingGroup.name || "…" })}
-                <span className="ml-2 text-xs font-normal text-slate-400">{t("tick to add, untick to remove")}</span>
+                <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">{t("tick to add, untick to remove")}</span>
               </p>
               {(() => {
                 const pq = pickSearch.trim().toLocaleLowerCase();
@@ -257,7 +254,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                     {showAllPick ? t("See less") : t("See all ({n})", { n: others.length })}
                   </button>
                 )}
-                {pq && others.length === 0 && <span className="text-sm text-slate-400 py-1.5">{t("No matching categories.")}</span>}
+                {pq && others.length === 0 && <span className="text-sm text-slate-500 dark:text-slate-400 py-1.5">{t("No matching categories.")}</span>}
               </div>
                 </>);
               })()}
@@ -273,7 +270,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
           </div>
         )}
         {groupError && <p className="text-xs text-red-700 dark:text-red-400">{groupError}</p>}
-      </div>
+      </section>
 
       <div className="flex items-center gap-2 flex-wrap">
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("settings.searchCategories")} aria-label={t("settings.searchCategories")}
@@ -281,20 +278,20 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
         <div className="flex gap-1 flex-wrap">
           {([["ALL", t("All"), categories.filter((c) => !hideNames.includes(c.name)).length], ["EXPENSE", t("Expense"), count("EXPENSE")], ["INCOME", t("Income"), count("INCOME")], ["BOTH", t("Both"), count("BOTH")]] as const).map(([id, label, n]) => (
             <button key={id} type="button" onClick={() => setScopeFilter(id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${scopeFilter === id ? "bg-slate-800 text-white border-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+              aria-pressed={scopeFilter === id}
+              className={`px-2.5 py-1.5 text-xs rounded-md transition-colors ${scopeFilter === id ? "bg-slate-200/80 dark:bg-white/[0.08] text-slate-900 dark:text-slate-100 font-semibold" : "font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`}>
               {label} <span className="opacity-60">{n}</span>
             </button>
           ))}
         </div>
       </div>
-      <p className="text-xs text-slate-400">{t("Choose where each category can be used. “Both” works for money in and out (e.g. Refunds, Other).")}</p>
       <div className="divide-y divide-slate-50 dark:divide-slate-800">
-        {shown.length === 0 && <p className="text-sm text-slate-400 py-3">{q ? t("No matching categories.") : t("No categories yet.")}</p>}
+        {shown.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 py-3">{q ? t("No matching categories.") : t("No categories yet.")}</p>}
         {(q || showAll ? shown : shown.slice(0, LIST_LIMIT)).map((c) => (
           <EditableRow key={c.id} label={c.name}
             extra={
               <span className="flex flex-wrap items-center justify-end gap-1.5">
-                <span className="text-xs text-slate-400">{t("Group:")}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{t("Group:")}</span>
                 <select value={c.groupId ?? ""} onChange={(e) => void setGroup(c, e.target.value)} aria-label={t("Group of {name}", { name: c.name })}
                   className="max-w-36 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                   <option value="">{t("No group")}</option>
@@ -316,7 +313,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
         </button>
       )}
       <div className="flex items-center gap-2 flex-wrap pt-1">
-        <span className="text-xs text-slate-500">{t("New category for:")}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{t("New category for:")}</span>
         {scopeSwitch(newScope, setNewScope, t("New category for:"))}
       </div>
       <AddRow onAdd={add} placeholder={t("New category…")} />

@@ -10,8 +10,8 @@ type Sign = "auto" | "always" | "never";
  * `sign: "always"` prefixes + or − (a real minus sign, not a hyphen); "never" prints the absolute value.
  * Cents are always shown: amounts are never rounded for display.
  */
-export function formatMoney(n: number, { sign = "auto" }: { sign?: Sign } = {}): string {
-  const body = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: CURRENCY, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export function formatMoney(n: number, { sign = "auto", currency = CURRENCY }: { sign?: Sign; currency?: string } = {}): string {
+  const body = new Intl.NumberFormat(intlLocale(), { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 })
     .format(Math.abs(n));
   if (sign === "never") return body;
   if (n < 0) return `−${body}`;

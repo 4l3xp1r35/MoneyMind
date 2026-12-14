@@ -8,6 +8,7 @@ import BudgetPie from "@/components/budget/BudgetPie";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { confirmDialog } from "@/components/ConfirmDialog";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -71,6 +72,8 @@ export default function BudgetPage() {
   useEffect(() => { fetchBudgets(); }, [fetchBudgets]);
 
   async function handleDelete(budgetId: string) {
+    const name = items.find((i) => i.budgetId === budgetId)?.categoryName ?? "";
+    if (!(await confirmDialog(t("Remove the {name} budget?", { name })))) return;
     await fetch(`/api/budget?id=${budgetId}`, { method: "DELETE" });
     fetchBudgets();
   }
@@ -92,24 +95,25 @@ export default function BudgetPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Budget Planner")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t("Set monthly limits per category — click the chart to plan")}</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Budget")}</h1>
         </div>
         {/* Month navigator */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5">
           <button
             onClick={() => setMonth(prevMonth(month))}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            aria-label={t("Previous month")}
+            className="w-11 h-11 inline-flex items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 min-w-[140px] text-center">
+          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 min-w-[120px] text-center">
             {monthLabel(month)}
           </span>
           <button
             onClick={() => setMonth(nextMonth(month))}
             disabled={month >= currentMonth()}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            aria-label={t("Next month")}
+            className="w-11 h-11 inline-flex items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
@@ -118,27 +122,27 @@ export default function BudgetPage() {
 
       {/* Summary strip */}
       {!loading && budgeted.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Total Budget")}</p>
-            <p className="text-lg font-semibold text-slate-700 dark:text-slate-200">{fmt(totalLimit)}</p>
+        <div className="flex flex-wrap gap-x-8 gap-y-3 mb-6">
+          <div>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-0.5">{t("Total Budget")}</p>
+            <p className="text-lg font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(totalLimit)}</p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Total Spent")}</p>
-            <p className="text-lg font-semibold text-slate-700 dark:text-slate-200">{fmt(totalSpent)}</p>
+          <div>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-0.5">{t("Spent in budgeted categories")}</p>
+            <p className="text-lg font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(totalSpent)}</p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Remaining")}</p>
-            <p className={`text-lg font-semibold ${totalLimit - totalSpent >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+          <div>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-0.5">{t("Remaining")}</p>
+            <p className={`text-lg font-semibold tabular-nums ${totalLimit - totalSpent >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
               {fmt(totalLimit - totalSpent)}
             </p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Alerts")}</p>
+          <div>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-0.5">{t("Alerts")}</p>
             <p className="text-lg font-semibold">
               {overCount > 0 && <span className="text-red-700 dark:text-red-400">{t("{n} over", { n: overCount })}</span>}
-              {overCount > 0 && warningCount > 0 && <span className="text-slate-400"> · </span>}
-              {warningCount > 0 && <span className="text-amber-500">{t("{n} near the limit", { n: warningCount })}</span>}
+              {overCount > 0 && warningCount > 0 && <span className="text-slate-500 dark:text-slate-400"> · </span>}
+              {warningCount > 0 && <span className="text-amber-700 dark:text-amber-400">{t("{n} near the limit", { n: warningCount })}</span>}
               {overCount === 0 && warningCount === 0 && <span className="text-emerald-700 dark:text-emerald-400">{t("All good")}</span>}
             </p>
           </div>
@@ -152,19 +156,18 @@ export default function BudgetPage() {
 
       {/* Cards grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-36 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+        <div className="max-w-3xl space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-12 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />
           ))}
         </div>
       ) : sorted.length === 0 ? (
         <div className="py-20 text-center">
-          <p className="text-4xl mb-3">📊</p>
-          <p className="text-sm text-slate-500">{t("No expense categories yet.")}</p>
-          <p className="text-xs text-slate-400 mt-1">{t("Add categories from the Transactions page first.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t("No expense categories yet.")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("Add categories from the Transactions page first.")}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <ul className="max-w-3xl mt-2 divide-y divide-slate-200 dark:divide-slate-800">
           {sorted.map((item) => (
             <BudgetCard
               key={item.categoryId}
@@ -173,7 +176,7 @@ export default function BudgetPage() {
               onDelete={handleDelete}
             />
           ))}
-        </div>
+        </ul>
       )}
 
       <BudgetModal

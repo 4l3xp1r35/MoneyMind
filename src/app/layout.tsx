@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import Providers from "@/components/Providers";
@@ -30,6 +30,15 @@ export const metadata: Metadata = {
   },
 };
 
+/** One viewport tag: edge-to-edge under the system bars, and the keyboard resizes the page
+ *  (so bars fixed to the bottom, like the shopping quick-add, stay above it on Android). */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -41,11 +50,10 @@ export default async function RootLayout({
   return (
     <html lang={locale} className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
       <head>
+        {/* System bars match the canvas; the theme script (next line) switches it with the theme */}
+        <meta name="theme-color" content="#0e0f11" />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="apple-touch-icon" href="/icon.svg" />
-        {/* Browser/status bar matches the canvas (the app opens dark) */}
-        <meta name="theme-color" content="#0e0f11" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}

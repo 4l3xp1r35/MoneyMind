@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
 
       {sent ? (
         <>
-          <p className="text-sm text-slate-500 mb-6">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
             {t("If an account exists for")}{" "}<span className="font-medium text-slate-700 dark:text-slate-300">{email}</span>{t(", we've sent a link to reset your password. The link is valid for 1 hour.")}
           </p>
           <Link
@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-500 mb-6">{t("Enter your email and we'll send you a link to reset your password.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Enter your email and we'll send you a link to reset your password.")}</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -82,7 +82,7 @@ export default function ForgotPasswordPage() {
             </button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-slate-500">
+          <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
             {t("Remembered it?")}{" "}
             <Link href="/login" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
               {t("Sign in")}

@@ -10,6 +10,7 @@ import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/dictionaries";
 import { forgetAccount, readKnownAccounts, rememberAccount, type KnownAccount } from "@/lib/knownAccounts";
 import type { ThemePreference } from "@/lib/theme";
 import Sheet from "@/components/mobile/Sheet";
+import Icon, { type IconName } from "@/components/Icon";
 
 function Avatar({ label, size = "md" }: { label: string; size?: "sm" | "md" | "lg" }) {
   const cls = size === "lg" ? "w-14 h-12 text-lg" : size === "sm" ? "w-10 h-10 text-sm" : "w-11 h-11 text-base";
@@ -20,10 +21,10 @@ function Avatar({ label, size = "md" }: { label: string; size?: "sm" | "md" | "l
   );
 }
 
-const THEMES: { id: ThemePreference; icon: string }[] = [
-  { id: "light", icon: "☀️" },
-  { id: "dark", icon: "🌙" },
-  { id: "system", icon: "💻" },
+const THEMES: { id: ThemePreference; icon: IconName }[] = [
+  { id: "light", icon: "sun" },
+  { id: "dark", icon: "moon" },
+  { id: "system", icon: "monitor" },
 ];
 
 /** After signing in again, come back to the phone screens. */
@@ -95,7 +96,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
                 className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-brand text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
-                <span aria-hidden>{th.icon}</span> {t(`theme.${th.id}`)}
+                <Icon name={th.icon} /> {t(`theme.${th.id}`)}
               </button>
             ))}
           </div>
@@ -116,11 +117,11 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-2">
           <Link href="/settings?tab=account" onClick={onClose} className={row}>
-            <span aria-hidden className="w-10 text-center text-lg">👤</span> {t("menu.profile")}
+            <span className="w-10 flex justify-center"><Icon name="user" size={20} /></span> {t("menu.profile")}
           </Link>
-          <Link href="/dashboard" onClick={onClose} className={row}>
-            <span aria-hidden className="w-10 text-center text-lg">🖥️</span> {t("Desktop version")}
-          </Link>
+          <a href="/dashboard?view=desktop" onClick={onClose} className={row}>
+            <span className="w-10 flex justify-center"><Icon name="monitor" size={20} /></span> {t("Desktop version")}
+          </a>
         </div>
 
         <button onClick={() => void clearDeviceData().finally(() => signOut({ callbackUrl: loginUrl() }))}

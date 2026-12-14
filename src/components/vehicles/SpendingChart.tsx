@@ -25,7 +25,7 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
             {series.length === 1 ? t(series[0].key === "charging" ? "Charging cost per month" : "Fuel cost per month") : t("Vehicle costs per month")}
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">{t("Last {n} months · {total} in total", { n: data.length, total: eur(total) })}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("Last {n} months · {total} in total", { n: data.length, total: eur(total) })}</p>
         </div>
         {/* Legend (always shown for 2 series), with each series' total as its direct label */}
         {series.length > 1 && (
@@ -33,7 +33,7 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
             {series.map((s) => (
               <li key={s.key} className={`flex items-center gap-1.5 text-slate-600 dark:text-slate-300 ${s.cls}`}>
                 <span className="w-2.5 h-2.5 rounded-sm bg-[var(--c)]" aria-hidden />
-                {t(s.label)} <span className="text-slate-400 tabular-nums">{eur(data.reduce((n, d) => n + d[s.key], 0))}</span>
+                {t(s.label)} <span className="text-slate-500 dark:text-slate-400 tabular-nums">{eur(data.reduce((n, d) => n + d[s.key], 0))}</span>
               </li>
             ))}
           </ul>
@@ -41,7 +41,7 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
       </div>
 
       {total === 0 ? (
-        <p className="py-12 text-center text-sm text-slate-400">{t("No costs yet")}</p>
+        <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">{t("No costs yet")}</p>
       ) : (
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -63,7 +63,7 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
                           {t(s.label)}: <span className="tabular-nums font-medium">{eur(row[s.key])}</span>
                         </p>
                       ))}
-                      {series.length > 1 && <p className="mt-1 text-slate-500">{t("Total")}: <span className="tabular-nums font-semibold">{eur(row.charging + row.fuel)}</span></p>}
+                      {series.length > 1 && <p className="mt-1 text-slate-500 dark:text-slate-400">{t("Total")}: <span className="tabular-nums font-semibold">{eur(row.charging + row.fuel)}</span></p>}
                     </div>
                   );
                 }}

@@ -111,7 +111,7 @@ export default function RulesManager() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">⚡ {t("Automatic rules")}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">{t("When importing statements, a transaction whose description contains the text gets that category (or becomes a transfer).")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("When importing statements, a transaction whose description contains the text gets that category (or becomes a transfer).")}</p>
         </div>
         <button onClick={() => setCreating(true)} className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950">+ {t("New rule")}</button>
       </div>
@@ -121,17 +121,17 @@ export default function RulesManager() {
 
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
 
-      {rules === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : groups.length === 0 ? (
-        <p className="text-sm text-slate-400 py-6 text-center">{search ? t("No matching rules.") : t("No rules yet. Create one here or while importing a statement.")}</p>
+      {rules === null ? <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : groups.length === 0 ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">{search ? t("No matching rules.") : t("No rules yet. Create one here or while importing a statement.")}</p>
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {groups.map((g) => (
             <div key={g.key} className="py-3 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className={`text-sm font-semibold ${g.tone}`}>{g.label}</span>
-                <span className="text-xs text-slate-400">{t(g.rules.length === 1 ? "{n} rule" : "{n} rules", { n: g.rules.length })}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{t(g.rules.length === 1 ? "{n} rule" : "{n} rules", { n: g.rules.length })}</span>
                 <span className="flex-1" />
-                <span className="text-xs text-slate-400">{t("Move to")}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{t("Move to")}</span>
                 {targetSelect(g.target, (v) => { if (v !== g.target) void moveGroup(g.rules, v); })}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -141,12 +141,12 @@ export default function RulesManager() {
                       onKeyDown={(e) => { if (e.key === "Enter") void saveText(); if (e.key === "Escape") setEditing(null); }}
                       className="w-48 px-2 py-1 text-sm font-mono rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                     <button onClick={() => void saveText()} className="px-2 py-1 text-xs font-semibold rounded-lg bg-emerald-700 text-white">{t("Save")}</button>
-                    <button onClick={() => setEditing(null)} className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500">{t("Cancel")}</button>
+                    <button onClick={() => setEditing(null)} className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">{t("Cancel")}</button>
                   </span>
                 ) : (
                   <span key={r.id} className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200">
                     <button onClick={() => setEditing({ id: r.id, text: r.pattern })} title={t("Edit")} className="pl-3 pr-1.5 py-1 font-mono hover:text-emerald-600">{r.pattern}</button>
-                    <button onClick={() => void remove(r)} title={t("Delete rule")} aria-label={t("Delete rule")} className="pr-2.5 pl-1 py-1 text-slate-400 hover:text-red-500">✕</button>
+                    <button onClick={() => void remove(r)} title={t("Delete rule")} aria-label={t("Delete rule")} className="pr-2.5 pl-1 py-1 text-slate-500 dark:text-slate-400 hover:text-red-500">✕</button>
                   </span>
                 ))}
               </div>

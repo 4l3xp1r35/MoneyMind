@@ -7,6 +7,9 @@ import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
+import BackToClose from "@/components/BackToClose";
+import BarAction from "@/components/mobile/BarAction";
+import MoreMenu from "@/components/MoreMenu";
 interface Wallet {
   id: string;
   name: string;
@@ -61,16 +64,7 @@ export default function WalletsPage() {
   const [txLoading, setTxLoading]   = useState(false);
   const [hideTransfers, setHideTransfers] = useState(false);
   const [reloadKey, setReloadKey]   = useState(0);
-  const [menuId, setMenuId]         = useState<string | null>(null);   // account whose ⋯ menu is open
   const [deleteTxWallet, setDeleteTxWallet] = useState<Wallet | null>(null);
-
-  // Close the ⋯ menu on any outside click
-  useEffect(() => {
-    if (!menuId) return;
-    const close = () => setMenuId(null);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [menuId]);
 
   useEffect(() => {
     if (!selectedId && wallets.length > 0) {
@@ -121,12 +115,12 @@ export default function WalletsPage() {
     } finally { setSaving(false); }
   }
 
-  async function handleDeleteTx(t: Tx) {
-    const msg = t.isTransfer
-      ? "Delete this transfer? Both sides (in both accounts) will be removed."
-      : "Delete this transaction?";
+  async function handleDeleteTx(tx: Tx) {
+    const msg = tx.isTransfer
+      ? t("Delete this transfer? Both sides (in both accounts) will be removed.")
+      : t("Delete this transaction?");
     if (!(await confirmDialog(msg))) return;
-    await fetch(`/api/transactions/${t.id}`, { method: "DELETE" });
+    await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
     fetchWallets();
     setReloadKey(k => k + 1);
   }
@@ -155,7 +149,7 @@ export default function WalletsPage() {
       setShowTransfer(false); setFromId(""); setToId(""); setTAmount(""); setTDesc("");
       fetchWallets();
     } catch (err) {
-      setTError(err instanceof Error ? err.message : "Failed");
+      setTError(err instanceof Error ? err.message : t("Failed"));
     } finally { setTransferring(false); }
   }
 
@@ -167,7 +161,6 @@ export default function WalletsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Accounts")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t("Manage your accounts and transfers")}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -179,158 +172,119 @@ export default function WalletsPage() {
             </svg>
             {t("Transfer")}
           </button>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            {t("New Account")}
-          </button>
+          <BarAction label={t("New Account")} onClick={() => setShowCreate(true)}>
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              {t("New Account")}
+            </button>
+          </BarAction>
         </div>
       </div>
 
       {/* Total */}
       {!loading && wallets.length > 0 && (
-        <div className="mb-6 px-1">
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-0.5">{t("Total balance")}</p>
+        <div className="mb-6">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-0.5">{t("Total balance")}</p>
           <p className="text-3xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{fmt(totalBalance)}</p>
-          <p className="text-xs text-slate-500 mt-1">{t(wallets.length === 1 ? "{n} account" : "{n} accounts", { n: wallets.length })}</p>
+          <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-1">{t(wallets.length === 1 ? "{n} account" : "{n} accounts", { n: wallets.length })}</p>
         </div>
       )}
 
       {/* Wallet cards */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[1,2].map(i => <div key={i} className="h-32 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
+        <div className="max-w-2xl space-y-2">
+          {[1,2].map(i => <div key={i} className="h-14 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <ul className="max-w-2xl divide-y divide-slate-200 dark:divide-slate-800">
           {wallets.map((w) => (
-            <div key={w.id} onClick={() => setSelectedId(w.id)}
-              className={`bg-white dark:bg-slate-900 rounded-xl border p-5 cursor-pointer transition-colors ${selectedId === w.id ? "border-emerald-500 ring-1 ring-emerald-500" : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"}`}>
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ backgroundColor: w.color + "22" }}>
-                    {w.icon}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{w.name}</p>
-                    {w.isDefault && (
-                      <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{t("Default")}</span>
-                    )}
-                  </div>
-                </div>
-                <div className="relative">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setMenuId(menuId === w.id ? null : w.id); }}
-                    className="p-1 -m-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    aria-label={t("Account options")}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
-                  </button>
-                  {menuId === w.id && (
-                    <div onClick={(e) => e.stopPropagation()}
-                      className="absolute right-0 top-7 z-20 w-52 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
-                      <button
-                        onClick={() => { setMenuId(null); setDeleteTxWallet(w); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                        {t("Delete transactions…")}
-                      </button>
-                      {!w.isDefault && (
-                        <button
-                          onClick={() => { setMenuId(null); handleDelete(w.id); }}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                          {t("Delete account")}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <p className={`text-2xl font-semibold ${w.balance >= 0 ? "text-slate-800 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>
-                {fmt(w.balance)}
-              </p>
-              <div className="mt-3 h-1 rounded-full bg-slate-100 dark:bg-slate-800">
-                <div className="h-1 rounded-full" style={{ backgroundColor: w.color, width: `${Math.min(100, Math.max(0, (w.balance / (totalBalance || 1)) * 100))}%` }} />
-              </div>
-            </div>
+            <li key={w.id} className={`flex items-center gap-1 -mx-2 px-2 rounded-lg transition-colors ${selectedId === w.id ? "bg-slate-200/70 dark:bg-white/[0.07]" : "hover:bg-slate-100 dark:hover:bg-white/[0.04]"}`}>
+              <button type="button" onClick={() => setSelectedId(w.id)} aria-pressed={selectedId === w.id}
+                className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left">
+                <span className="w-7 flex items-center justify-center text-lg shrink-0" aria-hidden>{w.icon}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{w.name}</span>
+                  {w.isDefault && <span className="block text-[13px] text-slate-600 dark:text-slate-400">{t("Default")}</span>}
+                </span>
+                <span className={`text-base font-semibold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{fmt(w.balance)}</span>
+              </button>
+              <MoreMenu label={t("Account options")} items={[
+                { label: t("Delete transactions…"), onSelect: () => setDeleteTxWallet(w), danger: true },
+                ...(w.isDefault ? [] : [{ label: t("Delete account"), onSelect: () => handleDelete(w.id), danger: true }]),
+              ]} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {/* Transactions of selected account */}
       {selectedWallet && (
-        <div className="mt-6 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {selectedWallet.icon} {selectedWallet.name}{" "}{t("— Transactions")}
+        <section className="mt-8 max-w-2xl">
+          <div className="pb-2 flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {selectedWallet.name}{" "}{t("— Transactions")}
             </h2>
-            <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
+            <label className="flex items-center gap-2 min-h-11 text-[13px] text-slate-600 dark:text-slate-400 cursor-pointer select-none shrink-0">
               <input type="checkbox" checked={hideTransfers} onChange={(e) => setHideTransfers(e.target.checked)}
                 className="rounded border-slate-300 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500" />
               {t("Hide transfers")}
             </label>
           </div>
           {txLoading ? (
-            <div className="p-5 text-sm text-slate-400">{t("Loading…")}</div>
+            <div className="py-4 text-sm text-slate-600 dark:text-slate-400">{t("Loading…")}</div>
           ) : txs.length === 0 ? (
-            <div className="p-5 text-sm text-slate-400">{t("No transactions in this account.")}</div>
+            <div className="py-4 text-sm text-slate-600 dark:text-slate-400">{t("No transactions in this account.")}</div>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
               {txs.map(tx => {
                 const isOut = tx.direction === "EXPENSE";
                 const amountColor = tx.isTransfer
-                  ? "text-indigo-500"
-                  : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
+                  ? "text-slate-500 dark:text-slate-400"
+                  : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100";
                 const title = tx.isTransfer && tx.transferPeer
-                  ? `${isOut ? "→" : "←"} ${tx.transferPeer.icon} ${tx.transferPeer.name}`
+                  ? `${isOut ? "→" : "←"} ${tx.transferPeer.name}`
                   : tx.description || tx.category.name;
                 return (
-                  <li key={tx.id} className="group flex items-center justify-between gap-3 px-5 py-3">
+                  <li key={tx.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <p className="text-sm text-slate-800 dark:text-slate-100 truncate">
-                        {tx.isTransfer && (
-                          <span className="mr-2 inline-block px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 font-medium">{t("⇄ Transfer")}</span>
-                        )}
+                      <p className="text-sm text-slate-900 dark:text-slate-100 truncate">
                         {title}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-[13px] text-slate-600 dark:text-slate-400 truncate">
+                        {tx.isTransfer && <span>{t("Transfer")} · </span>}
                         {tx.isTransfer ? (tx.description ?? "") : tx.category.name} · {new Date(tx.occurredAt).toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", year: "numeric" })}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-sm font-semibold ${amountColor}`}>
-                        {isOut ? "-" : "+"}{fmt(Math.abs(tx.amount))}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className={`text-sm font-semibold tabular-nums ${amountColor}`}>
+                        {isOut ? "−" : "+"}{fmt(Math.abs(tx.amount))}
                       </span>
-                      <button onClick={() => handleDeleteTx(tx)} title={t("Delete")}
-                        className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                        </svg>
-                      </button>
+                      <MoreMenu label={t("Transaction options")} items={[
+                        { label: t(tx.isTransfer ? "Delete transfer" : "Delete"), onSelect: () => handleDeleteTx(tx), danger: true },
+                      ]} />
                     </div>
                   </li>
                 );
               })}
             </ul>
           )}
-        </div>
+        </section>
       )}
 
       {/* Create modal */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowCreate(false)}>
+      <BackToClose onClose={() => setShowCreate(false)} />
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("New Account")}</h2>
-              <button onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setShowCreate(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-600">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -381,11 +335,12 @@ export default function WalletsPage() {
       {/* Transfer modal */}
       {showTransfer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowTransfer(false)}>
+      <BackToClose onClose={() => setShowTransfer(false)} />
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Transfer Between Accounts")}</h2>
-              <button onClick={() => setShowTransfer(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setShowTransfer(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-600">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>

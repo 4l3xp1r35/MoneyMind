@@ -21,9 +21,9 @@ function LoginForm() {
   // Already logged in → go where they came from (or dashboard)
   useEffect(() => {
     if (status === "authenticated") {
-      const raw = searchParams.get("callbackUrl") ?? "/dashboard";
+      const raw = searchParams.get("callbackUrl") ?? "/";
       // Prevent redirect loops: only allow relative paths that aren't the login page
-      let callbackUrl = "/dashboard";
+      let callbackUrl = "/";
       try {
         const parsed = new URL(raw, window.location.origin);
         if (parsed.origin === window.location.origin && !parsed.pathname.startsWith("/login") && !parsed.pathname.startsWith("/api/auth")) {
@@ -39,7 +39,7 @@ function LoginForm() {
   }, [status, router, searchParams]);
 
   function getSafeCallbackUrl() {
-    const raw = searchParams.get("callbackUrl") ?? "/dashboard";
+    const raw = searchParams.get("callbackUrl") ?? "/";
     try {
       const parsed = new URL(raw, window.location.origin);
       if (parsed.origin === window.location.origin && !parsed.pathname.startsWith("/login") && !parsed.pathname.startsWith("/api/auth")) {
@@ -50,7 +50,7 @@ function LoginForm() {
         return raw;
       }
     }
-    return "/dashboard";
+    return "/";
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -84,7 +84,7 @@ function LoginForm() {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-8">
       <h1 className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-1">{t("Welcome back")}</h1>
-      <p className="text-sm text-slate-500 mb-6">{t("Sign in to your account")}</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Sign in to your account")}</p>
 
       {/* GitHub OAuth */}
       <button
@@ -101,7 +101,7 @@ function LoginForm() {
 
       <div className="flex items-center gap-3 mb-5">
         <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
-        <span className="text-xs text-slate-400">{t("or")}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{t("or")}</span>
         <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
       </div>
 
@@ -156,7 +156,7 @@ function LoginForm() {
         </button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-slate-500">
+      <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
         {t("Don't have an account?")}{" "}
         <Link href="/register" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
           {t("Create one")}

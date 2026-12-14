@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/I18nProvider";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
 interface DriveStatus { configured: boolean; connected: boolean; email: string | null }
 
 /** Settings → Integrations: connect / disconnect the user's Google Drive (where invoice PDFs are kept). */
@@ -39,14 +40,14 @@ export default function IntegrationsSettings() {
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
         <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xl shrink-0">📁</span>
+          <span className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-slate-600 dark:text-slate-300"><Icon name="folder" size={20} /></span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Google Drive</p>
-            <p className="text-xs text-slate-500 mt-0.5">{t("Attach invoice PDFs to transactions. Files are kept in your own Drive, in the folder “MoneyMind - Faturas”; MoneyMind only stores a link and can only see the files it created.")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("Attach invoice PDFs to transactions. Files are kept in your own Drive, in the folder “MoneyMind - Faturas”; MoneyMind only stores a link and can only see the files it created.")}</p>
           </div>
         </div>
 
-        {drive === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : !drive.configured ? (
+        {drive === null ? <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : !drive.configured ? (
           <p className="text-sm text-amber-600 dark:text-amber-400">{t("Not set up on this server yet: it needs GOOGLE_DRIVE_CLIENT_ID and GOOGLE_DRIVE_CLIENT_SECRET (a Google Cloud OAuth client).")}</p>
         ) : drive.connected ? (
           <div className="flex items-center justify-between gap-3 flex-wrap">

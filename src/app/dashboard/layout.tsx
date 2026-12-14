@@ -10,7 +10,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (session?.user?.id && (await getOnboardingStep(session.user.id))) redirect("/onboarding");
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex flex-col md:flex-row min-h-dvh bg-slate-50 dark:bg-slate-950">
       <Sidebar />
       <main className="flex-1 overflow-auto">
         {children}

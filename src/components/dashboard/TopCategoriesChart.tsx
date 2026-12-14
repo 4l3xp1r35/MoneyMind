@@ -57,7 +57,7 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
         )}
       </div>
       {isEmpty ? (
-        <div className="h-52 flex items-center justify-center text-sm text-slate-400">
+        <div className="h-52 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
           {t("No expense data yet")}
         </div>
       ) : (
@@ -88,11 +88,11 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
                       <span className={`truncate ${item.isGroup ? "font-semibold text-slate-700 dark:text-slate-200" : "text-slate-600 dark:text-slate-400"}`}>{item.name}</span>
-                      {expandable && <span className="text-slate-400">{isOpen ? "▾" : "▸"}</span>}
+                      {expandable && <span className="text-slate-500 dark:text-slate-400">{isOpen ? "▾" : "▸"}</span>}
                     </span>
                     <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400 shrink-0">
                       <span className="tabular-nums">{formatMoney(item.amount)}</span>
-                      <span className="text-slate-400 w-8 text-right">{item.percentage}%</span>
+                      <span className="text-slate-500 dark:text-slate-400 w-8 text-right">{item.percentage}%</span>
                     </span>
                   </button>
                   {isOpen && item.children && (

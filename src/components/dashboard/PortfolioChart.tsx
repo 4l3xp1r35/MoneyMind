@@ -35,9 +35,9 @@ export default function PortfolioChart({ data }: Props) {
       <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mb-1">
         {t("Capital invested over time")}
       </h2>
-      <p className="text-xs text-slate-400 mb-4">{t("Cumulative net invested from trade history")}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{t("Cumulative net invested from trade history")}</p>
       {isEmpty ? (
-        <div className="h-52 flex items-center justify-center text-sm text-slate-400">
+        <div className="h-52 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
           {t("No trade history yet")}
         </div>
       ) : (

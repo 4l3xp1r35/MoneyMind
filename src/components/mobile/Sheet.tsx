@@ -22,7 +22,7 @@ export default function Sheet({ onClose, title, label, children }: { onClose: ()
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : label}
         tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-[20px] px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
+        className="fixed bottom-0 left-0 right-0 z-50 max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-[20px] px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
         style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
       >
         <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-9 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" /></div>

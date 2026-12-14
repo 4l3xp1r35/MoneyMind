@@ -12,6 +12,7 @@ import CategoryManager from "@/components/settings/CategoryManager";
 import RulesManager from "@/components/settings/RulesManager";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { useI18n } from "@/components/I18nProvider";
+import BackToClose from "@/components/BackToClose";
 
 interface ConnectedPlatform {
   id: string;
@@ -139,20 +140,20 @@ function SettingsContent() {
 
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-3xl mx-auto">
-      <div className="mb-7">
+      <div className="mb-5">
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("settings.title")}</h1>
-        <p className="text-sm text-slate-500 mt-0.5">{t("settings.subtitle")}</p>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 mb-6 w-fit max-w-full overflow-x-auto">
+      {/* Sections: every one visible (they wrap on a phone instead of hiding off-screen) */}
+      <nav aria-label={t("settings.title")} className="flex flex-wrap gap-x-1 gap-y-1 mb-6 pb-3 border-b border-slate-200 dark:border-slate-800">
         {TABS.map((tb) => (
-          <button key={tb} onClick={() => setTab(tb)}
-            className={`px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}>
+          <button key={tb} onClick={() => setTab(tb)} aria-current={tab === tb ? "page" : undefined}
+            className={`px-3 min-h-10 text-sm rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-slate-200/80 dark:bg-white/[0.08] text-slate-900 dark:text-slate-100 font-semibold" : "font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`}>
             {t(`settings.tab.${tb}`)}
           </button>
         ))}
-      </div>
+      </nav>
 
       {tab === "setup" && <SetupChecklist />}
 
@@ -164,7 +165,7 @@ function SettingsContent() {
       )}
 
       {tab === "categories" && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+        <div>
           <CategoryManager categories={categories} onChange={setCategories} hideNames={["Transfer"]} />
         </div>
       )}
@@ -174,11 +175,11 @@ function SettingsContent() {
       {tab === "integrations" && <IntegrationsSettings />}
 
       {tab === "types" && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t("Transaction Types")}</h2>
-          <p className="text-xs text-slate-400 mb-4">{t("Optional labels like \"Fixed\", \"Variable\", \"One-off\"")}</p>
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">{t("Transaction Types")}</h2>
+          <p className="text-[13px] text-slate-600 dark:text-slate-400 mb-4">{t("Optional labels like \"Fixed\", \"Variable\", \"One-off\"")}</p>
           <div className="divide-y divide-slate-50 dark:divide-slate-800">
-            {types.length === 0 && <p className="text-sm text-slate-400 py-3">{t("No types yet.")}</p>}
+            {types.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 py-3">{t("No types yet.")}</p>}
             {types.map((t) => {
               const { badge, color } = appliesToBadge(t.appliesTo);
               return (
@@ -194,7 +195,7 @@ function SettingsContent() {
             <div className="flex gap-1">
               {(["BOTH", "INCOME", "EXPENSE"] as const).map((a) => (
                 <button key={a} type="button" onClick={() => setNewTypeAppliesTo(a)}
-                  className={`px-3 py-1 text-xs font-medium rounded-lg border transition-colors ${newTypeAppliesTo === a ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                  className={`px-3 py-1 text-xs font-medium rounded-lg border transition-colors ${newTypeAppliesTo === a ? "bg-slate-900 dark:bg-slate-100 border-transparent text-white dark:text-slate-900" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                   {a === "BOTH" ? t("Both") : a === "INCOME" ? t("Income") : t("Expense")}
                 </button>
               ))}
@@ -207,7 +208,7 @@ function SettingsContent() {
       {tab === "platforms" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">{t("API keys are encrypted before being stored.")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t("API keys are encrypted before being stored.")}</p>
             <button
               onClick={() => { setShowConnect(true); setConnectError(""); setTimeout(() => apiKeyRef.current?.focus(), 80); }}
               className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
@@ -220,8 +221,8 @@ function SettingsContent() {
           {platforms.length === 0 ? (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
               <p className="text-2xl mb-2">🔌</p>
-              <p className="text-sm text-slate-500">{t("No platforms connected yet")}</p>
-              <p className="text-xs text-slate-400 mt-1">{t("Connect Bybit, MEXC or Trading 212 to track your portfolio")}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t("No platforms connected yet")}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("Connect Bybit, MEXC or Trading 212 to track your portfolio")}</p>
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
@@ -234,12 +235,12 @@ function SettingsContent() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{t(p.label)}</p>
-                      <p className="text-xs text-slate-400 capitalize">{p.name}{p.extra?.mode ? ` · ${p.extra.mode}` : ""}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">{p.name}{p.extra?.mode ? ` · ${p.extra.mode}` : ""}</p>
                     </div>
                     <span className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">{t("Connected")}</span>
                     <button
                       onClick={() => disconnectPlatform(p.id)}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors ml-1"
+                      className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors ml-1"
                       title={t("Disconnect")}
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -257,11 +258,12 @@ function SettingsContent() {
       {/* Connect Platform Modal */}
       {showConnect && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setShowConnect(false)}>
+      <BackToClose onClose={() => setShowConnect(false)} />
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
           <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Connect Platform")}</h2>
-              <button onClick={() => setShowConnect(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
+              <button onClick={() => setShowConnect(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 transition-colors">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -287,7 +289,7 @@ function SettingsContent() {
 
               {/* Label */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Label")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span></label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Label")}{" "}<span className="text-slate-500 dark:text-slate-400 font-normal">{t("(optional)")}</span></label>
                 <input type="text" placeholder={t("e.g. {0} Main", { 0: PLATFORM_OPTIONS.find(p => p.value === connectForm.name)?.label ?? "" })}
                   value={connectForm.label} onChange={(e) => setConnectForm(f => ({ ...f, label: e.target.value }))}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"
@@ -325,7 +327,7 @@ function SettingsContent() {
                   <div className="flex gap-2">
                     {(["live", "demo"] as const).map((m) => (
                       <button key={m} type="button" onClick={() => setConnectForm(f => ({ ...f, mode: m }))}
-                        className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors capitalize ${connectForm.mode === m ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                        className={`flex-1 py-2 text-sm font-medium rounded-lg border transition-colors capitalize ${connectForm.mode === m ? "bg-emerald-700 border-emerald-500 text-white" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                         {m}
                       </button>
                     ))}

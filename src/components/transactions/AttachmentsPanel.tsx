@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
 interface Attachment { id: string; fileName: string; size: number; webViewLink: string | null; createdAt: string }
 interface DriveStatus { configured: boolean; connected: boolean; email: string | null }
 
@@ -58,14 +59,14 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
   const connectHref = `/api/integrations/google-drive/connect?returnTo=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname + window.location.search : "/transactions")}`;
 
   const box = sheet ? "rounded-2xl bg-slate-800/60 p-4 space-y-3" : "rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2";
-  const title = sheet ? "text-sm font-semibold text-slate-400" : "text-xs font-medium text-slate-500";
+  const title = sheet ? "text-sm font-semibold text-slate-500 dark:text-slate-400" : "text-xs font-medium text-slate-500 dark:text-slate-400";
   const btn = sheet
     ? "w-full min-h-12 rounded-xl bg-slate-700 text-slate-100 text-base font-semibold active:bg-slate-600 disabled:opacity-50"
     : "px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";
 
   return (
     <div className={box}>
-      <p className={title}>📎 {t("Invoice / documents")}</p>
+      <p className={title}><Icon name="paperclip" size={13} className="mr-1 -mt-0.5" />{t("Invoice / documents")}</p>
 
       {items && items.length > 0 && (
         <ul className={sheet ? "space-y-2" : "space-y-1"}>
@@ -74,7 +75,7 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
               <span className={sheet ? "text-xl" : "text-base"}>📄</span>
               <div className="flex-1 min-w-0">
                 <p className={`truncate ${sheet ? "text-base text-slate-100" : "text-sm text-slate-700 dark:text-slate-200"}`}>{a.fileName}</p>
-                <p className={sheet ? "text-sm text-slate-500" : "text-xs text-slate-400"}>{kb(a.size)} · Google Drive</p>
+                <p className={sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400"}>{kb(a.size)} · Google Drive</p>
               </div>
               {a.webViewLink && (
                 <a href={a.webViewLink} target="_blank" rel="noopener noreferrer"
@@ -83,28 +84,28 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
                 </a>
               )}
               <button type="button" onClick={() => void remove(a)} aria-label={t("Remove")}
-                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
+                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
             </li>
           ))}
         </ul>
       )}
 
       {drive === null ? (
-        <p className={sheet ? "text-sm text-slate-500" : "text-xs text-slate-400"}>{t("Loading…")}</p>
+        <p className={sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400"}>{t("Loading…")}</p>
       ) : !drive.configured ? (
-        <p className={sheet ? "text-sm text-slate-500" : "text-xs text-slate-400"}>{t("Attaching invoices needs Google Drive, which isn't set up on this server yet.")}</p>
+        <p className={sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400"}>{t("Attaching invoices needs Google Drive, which isn't set up on this server yet.")}</p>
       ) : !drive.connected ? (
         <div className="space-y-1">
           <a href={connectHref} className={`${btn} inline-flex items-center justify-center`}>{t("Connect Google Drive to attach invoices")}</a>
-          <p className={sheet ? "text-sm text-slate-500" : "text-xs text-slate-400"}>{t("Invoices are kept in your own Drive — MoneyMind only sees the files it creates.")}</p>
+          <p className={sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400"}>{t("Invoices are kept in your own Drive — MoneyMind only sees the files it creates.")}</p>
         </div>
       ) : (
         <>
           <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className={btn}>
-            {uploading ? t("Uploading to Google Drive…") : `📎 ${t("Attach invoice (PDF)")}`}
+            {uploading ? t("Uploading to Google Drive…") : <><Icon name="paperclip" size={14} className="mr-1.5 -mt-0.5" />{t("Attach invoice (PDF)")}</>}
           </button>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
-          <p className={sheet ? "text-xs text-slate-500" : "text-xs text-slate-400"}>{t("Saved in your Google Drive ({email}) · folder “MoneyMind - Faturas”", { email: drive.email ?? "" })}</p>
+          <p className={sheet ? "text-xs text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400"}>{t("Saved in your Google Drive ({email}) · folder “MoneyMind - Faturas”", { email: drive.email ?? "" })}</p>
         </>
       )}
       {error && <p className={sheet ? "text-sm text-red-400" : "text-xs text-red-700 dark:text-red-400"}>{error}</p>}

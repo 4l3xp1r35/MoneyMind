@@ -8,6 +8,9 @@ import { useLivePrices } from "@/hooks/useLivePrices";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { confirmDialog } from "@/components/ConfirmDialog";
+import BackToClose from "@/components/BackToClose";
+import BarAction from "@/components/mobile/BarAction";
+import MoreMenu from "@/components/MoreMenu";
 type AssetClass = "CRYPTO" | "STOCK" | "ETF" | "BOND" | "COMMODITY" | "CASH" | "OTHER";
 
 interface Holding {
@@ -53,7 +56,8 @@ const PLATFORM_OPTIONS = [
 ];
 
 function platformMeta(key: string) {
-  return PLATFORM_META[key.toLowerCase()] ?? { label: key, color: "#94a3b8" };
+  const norm = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return PLATFORM_META[key.toLowerCase()] ?? Object.entries(PLATFORM_META).find(([k]) => norm(k) === norm(key))?.[1] ?? { label: key, color: "#94a3b8" };
 }
 
 interface PriceData {
@@ -194,6 +198,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
       onClick={(e) => e.target === backdropRef.current && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
     >
+      <BackToClose onClose={onClose} />
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
         <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-5">
           {initial ? t("Edit Holding") : t("Add Holding")}
@@ -203,7 +208,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           <div className="grid grid-cols-2 gap-3">
             {/* Symbol */}
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {isCash ? t("Currency / Token *") : t("Symbol *")}
               </label>
               <input
@@ -216,7 +221,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
             {/* Asset type */}
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type *")}</label>
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("Type *")}</label>
               <select
                 value={assetClass}
                 onChange={(e) => handleAssetClassChange(e.target.value as AssetClass)}
@@ -231,7 +236,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
           {/* Platform */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Platform / Broker *")}</label>
+            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("Platform / Broker *")}</label>
             <select
               value={platform}
               onChange={(e) => setPlatform(e.target.value)}
@@ -246,9 +251,9 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           {/* Price symbol override — hidden for stablecoins */}
           {!isStablecoin && (
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {t("Price Ticker")}{" "}
-                <span className="font-normal text-slate-400">{t("(if different from symbol)")}</span>
+                <span className="font-normal text-slate-500 dark:text-slate-400">{t("(if different from symbol)")}</span>
               </label>
               <input
                 value={priceSymbol}
@@ -257,7 +262,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {priceSymbol && (
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   {/_USDT$|_USDC$/i.test(priceSymbol)
                     ? t("MEXC Futures contract")
                     : /USDT$|USDC$/i.test(priceSymbol)
@@ -276,9 +281,9 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           {/* Leverage — only for ETF / COMMODITY / OTHER */}
           {["ETF", "COMMODITY", "STOCK", "OTHER"].includes(assetClass) && (
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {t("Leverage")}{" "}
-                <span className="font-normal text-slate-400">{t("(optional — e.g. 2, 3, -1 for inverse)")}</span>
+                <span className="font-normal text-slate-500 dark:text-slate-400">{t("(optional — e.g. 2, 3, -1 for inverse)")}</span>
               </label>
               <input
                 type="number"
@@ -289,7 +294,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {leverage && (
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   {parseInt(leverage) < 0
                     ? t("{0}× inverse (short)", { 0: Math.abs(parseInt(leverage)) })
                     : t("{0}× leveraged long", { 0: leverage })}
@@ -300,7 +305,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
           {/* Name */}
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">{t("Name (optional)")}</label>
+            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("Name (optional)")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -312,7 +317,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
           <div className="grid grid-cols-2 gap-3">
             {/* Amount / Balance */}
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {isCash ? t("Balance Amount *") : t("Amount Invested (USD) *")}
               </label>
               <input
@@ -328,7 +333,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 
             {/* Avg buy price */}
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {t("Price per Unit (USD) *")}
               </label>
               <input
@@ -341,14 +346,14 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {isStablecoin && (
-                <p className="text-[10px] text-slate-400 mt-1">{t("Live price fetched from CoinGecko")}</p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">{t("Live price fetched from CoinGecko")}</p>
               )}
             </div>
           </div>
 
           {/* Calculated quantity preview */}
           {computedQty != null && (
-            <p className="text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 rounded-lg">
+            <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 rounded-lg">
               {isCash ? t("Units:") : t("Quantity:")}{" "}
               <span className="font-semibold text-slate-600 dark:text-slate-300">
                 {computedQty.toLocaleString(intlLocale(), { maximumFractionDigits: 8 })} {isStablecoin ? symUpper : t("units")}
@@ -491,7 +496,6 @@ export default function InvestmentsPage() {
         <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
           <div>
             <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Investments")}</h1>
-            <p className="text-sm text-slate-500 mt-0.5">{t("Live via MEXC & Bybit WebSocket · CoinGecko & Yahoo Finance")}</p>
           </div>
           <div className="flex gap-2">
             {tab === "portfolio" && (
@@ -506,15 +510,17 @@ export default function InvestmentsPage() {
                   </svg>
                   {refreshing ? t("Refreshing…") : t("Reload Holdings")}
                 </button>
-                <button
-                  onClick={() => setModal("add")}
-                  className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                  </svg>
-                  {t("Add Holding")}
-                </button>
+                <BarAction label={t("Add Holding")} onClick={() => setModal("add")}>
+                  <button
+                    onClick={() => setModal("add")}
+                    className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    {t("Add Holding")}
+                  </button>
+                </BarAction>
               </>
             )}
           </div>
@@ -541,9 +547,8 @@ export default function InvestmentsPage() {
 
         {tab === "portfolio" && rows.length === 0 ? (
           <div className="py-24 text-center">
-            <div className="text-5xl mb-4">📈</div>
             <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("No holdings yet")}</p>
-            <p className="text-sm text-slate-400 mt-1 mb-6">{t("Add your first asset to start tracking your portfolio")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">{t("Add your first asset to start tracking your portfolio")}</p>
             <button
               onClick={() => setModal("add")}
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
@@ -556,108 +561,64 @@ export default function InvestmentsPage() {
           </div>
         ) : tab === "portfolio" ? (
           <>
-            {/* Total value banner */}
-            <div className="mb-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-6 py-5 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t("Total portfolio value")}</p>
-                <p className="text-3xl font-semibold tracking-tight tabular-nums">{fmt(totalValue)}</p>
-                <p className="text-xs text-slate-500 mt-1">{t(rows.length === 1 ? "{n} holding" : "{n} holdings", { n: rows.length })}</p>
-              </div>
-              {allocation.length > 0 && (
-                <div className="hidden md:block">
-                  <ResponsiveContainer width={120} height={120}>
-                    <PieChart>
-                      <Pie data={allocation} cx="50%" cy="50%" innerRadius={30} outerRadius={55} paddingAngle={3} dataKey="value">
-                        {allocation.map((a, i) => (
-                          <Cell key={i} fill={a.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(v) => [fmt(Number(v)), undefined]}
-                        contentStyle={{ fontSize: "11px", borderRadius: "8px" }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
+            {/* Total value: a bare figure on the canvas */}
+            <div className="mb-6">
+              <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">{t("Total portfolio value")}</p>
+              <p className="text-3xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{rows.some((r) => r.currentValue != null) ? fmt(totalValue) : "—"}</p>
+              <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-1">{t(rows.length === 1 ? "{n} holding" : "{n} holdings", { n: rows.length })}</p>
             </div>
 
             {/* Holdings table */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div>
               <div className="overflow-x-auto">
                 <table className="m-cards w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-slate-800">
-                      <th className="text-left px-5 py-3 text-xs font-medium text-slate-500">{t("Asset")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Qty")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Avg Buy")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Current")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Value")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">P&L</th>
-                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">24h</th>
+                    <tr className="border-b border-slate-200 dark:border-slate-800">
+                      <th className="text-left pr-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Asset")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Qty")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Avg Buy")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Current")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Value")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">P&L</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">24h</th>
                       <th className="px-5 py-3" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-50 dark:divide-slate-800/30">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {rows.map((r) => {
                       const meta  = CLASS_META[r.assetClass] ?? CLASS_META.OTHER;
                       const pmeta = platformMeta(r.platform);
                       return (
                         <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20 transition-colors">
                           {/* Asset */}
-                          <td className="m-full px-5 py-3">
-                            <div className="flex items-center gap-2.5">
-                              <div
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0"
-                                style={{ backgroundColor: meta.color }}
-                              >
-                                {r.symbol.slice(0, 2)}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-1.5">
-                                  <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs">{r.symbol}</p>
-                                  {r.name !== r.symbol && (
-                                    <span className="text-xs text-slate-400">{r.name}</span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                  {/* Asset class badge */}
-                                  <span
-                                    className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-full text-white"
-                                    style={{ backgroundColor: meta.color + "cc" }}
-                                  >
-                                    {t(meta.label)}
-                                  </span>
-                                  {/* Leverage badge */}
-                                  {r.leverage != null && (
-                                    <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">
-                                      {r.leverage < 0 ? t("{0}× INV", { 0: Math.abs(r.leverage) }) : `${r.leverage}×`}
-                                    </span>
-                                  )}
-                                  {/* Platform badge */}
-                                  <span
-                                    className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-full border"
-                                    style={{ color: pmeta.color, borderColor: pmeta.color + "66", backgroundColor: pmeta.color + "18" }}
-                                  >
-                                    {t(pmeta.label)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
+                          <td className="m-full pr-5 py-3">
+                            <p className="flex items-baseline gap-1.5 min-w-0">
+                              <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">{r.symbol}</span>
+                              {r.name !== r.symbol && (
+                                <span className="text-[13px] text-slate-600 dark:text-slate-400 truncate">{r.name}</span>
+                              )}
+                            </p>
+                            <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
+                              {t(meta.label)}
+                              {r.leverage != null && (
+                                <> · {r.leverage < 0 ? t("{0}× INV", { 0: Math.abs(r.leverage) }) : `${r.leverage}×`}</>
+                              )}
+                              {" · "}{t(pmeta.label)}
+                            </p>
                           </td>
 
                           {/* Qty */}
-                          <td data-label={t("Qty")} className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                          <td data-label={t("Qty")} className="m-hide px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                             {r.quantity.toLocaleString(intlLocale(), { maximumFractionDigits: 8 })}
                           </td>
 
                           {/* Avg buy */}
-                          <td data-label={t("Avg Buy")} className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                          <td data-label={t("Avg Buy")} className="m-hide px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                             {fmt(r.avgCost)}
                           </td>
 
                           {/* Current price */}
-                          <td data-label={t("Current")} className="px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                          <td data-label={t("Current")} className="m-hide px-4 py-3 text-right text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                             {r.currentPrice != null ? (
                               <div className="flex items-center justify-end gap-1">
                                 {r.live && (
@@ -666,7 +627,7 @@ export default function InvestmentsPage() {
                                 {fmt(r.currentPrice)}
                               </div>
                             ) : (
-                              <span className="text-slate-300 dark:text-slate-600">—</span>
+                              <span className="text-slate-300 dark:text-slate-400">—</span>
                             )}
                           </td>
 
@@ -676,13 +637,13 @@ export default function InvestmentsPage() {
                               <div>
                                 <div>{fmt(r.currentValue)}</div>
                                 {r.leverage != null && (
-                                  <div className="text-[10px] font-normal text-slate-400">
+                                  <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
                                     {t("margin {amount}", { amount: fmt(r.margin) })}
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-slate-300 dark:text-slate-600">—</span>
+                              <span className="text-slate-300 dark:text-slate-400">—</span>
                             )}
                           </td>
 
@@ -694,41 +655,26 @@ export default function InvestmentsPage() {
                                 <div className="text-[10px] opacity-80">{fmtPct(r.pnlPct)}</div>
                               </div>
                             ) : (
-                              <span className="text-slate-300 dark:text-slate-600">—</span>
+                              <span className="text-slate-300 dark:text-slate-400">—</span>
                             )}
                           </td>
 
                           {/* 24h change */}
-                          <td data-label="24h" className="px-4 py-3 text-right text-xs tabular-nums">
+                          <td data-label="24h" className="m-hide px-4 py-3 text-right text-xs tabular-nums">
                             {r.change24h != null ? (
                               <span className={pnlClass(r.change24h)}>{fmtPct(r.change24h)}</span>
                             ) : (
-                              <span className="text-slate-300 dark:text-slate-600">—</span>
+                              <span className="text-slate-300 dark:text-slate-400">—</span>
                             )}
                           </td>
 
                           {/* Actions */}
-                          <td className="m-actions px-5 py-3">
-                            <div className="flex items-center gap-1 justify-end">
-                              <button
-                                onClick={() => { setEditing(r); setModal("edit"); }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                title={t("Edit")} aria-label={t("Edit")}
-                              >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                </svg>
-                              </button>
-                              <button
-                                onClick={() => deleteHolding(r.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
-                                title={t("Delete")} aria-label={t("Delete")}
-                              >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
-                                </svg>
-                              </button>
+                          <td className="m-actions m-corner pl-2 py-2">
+                            <div className="flex justify-end">
+                              <MoreMenu label={t("Holding options")} items={[
+                                { label: t("Edit"), onSelect: () => { setEditing(r); setModal("edit"); } },
+                                { label: t("Delete"), onSelect: () => deleteHolding(r.id), danger: true },
+                              ]} />
                             </div>
                           </td>
                         </tr>
@@ -741,10 +687,10 @@ export default function InvestmentsPage() {
 
             {/* Allocation Charts */}
             {allocation.length > 0 && (
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-10">
                 {/* By Asset Class */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                  <p className="text-xs font-medium text-slate-500 mb-4">{t("By Asset Class")}</p>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4">{t("By Asset Class")}</h2>
                   <div className="flex items-center gap-6">
                     <div className="shrink-0">
                       <ResponsiveContainer width={140} height={140}>
@@ -771,12 +717,12 @@ export default function InvestmentsPage() {
                                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
                                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{a.name}</span>
                               </div>
-                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
+                              <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
                             </div>
                             <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full">
                               <div className="h-1 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: a.color }} />
                             </div>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{fmt(a.value)}</p>
+                            <p className="text-xs tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">{fmt(a.value)}</p>
                           </div>
                         );
                       })}
@@ -786,8 +732,8 @@ export default function InvestmentsPage() {
 
                 {/* By Platform */}
                 {platformAllocation.length > 0 && (
-                  <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                    <p className="text-xs font-medium text-slate-500 mb-4">{t("By Platform")}</p>
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4">{t("By Platform")}</h2>
                     <div className="flex items-center gap-6">
                       <div className="shrink-0">
                         <ResponsiveContainer width={140} height={140}>
@@ -814,12 +760,12 @@ export default function InvestmentsPage() {
                                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
                                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{a.name}</span>
                                 </div>
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
+                                <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{pct.toFixed(1)}%</span>
                               </div>
                               <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full">
                                 <div className="h-1 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: a.color }} />
                               </div>
-                              <p className="text-[10px] text-slate-400 mt-0.5">{fmt(a.value)}</p>
+                              <p className="text-xs tabular-nums text-slate-600 dark:text-slate-400 mt-0.5">{fmt(a.value)}</p>
                             </div>
                           );
                         })}

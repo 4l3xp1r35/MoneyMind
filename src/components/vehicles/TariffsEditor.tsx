@@ -80,8 +80,8 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
   const input = sheet
     ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-100 text-base tabular-nums placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
-  const muted = sheet ? "text-sm text-slate-500" : "text-xs text-slate-400";
+  const label = sheet ? "text-sm font-semibold text-slate-500 dark:text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
+  const muted = sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400";
   const text = sheet ? "text-base text-slate-200" : "text-sm text-slate-700 dark:text-slate-200";
 
   return (
@@ -176,7 +176,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
                 <p className={text}>{describe(tf)}</p>
               </div>
               <button type="button" onClick={() => void remove(tf)} aria-label={t("Delete")}
-                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
+                className={sheet ? "w-11 h-11 rounded-xl text-slate-500 dark:text-slate-400 active:bg-red-950/50 active:text-red-400" : "w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"}>✕</button>
             </li>
           ))}
         </ul>

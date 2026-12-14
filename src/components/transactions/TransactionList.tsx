@@ -7,6 +7,9 @@ import { TransferModal } from "./TransferEditor";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { noticeDialog } from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
+import CategoryGlyph from "@/components/CategoryGlyph";
 export interface Transaction {
   id: string;
   description: string | null;
@@ -50,6 +53,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
   const [transferId, setTransferId] = useState<string | null>(null); // transfer open for view/edit
 
   const allIds    = transactions.map((t) => t.id);
+  const hasTypes = transactions.some((tx) => tx.type);
   const allChecked = allIds.length > 0 && allIds.every((id) => selected.has(id));
   const someChecked = !allChecked && allIds.some((id) => selected.has(id));
 
@@ -98,7 +102,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        alert(t(d.error ?? "Couldn't link these transactions"));
+        void noticeDialog(t(d.error ?? "Couldn't link these transactions"));
         return;
       }
       setSelected(new Set());
@@ -137,9 +141,8 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
   if (transactions.length === 0) {
     return (
       <div className="py-16 text-center">
-        <div className="text-4xl mb-3">💸</div>
-        <p className="text-sm text-slate-500">{t("No transactions found")}</p>
-        <p className="text-xs text-slate-400 mt-1">{t("Try changing the filters or add a new one")}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t("No transactions found")}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("Try changing the filters or add a new one")}</p>
       </div>
     );
   }
@@ -155,7 +158,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelected(new Set())}
-              className="text-xs text-slate-400 hover:text-white transition-colors"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-white transition-colors"
             >
               {t("Deselect all")}
             </button>
@@ -164,7 +167,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                 onClick={handleLink}
                 disabled={linking || linkProblem !== ""}
                 title={linkProblem || t("Turn these two into one transfer between your accounts — they stop counting as income/expense")}
-                className="px-3 py-1 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1 text-xs font-medium rounded-lg bg-white hover:bg-slate-200 text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 {linking ? t("Linking…") : t("⇄ Link as transfer")}
               </button>
@@ -215,19 +218,19 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   className="rounded border-slate-300 dark:border-slate-600 text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500 cursor-pointer"
                 />
               </th>
-              {["Date", "Description", "Category", "Type", "Amount", "Account", ""].map((h) => (
+              {["Date", "Description", "Category", ...(hasTypes ? ["Type"] : []), "Amount", "Account", ""].map((h) => (
                 <th
-                  key={h}
-                  className={`pb-3 text-xs font-medium text-slate-500 ${
-                    h === "Amount" ? "text-right pr-2" : "text-left pr-4"
+                  key={h || "actions"}
+                  className={`pb-3 text-xs font-medium text-slate-600 dark:text-slate-400 ${
+                    h === "Amount" ? "text-right pr-2" : h === "Account" ? "text-left pl-6 pr-4" : "text-left pr-4"
                   }`}
                 >
-                  {h}
+                  {h ? t(h) : <span className="sr-only">{t("Actions")}</span>}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
             {transactions.map((tx) => {
               const isSelected = selected.has(tx.id);
               const isTransfer = tx.isTransfer === true;
@@ -237,8 +240,6 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   className={`transition-colors group ${
                     isSelected
                       ? "bg-emerald-50/50 dark:bg-emerald-950/10"
-                      : isTransfer
-                      ? "bg-indigo-50/30 dark:bg-indigo-950/10 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20"
                       : "hover:bg-slate-50 dark:hover:bg-slate-800/30"
                   }`}
                 >
@@ -252,52 +253,50 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                     />
                   </td>
 
-                  <td className="py-3 pr-4 text-slate-400 text-xs whitespace-nowrap">
+                  <td className="py-3 pr-4 text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">
                     {formatDate(tx.occurredAt)}
                   </td>
                   <td className="py-3 pr-4 text-slate-700 dark:text-slate-300 font-medium max-w-[200px] truncate">
                     <div className="flex items-center gap-1.5">
                       {isTransfer && (
                         <button type="button" onClick={() => tx.transferId && setTransferId(tx.transferId)} title={t("View / edit transfer")}
-                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-900/70 font-medium shrink-0">
-                          {t("⇄ Transfer")}
+                          aria-label={t("View / edit transfer")}
+                          className="inline-flex items-center justify-center w-6 h-6 -my-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+                          <CategoryGlyph name="" transfer size={14} />
                         </button>
                       )}
                       <span className="truncate">{tx.description ?? tx.category.name}</span>
-                      {(tx._count?.attachments ?? 0) > 0 && <span title={t("Has an invoice attached")} className="shrink-0 text-slate-400">📎</span>}
+                      {(tx._count?.attachments ?? 0) > 0 && <span title={t("Has an invoice attached")} className="shrink-0 text-slate-500 dark:text-slate-400"><Icon name="paperclip" size={13} /></span>}
                     </div>
                   </td>
                   <td className="py-3 pr-4">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                      {tx.category.name}
-                    </span>
+                    <span className="text-sm text-slate-600 dark:text-slate-400">{tx.category.name}</span>
                     {tx.debt && (
                       <a href="/debts" title={t(tx.debtRole === "INCREASE" ? "Increases the debt with {name}" : "Pays down the debt with {name}", { name: tx.debt.name })}
-                        className="ml-1 inline-flex items-center gap-0.5 max-w-36 px-2 py-0.5 rounded-full text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 align-middle">
+                        className="ml-2 inline-flex items-center gap-0.5 max-w-36 text-xs text-amber-700 dark:text-amber-300 hover:underline align-middle">
                         <span>{tx.debtRole === "INCREASE" ? "↑" : "↓"}</span><span className="truncate">{tx.debt.name}</span>
                       </a>
                     )}
                   </td>
-                  <td className="py-3 pr-4 text-slate-400 text-xs">
-                    {tx.type?.name ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
-                  </td>
+                  {hasTypes && (
+                    <td className="py-3 pr-4 text-slate-600 dark:text-slate-400 text-xs">
+                      {tx.type?.name ?? <span className="text-slate-400">—</span>}
+                    </td>
+                  )}
                   <td className={`py-3 pr-2 text-right font-semibold tabular-nums whitespace-nowrap ${
-                    tx.direction === "INCOME"
+                    isTransfer
+                      ? "text-slate-500 dark:text-slate-400"
+                      : tx.direction === "INCOME"
                       ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-red-700 dark:text-red-400"
+                      : "text-slate-900 dark:text-slate-100"
                   }`}>
                     {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                   </td>
-                  <td className="py-3 pr-4 text-xs text-slate-400 whitespace-nowrap">
-                    {tx.wallet ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span>{tx.wallet.icon}</span>
-                        <span>{tx.wallet.name}</span>
-                      </span>
-                    ) : <span className="text-slate-300 dark:text-slate-600">—</span>}
+                  <td className="py-3 pl-6 pr-4 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    {tx.wallet ? tx.wallet.name : <span className="text-slate-400">—</span>}
                   </td>
                   <td className="py-3 text-right">
-                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                       {/* Edit — transfers open their own editor (both sides) */}
                       <button
                         onClick={() =>
@@ -315,7 +314,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                                 walletId: tx.wallet?.id ?? "",
                               })
                         }
-                        className="p-1.5 rounded-md transition-colors text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded-md transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
                         title={isTransfer ? t("View / edit transfer") : t("Edit")}
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -327,7 +326,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                       {/* Single delete */}
                       {confirmId === tx.id ? (
                         <div className="flex items-center gap-1">
-                          <span className="text-xs text-slate-500">{t("Sure?")}</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{t("Sure?")}</span>
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deleting === tx.id}
@@ -345,7 +344,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                       ) : (
                         <button
                           onClick={() => setConfirmId(tx.id)}
-                          className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                          className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                           title={t("Delete")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

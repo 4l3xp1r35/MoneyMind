@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
+import BackToClose from "@/components/BackToClose";
 
 interface WalletRef { id: string; name: string; icon: string }
 interface TransferView {
@@ -96,8 +97,8 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
   const input = sheet
     ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base placeholder-slate-600 outline-none focus:ring-2 focus:ring-indigo-500"
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
-  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
-  const muted = sheet ? "text-sm text-slate-500" : "text-xs text-slate-400";
+  const label = sheet ? "text-sm font-semibold text-slate-500 dark:text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
+  const muted = sheet ? "text-sm text-slate-500 dark:text-slate-400" : "text-xs text-slate-500 dark:text-slate-400";
 
   if (loadError) return <p className={sheet ? "text-base text-red-400 text-center py-6" : "text-sm text-red-700 dark:text-red-400"}>{t("Transfer not found.")}</p>;
   if (!data) return <div className={`${sheet ? "h-40 rounded-2xl bg-slate-800" : "h-32 rounded-xl bg-slate-100 dark:bg-slate-800"} animate-pulse`} />;
@@ -222,11 +223,12 @@ export function TransferModal({ transferId, onClose, onChanged }: { transferId: 
   const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <BackToClose onClose={onClose} />
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none" />
       <div role="dialog" aria-modal="true" className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">⇄ {t("Transfer")}</h2>
-          <button onClick={onClose} aria-label={t("Close")} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
+          <button onClick={onClose} aria-label={t("Close")} className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
         </div>
         <div className="px-6 py-5">
           <TransferEditor transferId={transferId} onCancel={onClose}

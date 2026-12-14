@@ -106,8 +106,8 @@ export default function CategoriesStep({
 
   return (
     <>
-      <p className="text-sm text-slate-500 text-center">{t("onb.cat.intro")}</p>
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
+      <p className="text-sm text-slate-500 dark:text-slate-400 text-center">{t("onb.cat.intro")}</p>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
         <span>{t("Tap a group to pick all its categories, or pick them one by one.")}</span>
         <span className="text-emerald-700 dark:text-emerald-400">↓ {t("income")}</span>
         <span className="text-indigo-500">⇅ {t("income & expense")}</span>
@@ -124,7 +124,7 @@ export default function CategoriesStep({
               <button type="button" onClick={() => toggleGroup(g, list)} className="w-full flex items-center gap-2 mb-3 text-left">
                 <span className="text-xl">{g.icon}</span>
                 <span className="flex-1 font-semibold text-slate-800 dark:text-slate-100">{g.name}</span>
-                <span className="text-xs text-slate-400">{count}/{list.length}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{count}/{list.length}</span>
                 <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center text-xs ${all ? "bg-emerald-700 border-emerald-500 text-white" : count ? "border-emerald-400 text-emerald-700 dark:text-emerald-400" : "border-slate-300 dark:border-slate-600"}`}>
                   {all ? "✓" : count ? "–" : ""}
                 </span>
@@ -172,7 +172,7 @@ export default function CategoriesStep({
 
       <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-between sm:items-center">
         <button type="button" onClick={() => submit(true)} disabled={saving}
-          className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
+          className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 disabled:opacity-50">
           {hasExisting ? t("onb.cat.skipKeep") : t("onb.cat.skip")}
         </button>
         <button type="button" onClick={() => submit(false)} disabled={saving || total === 0}

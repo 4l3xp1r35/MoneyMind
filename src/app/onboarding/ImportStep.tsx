@@ -6,7 +6,7 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
   const { t } = useI18n();
   return (
     <>
-      <p className="text-sm text-slate-500 text-center">
+      <p className="text-sm text-slate-500 dark:text-slate-400 text-center">
         {t("onb.imp.intro")}
       </p>
 
@@ -18,14 +18,14 @@ export default function ImportStep({ onImport, onSkip }: { onImport: () => void;
         <span className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-2xl">📥</span>
         <span className="flex-1">
           <span className="block font-semibold text-slate-800 dark:text-slate-100">{t("onb.imp.title")}</span>
-          <span className="block text-sm text-slate-500">{t("onb.imp.desc")}</span>
+          <span className="block text-sm text-slate-500 dark:text-slate-400">{t("onb.imp.desc")}</span>
         </span>
-        <span className="text-slate-400 text-xl" aria-hidden="true">→</span>
+        <span className="text-slate-500 dark:text-slate-400 text-xl" aria-hidden="true">→</span>
       </button>
 
       <div className="flex justify-center">
         <button type="button" onClick={onSkip}
-          className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+          className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300">
           {t("onb.imp.skip")}
         </button>
       </div>

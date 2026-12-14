@@ -16,7 +16,7 @@ interface Props {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 }
 
 export default function AssetAllocationChart({ data, totalValue }: Props) {
@@ -24,8 +24,8 @@ export default function AssetAllocationChart({ data, totalValue }: Props) {
   if (data.length === 0) return null;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">{t("Asset Allocation")}</p>
+    <div>
+      <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">{t("Asset Allocation")}</p>
       <div className="flex items-center gap-4">
         <div className="shrink-0">
           <ResponsiveContainer width={110} height={110}>

@@ -46,7 +46,7 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
   const input = sheet
     ? sheetInputCls
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-  const label = sheet ? sheetLabelCls : "block text-xs font-medium text-slate-500 mb-1";
+  const label = sheet ? sheetLabelCls : "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
   const costHint = paidValue !== null
     ? t("Cost: {amount} (what you paid){perKwh}", { amount: eur(paidValue), perKwh: energy > 0 ? ` · ${eur(paidValue / energy)}/kWh` : "" })
     : vehicle.kwhPrice > 0
@@ -102,7 +102,7 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
           <label htmlFor={`mc-paid-${fid}`} className={label}>{t("Paid (€)")}</label>
           <input id={`mc-paid-${fid}`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={t("Optional")}
             className={`${input} text-lg font-semibold tabular-nums`} />
-          {paidValue !== null && energy > 0 && <p className="text-sm mt-1 text-slate-500 dark:text-slate-500">{eur(paidValue / energy)}/kWh</p>}
+          {paidValue !== null && energy > 0 && <p className="text-sm mt-1 text-slate-500 dark:text-slate-400">{eur(paidValue / energy)}/kWh</p>}
         </div>
         <div className="col-span-2">
           <label htmlFor={`mc-when-${fid}`} className={label}>{t("Start")}</label>
@@ -113,7 +113,7 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
           <input id={`mc-end-${fid}`} type="datetime-local" value={until} min={when} onChange={(e) => setUntil(e.target.value)}
             onFocus={() => { if (!until && when) setUntil(when); }}
             className={`${input} ${endBeforeStart ? "ring-2 ring-red-500" : ""}`} />
-          <p className="text-sm mt-1 text-slate-500 dark:text-slate-500">{durationHint}</p>
+          <p className="text-sm mt-1 text-slate-500 dark:text-slate-400">{durationHint}</p>
         </div>
       </div>
 
@@ -143,14 +143,14 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
           <input id={`mc-end-${fid}`} type="datetime-local" value={until} min={when} onChange={(e) => setUntil(e.target.value)}
             onFocus={() => { if (!until && when) setUntil(when); }}
             className={`${input} ${endBeforeStart ? "ring-2 ring-red-500" : ""}`} />
-          <p className="text-xs text-slate-400 mt-1">{durationHint}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{durationHint}</p>
         </div>
       </div>
       <div>
         <label htmlFor={`mc-paid-${fid}`} className={label}>{t("Amount paid (€, optional)")}</label>
         <input id={`mc-paid-${fid}`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="7,40" className={`${input} tabular-nums`} />
       </div>
-      <p className="text-xs text-slate-400">{costHint}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{costHint}</p>
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !kwhValue.trim()}

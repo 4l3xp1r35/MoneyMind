@@ -10,6 +10,8 @@ import {
   type Category, type ReviewRow, type Wallet,
 } from "@/lib/importReview";
 import { formatMoney } from "@/lib/money";
+import BackToClose from "@/components/BackToClose";
+import { noticeDialog } from "@/components/ConfirmDialog";
 
 /**
  * Mobile review step of the statement import: a bank-app style feed grouped by day,
@@ -87,8 +89,9 @@ function BottomSheet({ onClose, title, children, footer }: { onClose: () => void
   return (
     <>
       <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
+      <BackToClose onClose={onClose} />
       <div role="dialog" aria-modal="true"
-        className="fixed bottom-0 inset-x-0 z-50 max-h-[92vh] flex flex-col rounded-t-3xl bg-white dark:bg-slate-900 shadow-2xl">
+        className="fixed bottom-0 inset-x-0 z-50 max-h-[92dvh] flex flex-col rounded-t-3xl bg-white dark:bg-slate-900 shadow-2xl">
         <div className="pt-3 pb-1 shrink-0">
           <div className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
           {title && <div className="px-5 pt-3">{title}</div>}
@@ -216,7 +219,7 @@ export default function MobileReview(p: MobileReviewProps) {
 
   async function createCategory(name: string, direction: Dir): Promise<Category | null> {
     const res = await fetch("/api/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), direction }) });
-    if (!res.ok) { alert(t("Failed to create category — name may already exist.")); return null; }
+    if (!res.ok) { void noticeDialog(t("Failed to create category — name may already exist.")); return null; }
     const cat: Category = await res.json();
     p.onCategoryCreated(cat);
     return cat;
@@ -239,7 +242,7 @@ export default function MobileReview(p: MobileReviewProps) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}>
         {selecting ? (
           <div className="flex items-center gap-2 px-3 h-16">
-            <button onClick={() => setPicked(new Set())} aria-label={t("Cancel")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
+            <button onClick={() => setPicked(new Set())} aria-label={t("Cancel")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-800">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
             <p className="flex-1 text-lg font-semibold text-slate-800 dark:text-slate-100">{t("{n} selected", { n: picked.size })}</p>
@@ -247,18 +250,18 @@ export default function MobileReview(p: MobileReviewProps) {
           </div>
         ) : (
           <div className="flex items-center gap-1 px-2 h-16">
-            <button onClick={p.onBack} aria-label={t("Back")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
+            <button onClick={p.onBack} aria-label={t("Back")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-800">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
             <div className="flex-1 min-w-0">
               <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-tight">{t("Review import")}</p>
-              <button onClick={() => setShowSettings(true)} className="text-xs text-slate-500 truncate max-w-full text-left active:text-emerald-600">{p.accountLabel} ›</button>
+              <button onClick={() => setShowSettings(true)} className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-full text-left active:text-emerald-600">{p.accountLabel} ›</button>
             </div>
             <button onClick={() => { setShowSearch((v) => !v); if (showSearch) setSearch(""); }} aria-label={t("Search")}
               className={`w-11 h-11 rounded-xl flex items-center justify-center ${showSearch ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : "text-slate-500 active:bg-slate-200 dark:active:bg-slate-800"}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
             </button>
-            <button onClick={() => setShowSettings(true)} aria-label={t("Settings")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
+            <button onClick={() => setShowSettings(true)} aria-label={t("Settings")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-800">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>
             </button>
           </div>
@@ -309,7 +312,7 @@ export default function MobileReview(p: MobileReviewProps) {
               <span className="block text-lg font-semibold">{t("Quick categorize")}</span>
               <span className="block text-sm text-slate-600 dark:text-slate-400">{t(counts.todo === 1 ? "{n} transaction without a category — one card at a time" : "{n} transactions without a category — one card at a time", { n: counts.todo })}</span>
             </span>
-            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400"><polyline points="9 6 15 12 9 18" /></svg>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-500 dark:text-slate-400"><polyline points="9 6 15 12 9 18" /></svg>
           </button>
         )}
 
@@ -333,7 +336,6 @@ export default function MobileReview(p: MobileReviewProps) {
         {/* Feed */}
         {groups.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-5xl mb-3">{tab === "todo" ? "🎉" : "📭"}</p>
             <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
               {q ? t("No rows match your search.") : tab === "todo" ? t("Everything has a category") : t("Nothing here")}
             </p>
@@ -345,7 +347,7 @@ export default function MobileReview(p: MobileReviewProps) {
           </div>
         ) : groups.map((g) => (
           <section key={g.day}>
-            <h3 className="px-1 pb-2 text-xs font-semibold text-slate-500 capitalize">{dayLabel(g.day)}</h3>
+            <h3 className="px-1 pb-2 text-xs font-semibold text-slate-500 dark:text-slate-400 capitalize">{dayLabel(g.day)}</h3>
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
               {g.items.map(({ r, i }) => (
                 <FeedRow key={i} r={r} i={i} t={t} categories={categories} wallets={wallets} walletOf={p.walletOf} rows={rows}
@@ -386,7 +388,7 @@ export default function MobileReview(p: MobileReviewProps) {
                   className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 disabled:opacity-50">
                   ⏭ {t("Import all now, categorize later ({n})", { n: counts.todo + counts.ready })}
                 </button>
-                <p className="text-xs text-slate-400 mt-1 px-2">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: p.defaultCategoryName })}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 px-2">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: p.defaultCategoryName })}</p>
               </div>
             )}
             <div className="flex gap-2">
@@ -428,11 +430,11 @@ export default function MobileReview(p: MobileReviewProps) {
         <BottomSheet onClose={() => setBulkCat(false)} title={<p className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Category for {n} transactions", { n: picked.size })}</p>}>
           {(["EXPENSE", "INCOME"] as Dir[]).filter((d) => pickedDirs.has(d)).map((d) => (
             <div key={d} className="mb-4">
-              <p className="text-xs font-semibold text-slate-500 mb-2">{d === "EXPENSE" ? t("For the expenses") : t("For the income")}</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{d === "EXPENSE" ? t("For the expenses") : t("For the income")}</p>
               <CategoryGrid categories={categories.filter((c) => categoryFits(c, d) && !p.transferCatIds.has(c.id))} onPick={bulkApplyCategory} />
             </div>
           ))}
-          <p className="text-xs text-slate-500">{t("Each transaction only gets a category of its own type (expense or income). Transfers are left as they are.")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("Each transaction only gets a category of its own type (expense or income). Transfers are left as they are.")}</p>
         </BottomSheet>
       )}
 
@@ -549,7 +551,7 @@ function NewCategory({ direction, t, onCreate }: { direction: Dir; t: T; onCreat
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} className="mt-2 w-full h-12 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-500 active:bg-slate-100 dark:active:bg-slate-800">
+    <button type="button" onClick={() => setOpen(true)} className="mt-2 w-full h-12 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-500 dark:text-slate-400 active:bg-slate-100 dark:active:bg-slate-800">
       + {t(direction === "EXPENSE" ? "New expense category" : "New income category")}
     </button>
   );
@@ -572,7 +574,7 @@ function RuleToggle({ on, setOn, pattern, setPattern, t, label }: { on: boolean;
       </label>
       {on && (
         <div>
-          <p className="text-xs text-slate-500 mb-1">{t("When the description contains:")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{t("When the description contains:")}</p>
           <input value={pattern} onChange={(e) => setPattern(e.target.value)}
             className="w-full px-3 h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
@@ -610,7 +612,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
       title={
         <div className="flex items-start gap-3">
           <div className="flex-1 min-w-0">
-            <p className="text-xs text-slate-500">{r.date}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{r.date}</p>
             <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">{r.description || t("(no description)")}</p>
           </div>
           <p className={`shrink-0 text-2xl font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
@@ -686,11 +688,11 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         {/* Category */}
         {!isLinked(r) && !r.pairId && !locked && (
           <div>
-            <p className="text-xs font-semibold text-slate-500 mb-2">{t("Category")}</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{t("Category")}</p>
             {r.rule && r.categoryId && <p className="text-xs text-emerald-700 dark:text-emerald-400 mb-2">⚡ {t("Auto: description contains \"{0}\"", { 0: r.rule })}</p>}
             <CategoryGrid categories={cats} selectedId={r.categoryId} onPick={(c) => assignCategory(i, c.id)} />
             <NewCategory direction={r.direction} t={t} onCreate={async (name) => { const c = await createCategory(name, r.direction); if (c) assignCategory(i, c.id); }} />
-            <button type="button" onClick={onManageCategories} className="mt-2 w-full h-11 rounded-xl text-sm font-semibold text-slate-500 active:bg-slate-100 dark:active:bg-slate-800">
+            <button type="button" onClick={onManageCategories} className="mt-2 w-full h-11 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 active:bg-slate-100 dark:active:bg-slate-800">
               ✎ {t("Rename or delete categories")}
             </button>
             {r.link && (
@@ -701,7 +703,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             )}
             {otherWallets.length > 0 && !isManualTransfer(r) && (
               <div className="mt-4">
-                <p className="text-xs font-semibold text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
                 <div className="flex flex-wrap gap-2">
                   {otherWallets.map((w) => (
                     <button key={w.id} onClick={() => assignTransfer(i, w.id)} className="h-11 px-4 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-sm font-semibold text-indigo-700 dark:text-indigo-300 active:bg-indigo-100">
@@ -725,23 +727,23 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         {/* Details */}
         {!locked && (
           <div>
-            <button onClick={() => setMoreDetails((v) => !v)} className="h-11 text-sm font-semibold text-slate-500">
+            <button onClick={() => setMoreDetails((v) => !v)} className="h-11 text-sm font-semibold text-slate-500 dark:text-slate-400">
               {moreDetails ? "▾" : "▸"} {t("Edit date, amount or description")}
             </button>
             {moreDetails && (
               <div className="grid grid-cols-2 gap-3 mt-2">
                 <label className="block">
-                  <span className="text-xs text-slate-500">{t("Date")}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{t("Date")}</span>
                   <input type="date" value={r.date} onChange={(e) => p.updateRow(i, "date", e.target.value)}
                     className="mt-1 w-full px-3 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-slate-500">{t("Amount (€)")}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{t("Amount (€)")}</span>
                   <input inputMode="decimal" value={r.amount} onChange={(e) => p.updateRow(i, "amount", e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))}
                     className="mt-1 w-full px-3 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-base tabular-nums text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </label>
                 <label className="block col-span-2">
-                  <span className="text-xs text-slate-500">{t("Description")}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{t("Description")}</span>
                   <input value={r.description} onChange={(e) => p.updateRow(i, "description", e.target.value)}
                     className="mt-1 w-full px-3 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </label>
@@ -819,12 +821,13 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-50 dark:bg-slate-950" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <BackToClose onClose={onClose} />
       <div className="flex items-center gap-2 px-3 h-16 shrink-0">
-        <button onClick={onClose} aria-label={t("Close")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
+        <button onClick={onClose} aria-label={t("Close")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-800">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
         </button>
         <p className="flex-1 text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Quick categorize")}</p>
-        <p className="text-sm font-semibold text-slate-500 tabular-nums pr-2">{Math.min(handled + 1, queue.length)} / {queue.length}</p>
+        <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums pr-2">{Math.min(handled + 1, queue.length)} / {queue.length}</p>
       </div>
       <div className="h-1.5 mx-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden shrink-0">
         <div className="h-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${progress}%` }} />
@@ -834,7 +837,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
         <div className="flex-1 flex flex-col items-center justify-center px-8 text-center gap-3">
           <p className="text-6xl">{later ? "👍" : "🎉"}</p>
           <p className="text-2xl font-semibold text-slate-800 dark:text-slate-100">{later ? t("End of the cards") : t("All done!")}</p>
-          <p className="text-base text-slate-500">
+          <p className="text-base text-slate-500 dark:text-slate-400">
             {later
               ? t(later === 1 ? "{n} transaction left for later still has no category." : "{n} transactions left for later still have no category.", { n: later })
               : t("Every transaction you went through now has a category.")}
@@ -852,7 +855,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
               onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
               onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (s !== null && e.changedTouches[0].clientX - s < -70) next(); }}
               className={`rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/5 px-5 py-6 text-center transition-all duration-150 ${leaving === "left" ? "-translate-x-full opacity-0" : leaving === "up" ? "-translate-y-6 opacity-0" : ""}`}>
-              <p className="text-sm text-slate-500 capitalize">
+              <p className="text-sm text-slate-500 dark:text-slate-400 capitalize">
                 {r.date ? new Date(`${r.date}T12:00:00`).toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long" }) : ""}
               </p>
               <p className="mt-2 text-xl font-semibold text-slate-800 dark:text-slate-100 break-words">{r.description || t("(no description)")}</p>
@@ -865,7 +868,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 mb-2">{showAll ? t("All categories") : t("Suggested")}</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{showAll ? t("All categories") : t("Suggested")}</p>
               <CategoryGrid categories={showAll ? suggestions : suggestions.slice(0, 6)} onPick={(c) => void pick(c)} highlight={showAll ? topIds : undefined} />
               {suggestions.length > 6 && (
                 <button onClick={() => setShowAll((v) => !v)} className="mt-2 w-full h-12 rounded-2xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
@@ -877,7 +880,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
 
             {otherWallets.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
                 <div className="flex flex-wrap gap-2">
                   {otherWallets.map((w) => (
                     <button key={w.id} onClick={() => void pickTransfer(w)} className="h-11 px-4 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-sm font-semibold text-indigo-700 dark:text-indigo-300 active:bg-indigo-100">{w.icon} {w.name}</button>

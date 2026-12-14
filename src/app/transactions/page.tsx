@@ -111,7 +111,7 @@ export default function TransactionsPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Transactions")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             {data ? t(data.total === 1 ? "{n} record · {period}" : "{n} records · {period}", { n: data.total, period: periodLabel(filters) }) : t("Loading…")}
           </p>
         </div>
@@ -149,30 +149,26 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      {/* Summary strip */}
+      {/* Summary strip: bare figures on the canvas, Net is plain ink */}
       {data && (
-        <div className="grid grid-cols-3 gap-3 mb-5">
-          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 px-4 py-3">
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mb-0.5">{t("Income")}</p>
-            <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">{fmt(data.summary.income)}</p>
+        <dl className="grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-800 mb-6">
+          <div className="pr-5">
+            <dt className="text-sm text-slate-600 dark:text-slate-400">{t("Income")}</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">{fmt(data.summary.income)}</dd>
           </div>
-          <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 px-4 py-3">
-            <p className="text-xs text-red-700 dark:text-red-400 font-medium mb-0.5">{t("Expenses")}</p>
-            <p className="text-lg font-semibold text-red-700 dark:text-red-300">{fmt(data.summary.expenses)}</p>
+          <div className="px-5">
+            <dt className="text-sm text-slate-600 dark:text-slate-400">{t("Expenses")}</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-red-700 dark:text-red-400 mt-0.5">{fmt(data.summary.expenses)}</dd>
           </div>
-          <div className={`rounded-xl px-4 py-3 border ${savings >= 0 ? "bg-blue-50 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/40" : "bg-orange-50 dark:bg-orange-950/30 border-orange-100 dark:border-orange-900/40"}`}>
-            <p className={`text-xs font-medium mb-0.5 ${savings >= 0 ? "text-blue-700 dark:text-blue-400" : "text-orange-600 dark:text-orange-400"}`}>
-              {t("Net")}
-            </p>
-            <p className={`text-lg font-semibold ${savings >= 0 ? "text-blue-700 dark:text-blue-300" : "text-orange-600 dark:text-orange-300"}`}>
-              {fmt(savings)}
-            </p>
+          <div className="pl-5">
+            <dt className="text-sm text-slate-600 dark:text-slate-400">{t("Net")}</dt>
+            <dd className={`text-2xl font-semibold tabular-nums mt-0.5 ${savings >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{fmt(savings)}</dd>
           </div>
-        </div>
+        </dl>
       )}
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 mb-4">
+      <div className="pb-4 mb-2 border-b border-slate-200 dark:border-slate-800">
         <TransactionFilters
           filters={filters}
           categories={categories}
@@ -182,7 +178,7 @@ export default function TransactionsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <div>
         <TransactionList
           transactions={data?.transactions ?? []}
           loading={loading}
@@ -193,7 +189,7 @@ export default function TransactionsPage() {
         {/* Pagination */}
         {data && data.totalPages > 1 && (
           <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm">
-            <span className="text-slate-400 text-xs">
+            <span className="text-slate-500 dark:text-slate-400 text-xs">
               {t("Page {page} of {total}", { page: data.page, total: data.totalPages })}
             </span>
             <div className="flex gap-2">

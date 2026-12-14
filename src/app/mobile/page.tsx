@@ -23,6 +23,9 @@ import { tr } from "@/lib/i18n/dictionaries";
 import { dateFromKey, formatMoney, localDateKey } from "@/lib/money";
 import { useOnline } from "@/hooks/useOnline";
 import { OUTBOX_EVENT, flushOutbox, readOutbox, removeFromOutbox, retryOutboxEntry, type OutboxEntry } from "@/lib/outbox";
+import Icon from "@/components/Icon";
+import CategoryGlyph from "@/components/CategoryGlyph";
+import SwipeRow from "@/components/mobile/SwipeRow";
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Category {
   id: string;
@@ -112,13 +115,13 @@ function Sparkline({ data, loading, failed, selected, onOpen, onRetry }: { data:
       className="shrink-0 flex flex-col items-end gap-1 -m-1.5 p-1.5 rounded-xl active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:outline-brand">
       <span aria-hidden className="flex items-end gap-1.5 h-11">
         {data.map((d) => (
-          <span key={d.key} className={`flex items-end gap-px h-full ${d.key === selected ? "" : "opacity-50"}`}>
-            <span className="w-1.5 rounded-t-sm bg-emerald-600 dark:bg-emerald-500" style={{ height: pct(d.income) }} />
-            <span className="w-1.5 rounded-t-sm bg-red-500" style={{ height: pct(d.expenses) }} />
+          <span key={d.key} className="flex items-end gap-px h-full">
+            <span className={`w-1.5 rounded-t-sm ${d.key === selected ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"}`} style={{ height: pct(d.income) }} />
+            <span className={`w-1.5 rounded-t-sm ${d.key === selected ? "bg-red-500/80" : "bg-slate-300/70 dark:bg-slate-700/70"}`} style={{ height: pct(d.expenses) }} />
           </span>
         ))}
       </span>
-      <span aria-hidden className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("12 months")} ›</span>
+      <span aria-hidden className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("History")} ›</span>
     </button>
   );
 }
@@ -133,6 +136,8 @@ export default function MobilePage() {
   const [loading, setLoading]           = useState(true);
   const [sheet, setSheet]               = useState<SheetMode>(null);
   const [deleteId, setDeleteId]         = useState<string | null>(null);
+  /** Row slid open to show its Delete (one at a time) */
+  const [swipeId, setSwipeId]           = useState<string | null>(null);
   const [transferId, setTransferId]     = useState<string | null>(null); // transfer open for view/edit
   const [deleting, setDeleting]         = useState(false);
   const [chart, setChart]               = useState<MonthPoint[]>([]); // last 12 months (the home chart shows 6)
@@ -482,7 +487,7 @@ export default function MobilePage() {
   // ── not logged in ────────────────────────────────────────────────────────────
   if (status === "unauthenticated") {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-6 px-6">
+      <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 flex flex-col items-center justify-center gap-6 px-6">
         <BrandMark size={56} />
         <h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t("MoneyMind")}</h1>
         <p className="text-slate-600 dark:text-slate-400 text-base text-center">{t("Sign in to track your finances")}</p>
@@ -498,7 +503,7 @@ export default function MobilePage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
+      <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 flex items-center justify-center">
         <div className="text-slate-600 dark:text-slate-400 text-base">{t("Loading…")}</div>
       </div>
     );
@@ -532,7 +537,7 @@ export default function MobilePage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
+      className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col"
       style={{ paddingBottom: MOBILE_NAV_PADDING }}
     >
       {/* ── Header, on the bare canvas: account, the balance, the month's flow and its bars ── */}
@@ -568,7 +573,7 @@ export default function MobilePage() {
           ))}
           <Link href="/mobile/import" aria-label={t("Import")}
             className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:outline-brand">
-            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </Link>
         </div>
 
@@ -588,25 +593,29 @@ export default function MobilePage() {
 
         {!query && (<>
           {/* The balance: the one number this screen is about */}
-          <div className="mt-4">
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t("Balance")}</p>
-            <BigAmount value={activeWallet?.balance ?? totalBalance} />
+          <div className="mt-3">
+            <p className="text-[13px] text-slate-600 dark:text-slate-400">{t("Balance")}</p>
+            {loading && wallets.length === 0 ? (
+              <div aria-hidden className="mt-1 h-11 w-48 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />
+            ) : (
+              <BigAmount value={activeWallet?.balance ?? totalBalance} />
+            )}
           </div>
 
-          {/* The month: its figures and its place in the last 6 months (swipe to change month) */}
-          <div className="mt-3 touch-pan-y" {...swipe}>
+          {/* The month: switcher, then its net and flow beside the last 6 months (swipe to change month) */}
+          <div className="mt-4 touch-pan-y" {...swipe}>
             <MonthSwitcher month={month} onChange={changeMonth} />
-            <div className="mt-3 flex items-end justify-between gap-x-4">
+            <div className="mt-2 flex items-end justify-between gap-x-4">
               <div className="min-w-0">
-                <p className="text-sm text-slate-600 dark:text-slate-400">
+                <p className="text-[13px] text-slate-600 dark:text-slate-400">
                   {isCurrentMonth ? t("Net this month") : t("Net in {month}", { month: formatMonth(month) })}
                 </p>
-                <p className={`text-2xl font-semibold tracking-tight tabular-nums whitespace-nowrap ${balance > 0 ? "text-emerald-700 dark:text-emerald-400" : balance < 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
-                  {loadError ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
+                <p className={`text-xl font-semibold tracking-tight tabular-nums whitespace-nowrap ${balance > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100"}`}>
+                  {loadError || loading ? "—" : formatMoney(balance, { sign: balance > 0 ? "always" : "auto" })}
                 </p>
-                <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm font-semibold tabular-nums">
-                  <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"><span className="sr-only">{t("Income")}: </span>{loadError ? "—" : formatMoney(income, { sign: "always" })}</span>
-                  <span className="whitespace-nowrap text-red-700 dark:text-red-400"><span className="sr-only">{t("Expenses")}: </span>{loadError ? "—" : formatMoney(-expense)}</span>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] tabular-nums text-slate-600 dark:text-slate-400">
+                  <span className="whitespace-nowrap">{t("In")} <span className="font-medium text-emerald-700 dark:text-emerald-400">{loadError || loading ? "—" : formatMoney(income)}</span></span>
+                  <span className="whitespace-nowrap">{t("Out")} <span className="font-medium text-slate-700 dark:text-slate-200">{loadError || loading ? "—" : formatMoney(expense)}</span></span>
                 </p>
               </div>
               <Sparkline data={chart.slice(-6)} loading={chartLoading} failed={chartFailed} selected={month} onOpen={() => setChartDetail(true)} onRetry={loadChart} />
@@ -657,9 +666,13 @@ export default function MobilePage() {
           </section>
         )}
         {loading ? (
-          <div aria-busy="true" aria-label={t("Loading…")} className="space-y-2">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-[62px] rounded-xl bg-slate-200/60 dark:bg-slate-900 animate-pulse motion-reduce:animate-none" />
+          <div aria-busy="true" aria-label={t("Loading…")} className="pt-3 space-y-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 animate-pulse motion-reduce:animate-none">
+                <span className="w-8 h-8 rounded-full bg-slate-200/80 dark:bg-slate-800" />
+                <span className="flex-1 space-y-1.5"><span className="block h-3.5 w-2/5 rounded bg-slate-200/80 dark:bg-slate-800" /><span className="block h-3 w-1/4 rounded bg-slate-200/60 dark:bg-slate-800/70" /></span>
+                <span className="h-3.5 w-14 rounded bg-slate-200/80 dark:bg-slate-800" />
+              </div>
             ))}
           </div>
         ) : loadError ? (
@@ -681,121 +694,101 @@ export default function MobilePage() {
               {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
             {activeWallet && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
-            {!query && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with − Expense or + Income below.")}</p>}
+            {!query && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with Expense or Income below.")}</p>}
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="-mx-4">
             {sortedDates.map((date) => (
-              <section key={date} aria-labelledby={`day-${date}`}>
+              <section key={date} aria-labelledby={`day-${date}`} className="mb-3">
                 {(() => {
                   const net = grouped[date].reduce((n, x) => x.isTransfer ? n : n + (x.direction === "INCOME" ? x.amount : -x.amount), 0);
                   return (
-                    <h2 id={`day-${date}`} className="scroll-mt-4 flex items-baseline justify-between gap-3 mb-2 px-1">
-                      <span className="text-[15px] font-semibold text-slate-700 dark:text-slate-300 first-letter:uppercase truncate">{formatDateLabel(date, !!query)}</span>
+                    <h2 id={`day-${date}`} className="scroll-mt-4 flex items-baseline justify-between gap-3 px-4 pt-2 pb-1">
+                      <span className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 first-letter:uppercase truncate">{formatDateLabel(date, !!query)}</span>
                       {net !== 0 && (
-                        <span className={`shrink-0 whitespace-nowrap text-[15px] font-medium tabular-nums ${net > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+                        <span className="shrink-0 whitespace-nowrap text-[13px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
                           <span className="sr-only">{t("Day total")}: </span>{formatMoney(net, { sign: "always" })}
                         </span>
                       )}
                     </h2>
                   );
                 })()}
-                <ul className="rounded-2xl bg-white dark:bg-slate-900 divide-y divide-slate-200/80 dark:divide-slate-800/80">
-                  {grouped[date].map((tx) => (
-                    <li key={tx.id}>
-                      {/* Transaction row: the row opens it (a real button); delete sits beside it */}
-                      <div id={`tx-${tx.id}`}
-                        className={`flex items-center rounded-2xl pr-1.5 transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "ring-2 ring-brand dark:ring-brand-lit" : "ring-0"}`}>
-                      <button type="button"
-                        className="flex-1 min-w-0 flex items-center gap-3 pl-3 pr-1 py-2.5 rounded-xl text-left active:bg-slate-100 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2"
-                        onClick={() => {
-                          if (deleteId === tx.id) setDeleteId(null);
-                          else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
-                          else setSheet({ type: "edit", tx });
-                        }}
-                      >
-                        {/* Icon */}
-                        <div aria-hidden className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-800 ${
-                          tx.isTransfer ? "text-slate-500 dark:text-slate-400"
-                          : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300"
-                        }`}>
-                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            {tx.isTransfer ? <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
-                              : tx.direction === "INCOME" ? <path d="M17 7 7 17M15 17H7V9" /> : <path d="M7 17 17 7M9 7h8v8" />}
-                          </svg>
-                        </div>
-
-                        {/* Info */}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-base font-medium text-slate-900 dark:text-slate-100 truncate">
-                            {tx.description ?? tx.category.name}
-                            {(tx._count?.attachments ?? 0) > 0 && <span role="img" aria-label={t("Has attachments")} className="ml-1">📎</span>}
-                          </p>
-                          <p className="text-sm text-slate-600 dark:text-slate-400 truncate">
-                            {(() => {
-                              const own = tx.wallet ?? defaultWallet ?? null;
-                              if (tx.isTransfer) {
-                                const from = tx.direction === "EXPENSE" ? own : tx.transferPeer;
-                                const to = tx.direction === "EXPENSE" ? tx.transferPeer : own;
-                                return `${from?.name ?? "?"} → ${to?.name ?? "?"}`;
-                              }
-                              // With one account selected the account is obvious; otherwise show it
-                              const base = !walletFilter && own && wallets.length > 1 ? `${tx.category.name} · ${own.name}` : tx.category.name;
-                              return tx.debt ? `${base} · ${tx.debtRole === "INCREASE" ? t("increases {name}", { name: tx.debt.name }) : t("reduces {name}", { name: tx.debt.name })}` : base;
-                            })()}
-                          </p>
-                        </div>
-
-                        {/* Amount */}
-                        <p className={`text-base font-medium tabular-nums shrink-0 ${
-                          tx.isTransfer ? "text-slate-500 dark:text-slate-400" : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
-                        }`}>
-                          {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
-                        </p>
-                      </button>
-
-                        {/* Delete button */}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
+                <ul>
+                  {grouped[date].map((tx, i) => {
+                    const name = tx.description ?? tx.category.name;
+                    const meta = (() => {
+                      const own = tx.wallet ?? defaultWallet ?? null;
+                      if (tx.isTransfer) {
+                        const from = tx.direction === "EXPENSE" ? own : tx.transferPeer;
+                        const to = tx.direction === "EXPENSE" ? tx.transferPeer : own;
+                        return `${from?.name ?? "?"} → ${to?.name ?? "?"}`;
+                      }
+                      // Most telling first, so truncation drops the least: category, debt, then the account
+                      // (with one account selected the account is obvious and left out)
+                      return [
+                        tx.category.name,
+                        tx.debt ? (tx.debtRole === "INCREASE" ? t("increases {name}", { name: tx.debt.name }) : t("reduces {name}", { name: tx.debt.name })) : null,
+                        !walletFilter && own && wallets.length > 1 ? own.name : null,
+                      ].filter(Boolean).join(" · ");
+                    })();
+                    return (
+                      <li key={tx.id}>
+                        <SwipeRow open={swipeId === tx.id} onOpenChange={(o) => setSwipeId(o ? tx.id : swipeId === tx.id ? null : swipeId)}
+                          actionLabel={t("Delete")} actionAria={t("Delete “{name}”", { name })}
+                          onAction={(viaKeyboard) => {
+                            setSwipeId(null);
                             setDeleteError("");
                             // Plain entries go at once (with Undo); transfers, which can't be undone, ask first
-                            if (tx.isTransfer) setDeleteId(deleteId === tx.id ? null : tx.id);
-                            // detail 0 = activated by keyboard (Enter/Space), not a tap
-                            else { setDeleteId(tx.id); void handleDelete(tx.id, e.detail === 0); }
-                          }}
-                          aria-label={t("Delete “{name}”", { name: tx.description ?? tx.category.name })}
-                          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-xl text-slate-400 dark:text-slate-600 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-700 dark:active:text-red-400 focus-visible:outline-2"
-                        >
-                          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
-                          </svg>
-                        </button>
-                      </div>
+                            if (tx.isTransfer) setDeleteId(tx.id);
+                            else { setDeleteId(tx.id); void handleDelete(tx.id, viaKeyboard); }
+                          }}>
+                          <button type="button" id={`tx-${tx.id}`}
+                            className={`w-full flex items-center gap-3 pl-4 text-left active:bg-slate-200/50 dark:active:bg-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "shadow-[inset_0_0_0_2px_var(--color-brand)]" : ""}`}
+                            onClick={() => {
+                              if (deleteId === tx.id) setDeleteId(null);
+                              else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
+                              else setSheet({ type: "edit", tx });
+                            }}>
+                            <span aria-hidden className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                              <CategoryGlyph name={tx.category.name} transfer={!!tx.isTransfer} />
+                            </span>
+                            {/* Text and amount share the hairline, inset past the icon */}
+                            <span className={`flex-1 min-w-0 flex items-center gap-3 pr-4 py-2 min-h-[52px] ${i > 0 ? "border-t border-slate-200/80 dark:border-slate-800/80" : ""}`}>
+                              <span className="flex-1 min-w-0">
+                                <span className="flex items-center gap-1 text-[15px] leading-5 font-medium text-slate-900 dark:text-slate-100">
+                                  <span className="truncate">{name}</span>
+                                  {(tx._count?.attachments ?? 0) > 0 && <span role="img" aria-label={t("Has attachments")} className="shrink-0 text-slate-500 dark:text-slate-400"><Icon name="paperclip" size={12} /></span>}
+                                </span>
+                                <span className="block text-[13px] leading-[18px] text-slate-500 dark:text-slate-400 truncate">{meta}</span>
+                              </span>
+                              <span className={`shrink-0 text-[15px] font-medium tabular-nums text-right ${
+                                tx.isTransfer ? "text-slate-500 dark:text-slate-400" : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100"
+                              }`}>
+                                {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: tx.direction === "INCOME" ? "always" : "auto" })}
+                              </span>
+                            </span>
+                          </button>
+                        </SwipeRow>
 
-                      {/* Delete confirm */}
-                      {deleteId === tx.id && deleteError && (
-                        <p role="alert" className="mt-1 px-2 text-base text-red-700 dark:text-red-400">{deleteError}</p>
-                      )}
-                      {deleteId === tx.id && tx.isTransfer && (
-                        <div className="flex gap-2 mt-1 px-1">
-                          <button
-                            onClick={() => handleDelete(tx.id)}
-                            disabled={deleting}
-                            className="flex-1 min-h-11 py-3 rounded-xl bg-red-600 text-white text-base font-semibold active:bg-red-700 disabled:opacity-50"
-                          >
-                            {deleting ? t("Deleting…") : t("Delete transfer")}
-                          </button>
-                          <button
-                            onClick={() => setDeleteId(null)}
-                            className="flex-1 min-h-11 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-base font-medium active:bg-slate-300/70 dark:active:bg-slate-700"
-                          >
-                            {t("Cancel")}
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
+                        {deleteId === tx.id && deleteError && (
+                          <p role="alert" className="px-4 pb-2 text-sm text-red-700 dark:text-red-400">{deleteError}</p>
+                        )}
+                        {/* Transfers have two sides and no undo: confirm inline */}
+                        {deleteId === tx.id && tx.isTransfer && (
+                          <div className="flex items-center justify-end gap-2 px-4 pb-2">
+                            <button onClick={() => setDeleteId(null)}
+                              className="min-h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800">
+                              {t("Cancel")}
+                            </button>
+                            <button onClick={() => handleDelete(tx.id)} disabled={deleting}
+                              className="min-h-11 px-4 rounded-xl text-sm font-semibold bg-red-600 text-white active:bg-red-700 disabled:opacity-50">
+                              {deleting ? t("Deleting…") : t("Delete transfer")}
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -803,7 +796,7 @@ export default function MobilePage() {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="w-full py-3 rounded-[18px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-brand dark:text-brand-lit text-base font-semibold active:bg-slate-100 dark:active:bg-slate-800 disabled:opacity-50"
+                className="mx-4 w-[calc(100%-2rem)] min-h-11 rounded-xl text-brand dark:text-brand-lit text-[15px] font-semibold active:bg-slate-200/70 dark:active:bg-slate-900 disabled:opacity-50"
               >
                 {loadingMore ? t("Loading…") : loadMoreFailed ? t("Couldn't load more. Try again") : t("Load more")}
               </button>
@@ -829,20 +822,22 @@ export default function MobilePage() {
         )}
       </div>
 
-      {/* ── Bottom bar: quick actions + section tabs ── */}
+      {/* ── Bottom bar: the switcher, then one quiet split control to log an entry ── */}
       <MobileNav>
-        <button
-          onClick={() => setSheet({ type: "add", direction: "EXPENSE" })}
-          className="flex-1 py-3 rounded-xl bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 font-semibold text-lg active:bg-slate-200 dark:active:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {t("− Expense")}
-        </button>
-        <button
-          onClick={() => setSheet({ type: "add", direction: "INCOME" })}
-          className="flex-1 py-3 rounded-xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {t("+ Income")}
-        </button>
+        <div role="group" aria-label={t("Add")} className="flex-1 flex h-12 rounded-xl bg-white dark:bg-slate-900 overflow-hidden">
+          {([
+            { dir: "EXPENSE" as const, label: t("Expense"), aria: t("Add Expense"), tone: "bg-red-600", path: "M6 12h12" },
+            { dir: "INCOME" as const, label: t("Income"), aria: t("Add Income"), tone: "bg-emerald-600", path: "M12 6v12M6 12h12" },
+          ]).map((a, i) => (
+            <button key={a.dir} type="button" aria-label={a.aria} onClick={() => setSheet({ type: "add", direction: a.dir })}
+              className={`flex-1 inline-flex items-center justify-center gap-2 text-[16px] font-semibold text-slate-800 dark:text-slate-100 active:bg-slate-200 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${i > 0 ? "border-l border-slate-200 dark:border-slate-800" : ""}`}>
+              <span aria-hidden className={`w-5 h-5 rounded-full ${a.tone} text-white flex items-center justify-center`}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><path d={a.path} /></svg>
+              </span>
+              {a.label}
+            </button>
+          ))}
+        </div>
       </MobileNav>
 
       {catSheet && (
@@ -860,6 +855,7 @@ export default function MobilePage() {
           onClose={() => setSheet(null)}
           onSaved={confirmSaved}
           onQueued={() => { setSheet(null); showNotice(t("Saved on this phone. It will be sent when you're back online.")); }}
+          onDelete={sheet.type === "edit" ? () => { const id = sheet.tx.id; setSheet(null); setDeleteId(id); void handleDelete(id); } : undefined}
         />
       )}
 

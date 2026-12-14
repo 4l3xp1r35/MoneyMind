@@ -141,7 +141,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
       {/* Search */}
       <div className="relative flex-1 min-w-[180px]">
         <svg
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
           width="14" height="14" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
         >
@@ -152,7 +152,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
           placeholder={t("Search description…")}
           value={filters.search}
           onChange={(e) => set("search", e.target.value)}
-          className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+          className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 placeholder-slate-600 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
         />
       </div>
 
@@ -174,7 +174,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
                   : val === "EXPENSE"
                   ? "bg-red-600 text-white"
                   : "bg-slate-700 text-white"
-                : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
+                : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}
           >
             {t(label)}
@@ -205,12 +205,12 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
         {filters.period === "month" && (
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => set("month", shiftMonth(filters.month || currentMonth(), -1))}
-              className="p-2 rounded-lg text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Previous month")}>
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Previous month")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <input type="month" value={filters.month} onChange={(e) => set("month", e.target.value)} className={controlCls} />
             <button type="button" onClick={() => set("month", shiftMonth(filters.month || currentMonth(), 1))}
-              className="p-2 rounded-lg text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Next month")}>
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-600" aria-label={t("Next month")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
@@ -222,7 +222,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
             <input type="date" value={filters.from} max={filters.to || undefined}
               onChange={(e) => onChange({ ...filters, period: "custom", from: e.target.value })}
               className={controlCls} aria-label={t("From")} />
-            <span className="text-slate-400 text-sm">–</span>
+            <span className="text-slate-500 dark:text-slate-400 text-sm">–</span>
             <input type="date" value={filters.to} min={filters.from || undefined}
               onChange={(e) => onChange({ ...filters, period: "custom", to: e.target.value })}
               className={controlCls} aria-label={t("To")} />
@@ -235,7 +235,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
         <button
           type="button"
           onClick={onReset}
-          className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline underline-offset-2 transition-colors"
+          className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline underline-offset-2 transition-colors"
         >
           {t("Reset")}
         </button>

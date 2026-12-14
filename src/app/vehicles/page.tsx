@@ -319,7 +319,7 @@ export default function VehiclesPage() {
   const missingLiters = fuel.length - withLiters.length;
   const totalCost = chargingCost + fuelCost;
 
-  if (vehicles === null) return <div className="p-6 md:p-8 text-sm text-slate-400">{t("Loading…")}</div>;
+  if (vehicles === null) return <div className="p-6 md:p-8 text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</div>;
 
   const tabs: { id: Tab; label: string }[] = meta ? [
     { id: "overview", label: t("Overview") },
@@ -335,7 +335,7 @@ export default function VehiclesPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("vehicles.title")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t("Charging, fuel and km for each vehicle — and what it all costs you")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("Charging, fuel and km for each vehicle — and what it all costs you")}</p>
         </div>
         {vehicles.length > 0 && !showNew && <button onClick={() => setShowNew(true)} className={btnCls}>+ {t("New vehicle")}</button>}
       </div>
@@ -355,9 +355,9 @@ export default function VehiclesPage() {
               {/* Grouped by type, alphabetical inside each group */}
               {ENERGIES.filter((en) => vehicles.some((v) => v.energy === en)).map((en) => (
                 <section key={en}>
-                  <p className="flex items-center gap-2 mb-2 text-xs font-semibold text-slate-500">
+                  <p className="flex items-center gap-2 mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span className={`w-6 h-6 rounded-md flex items-center justify-center ${ENERGY_TONE[en]}`}><VehicleIcon energy={en} size={14} /></span>
-                    {t(ENERGY_META[en].label)} <span className="font-normal text-slate-400">· {vehicles.filter((v) => v.energy === en).length}</span>
+                    {t(ENERGY_META[en].label)} <span className="font-normal text-slate-500 dark:text-slate-400">· {vehicles.filter((v) => v.energy === en).length}</span>
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {vehicles.filter((v) => v.energy === en).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })).map((v) => {
@@ -375,15 +375,15 @@ export default function VehiclesPage() {
                         <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[v.energy]}`}><VehicleIcon energy={v.energy} size={28} /></span>
                         <div className="min-w-0 pr-16">
                           <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">{v.name}</p>
-                          <p className="text-xs text-slate-500">{t(m.label)}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{t(m.label)}</p>
                         </div>
                       </div>
                       <div className="mt-3 flex items-end justify-between gap-3">
                         <div>
-                          <p className="text-xs text-slate-400">{t("Total cost")}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{t("Total cost")}</p>
                           <p className="text-xl font-semibold tabular-nums text-slate-800 dark:text-slate-100">{eur(cost)}</p>
                         </div>
-                        <p className="text-xs text-slate-400 text-right">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 text-right">
                           {[m.charging && v.sessions ? t("{n} charges", { n: v.sessions }) : null, m.fuel && v.refuels ? t("{n} refuels", { n: v.refuels }) : null].filter(Boolean).join(" · ") || t("No records yet")}
                         </p>
                       </div>
@@ -406,7 +406,7 @@ export default function VehiclesPage() {
       {active && meta && (
         <>
           <div className="space-y-3">
-            <button onClick={closeVehicle} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+            <button onClick={closeVehicle} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
               {t("vehicles.title")}
             </button>
@@ -432,7 +432,7 @@ export default function VehiclesPage() {
                 <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">{active.name}</h1>
-                  <p className="text-sm text-slate-500">{t(meta.label)}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t(meta.label)}</p>
                 </div>
                 <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
               </div>
@@ -451,7 +451,7 @@ export default function VehiclesPage() {
             ))}
           </div>
 
-          {loading && <p className="text-xs text-slate-400">{t("Loading…")}</p>}
+          {loading && <p className="text-xs text-slate-500 dark:text-slate-400">{t("Loading…")}</p>}
 
           {/* ── Overview ── */}
           {tab === "overview" && (
@@ -481,7 +481,7 @@ export default function VehiclesPage() {
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                         {t(posted[postMonth] ? "Update expense for {month}" : "Add {month} as an expense", { month: monthLabel(postMonth) })}
                       </p>
-                      <p className="text-xs text-slate-400 mt-0.5">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(m?.kwh ?? 0), amount: eur(amount) })}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("{kwh} charged · {amount} with your tariffs", { kwh: kwh(m?.kwh ?? 0), amount: eur(amount) })}</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
@@ -517,10 +517,10 @@ export default function VehiclesPage() {
               {/* By month — also the table view of the chart */}
               {months.length > 0 && (
                 <div className={`${cardCls} overflow-hidden`}>
-                  <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("By month")}</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("By month")}</p>
                   <div className="overflow-x-auto">
                     <table className="m-cards w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
                         <tr>
                           <th className="px-4 py-2 text-left font-semibold">{t("Month")}</th>
                           <th className="px-4 py-2 text-right font-semibold">km</th>
@@ -546,7 +546,7 @@ export default function VehiclesPage() {
                               {meta.charging && <td data-label={t("Charging")} className="px-4 py-2.5 text-right tabular-nums">{charge ? eur(charge) : "—"}</td>}
                               {meta.fuel && <td data-label={t("Fuel")} className="px-4 py-2.5 text-right tabular-nums">{m.fuelCost ? eur(m.fuelCost) : "—"}</td>}
                               <td data-label={t("Total")} className="m-hide px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
-                              <td data-label="€/km" className="px-4 py-2.5 text-right tabular-nums text-slate-500">{kmM && tot ? eur(tot / kmM) : "—"}</td>
+                              <td data-label="€/km" className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">{kmM && tot ? eur(tot / kmM) : "—"}</td>
                               {meta.charging && (
                                 <td data-label={t("Expense")} className="m-full px-4 py-2.5 text-right whitespace-nowrap">
                                   {posted[k] ? (
@@ -567,7 +567,7 @@ export default function VehiclesPage() {
                       </tbody>
                     </table>
                   </div>
-                  {meta.fuel && <p className="px-4 py-2 text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800">{t("Refuels are added to your expenses when you save them.")}</p>}
+                  {meta.fuel && <p className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">{t("Refuels are added to your expenses when you save them.")}</p>}
                 </div>
               )}
 
@@ -603,7 +603,7 @@ export default function VehiclesPage() {
                 <div className={`${cardCls} p-5 space-y-3`}>
                   <div>
                     <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">⚡ {t("Add charging")}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{t("For charges outside your charger's export — e.g. at work or a public station.")}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("For charges outside your charger's export — e.g. at work or a public station.")}</p>
                   </div>
                   <ManualChargeForm vehicle={active} onCancel={() => setShowManualCharge(false)}
                     onSaved={(msg) => { setShowManualCharge(false); setNotice({ ok: true, text: msg }); void refresh(); }} />
@@ -613,8 +613,8 @@ export default function VehiclesPage() {
               {preview && (
                 <div className={`${cardCls} p-5 space-y-3 border-emerald-300 dark:border-emerald-800`}>
                   <div>
-                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Import preview")} · <span className="font-normal text-slate-500">{preview.fileName}</span></p>
-                    <p className="text-xs text-slate-400 mt-0.5">{preview.source}{preview.deviceId ? ` · ${t("Device")} ${preview.deviceId}` : ""}{preview.owner ? ` · ${preview.owner}` : ""}</p>
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Import preview")} · <span className="font-normal text-slate-500 dark:text-slate-400">{preview.fileName}</span></p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{preview.source}{preview.deviceId ? ` · ${t("Device")} ${preview.deviceId}` : ""}{preview.owner ? ` · ${preview.owner}` : ""}</p>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Stat label={t("Sessions")} value={String(preview.sessions.length)} />
@@ -623,9 +623,9 @@ export default function VehiclesPage() {
                     <Stat label={t("Estimated cost")} value={eur(preview.sessions.reduce((n, s) => n + sessionCost({ ...s, cost: null }, tariffs), 0))} accent />
                   </div>
                   {(preview.skippedEmpty > 0 || preview.skippedInvalid > 0) && (
-                    <p className="text-xs text-slate-500">{t("Ignored: {empty} sessions with 0 kWh (cancelled or still charging), {invalid} unreadable rows.", { empty: preview.skippedEmpty, invalid: preview.skippedInvalid })}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t("Ignored: {empty} sessions with 0 kWh (cancelled or still charging), {invalid} unreadable rows.", { empty: preview.skippedEmpty, invalid: preview.skippedInvalid })}</p>
                   )}
-                  <p className="text-xs text-slate-400">{t("Times in the file are UTC{offset}; they are shown in your local time.", { offset: preview.utcOffsetMin >= 0 ? `+${preview.utcOffsetMin / 60}` : String(preview.utcOffsetMin / 60) })}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t("Times in the file are UTC{offset}; they are shown in your local time.", { offset: preview.utcOffsetMin >= 0 ? `+${preview.utcOffsetMin / 60}` : String(preview.utcOffsetMin / 60) })}</p>
                   <div className="flex gap-2">
                     <button onClick={confirmImport} disabled={importing} className={btnCls}>{importing ? t("Importing…") : t("Import {n} sessions into {name}", { n: preview.sessions.length, name: active.name })}</button>
                     <button onClick={() => setPreview(null)} className={ghostCls}>{t("Cancel")}</button>
@@ -639,11 +639,11 @@ export default function VehiclesPage() {
                 <BulkBar t={t} total={sessions.length} selectedCount={sessionSel.selected.size} busy={deletingSessions}
                   onDeleteSelected={() => void deleteSessions([...sessionSel.selected])} onDeleteAll={() => void deleteSessions("all")} onClear={sessionSel.clear} />
                 {sessions.length === 0 ? (
-                  <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("No charging sessions yet — import your charger's .xlsx export.")}</p>
+                  <p className="px-4 py-10 text-sm text-slate-500 dark:text-slate-400 text-center">{t("No charging sessions yet — import your charger's .xlsx export.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="m-cards w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
                         <tr>
                           <th className="pl-4 pr-1 py-2 w-8">
                             <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sessionSel.allSelected}
@@ -672,7 +672,7 @@ export default function VehiclesPage() {
                             </td>
                             <td data-label={t("Start")} className="px-4 py-2.5 whitespace-nowrap">{dateTime(s.startAt)}</td>
                             <td data-label={t("Cost")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(s.cost)}</td>
-                            <td data-label={t("End")} className="m-hide px-4 py-2.5 whitespace-nowrap text-slate-500">{s.endAt ? dateTime(s.endAt) : "—"}</td>
+                            <td data-label={t("End")} className="m-hide px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400">{s.endAt ? dateTime(s.endAt) : "—"}</td>
                             <td data-label={t("Duration")} className="px-4 py-2.5 text-right tabular-nums">{hm(s.durationMin)}</td>
                             <td data-label={t("Energy")} className="px-4 py-2.5 text-right tabular-nums">{kwh(s.energyKwh)}</td>
                             <td data-label={t("Cost")} className="m-hide px-4 py-2.5 text-right tabular-nums font-medium">

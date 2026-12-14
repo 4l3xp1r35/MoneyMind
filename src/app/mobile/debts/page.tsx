@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
-import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barSecondary, barDanger } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import TransactionSheet, { type EditableTransaction } from "@/components/mobile/TransactionSheet";
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
@@ -13,6 +13,7 @@ import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { useDoubleTap } from "@/hooks/useDoubleTap";
+import Icon from "@/components/Icon";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -80,7 +81,7 @@ function NewDebtSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <div>
           <label htmlFor="m-debt-initial" className={sheetLabelCls}>{t("Amount owed today (€)")}</label>
           <input id="m-debt-initial" inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} placeholder="0,00" className={`${sheetInputCls} text-lg tabular-nums`} />
-          <p className="text-sm text-slate-500 dark:text-slate-500 mt-1.5">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
         </div>
         <div>
           <label htmlFor="m-debt-notes" className={sheetLabelCls}>{t("Notes (optional)")}</label>
@@ -163,7 +164,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
             ))}
             {!cats.some((c) => c.name === newCatName) && (
               <button type="button" onClick={() => setCategoryId(NEW_CATEGORY)}
-                className={`px-4 py-2.5 rounded-xl text-base font-medium border-2 border-dashed ${categoryId === NEW_CATEGORY ? "border-emerald-500 text-emerald-700 dark:text-emerald-300" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-500"}`}>+ {newCatName}</button>
+                className={`px-4 py-2.5 rounded-xl text-base font-medium border-2 border-dashed ${categoryId === NEW_CATEGORY ? "border-emerald-500 text-emerald-700 dark:text-emerald-300" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400"}`}>+ {newCatName}</button>
             )}
           </div>
         </div>
@@ -177,7 +178,7 @@ function MoveSheet({ debt, role, categories, wallets, onCategoryCreated, onClose
             <input id="m-move-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("Optional")} className={sheetInputCls} />
           </div>
         </div>
-        <p className="text-sm text-slate-500 dark:text-slate-500 text-center">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 text-center">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
         {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
         <button type="submit" disabled={saving || !amount.trim()} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-50">
           {saving ? t("Saving…") : t("Save")}
@@ -223,7 +224,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
         {rows === null ? (
           <div className="space-y-2">{Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-14 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : rows.length === 0 ? (
-          <p className="text-center text-base text-slate-500 dark:text-slate-500 py-6">{t("No transactions found. Try another description or clear it.")}</p>
+          <p className="text-center text-base text-slate-500 dark:text-slate-400 py-6">{t("No transactions found. Try another description or clear it.")}</p>
         ) : (
           <div className="space-y-2">
             {rows.map((r) => {
@@ -237,7 +238,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-base font-medium text-slate-900 dark:text-slate-100 truncate">{r.description || r.category}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
+                      <span className="block text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
                     </span>
                     <span className={`text-base font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
                   </button>
@@ -245,7 +246,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                     <div className="grid grid-cols-2 gap-1 mx-3 mb-3 p-1 rounded-xl bg-white dark:bg-slate-900">
                       {(["DECREASE", "INCREASE"] as DebtRole[]).map((rl) => (
                         <button key={rl} type="button" onClick={() => setPicked((m) => new Map(m).set(r.id, rl))}
-                          className={`h-10 rounded-lg text-sm font-semibold ${role === rl ? "bg-slate-300/70 dark:bg-slate-700 text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-500"}`}>
+                          className={`h-10 rounded-lg text-sm font-semibold ${role === rl ? "bg-slate-300/70 dark:bg-slate-700 text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"}`}>
                           {rl === "DECREASE" ? "↓" : "↑"} {t(rl === "DECREASE" ? l.decreasedLabel : l.increasedLabel)}
                         </button>
                       ))}
@@ -315,8 +316,8 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
         <div className="flex items-center justify-between gap-3 -mt-1">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">{debt.name}</h2>
           <MoreMenu size="lg" label={t("Debt options")} items={[
-            { icon: "✏️", label: t("Edit debt"), onSelect: () => { setName(debt.name); setInitial(String(debt.initialAmount).replace(".", ",")); setNotes(debt.notes ?? ""); setEditError(null); setEditing(true); } },
-            { icon: "🗑", label: t("Delete debt"), onSelect: () => void del(), danger: true },
+            { label: t("Edit debt"), onSelect: () => { setName(debt.name); setInitial(String(debt.initialAmount).replace(".", ",")); setNotes(debt.notes ?? ""); setEditError(null); setEditing(true); } },
+            { label: t("Delete debt"), onSelect: () => void del(), danger: true },
           ]} />
         </div>
         {editing && (
@@ -341,18 +342,18 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           </form>
         )}
 
-        <div className="rounded-2xl bg-slate-200/60 dark:bg-slate-800 px-4 py-3">
-          <p className="text-sm text-slate-500 dark:text-slate-400">{owe ? t("I owe") : t("Owed to me")} · {t(l.left)}</p>
+        <div className="py-1">
+          <p className="text-sm text-slate-600 dark:text-slate-400">{owe ? t("I owe") : t("Owed to me")} · {t(l.left)}</p>
           <p className={`text-3xl font-semibold tabular-nums ${isSettled(debt) ? "text-slate-500 dark:text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
           {total > 0 && (
             <>
               <div className="mt-3 h-2.5 rounded-full bg-slate-300/70 dark:bg-slate-700 overflow-hidden">
-                <div className={`h-full rounded-full ${owe ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{t(l.decreasedLabel)} {eur(debt.decreased)} {t("of")} {eur(total)} · {Math.round(progress)}%</p>
             </>
           )}
-          {debt.notes && <p className="text-sm text-slate-500 dark:text-slate-500 mt-2">{debt.notes}</p>}
+          {debt.notes && <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{debt.notes}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -362,7 +363,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
         <button onClick={() => onAction({ type: "link", id: debt.id })} className="w-full h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-base font-semibold active:bg-indigo-100 dark:active:bg-indigo-900/60">🔗 {t("Link existing transactions")}</button>
 
         <div>
-          <p className="text-sm font-semibold text-slate-500 dark:text-slate-500 mb-2">{t("History")}</p>
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">{t("History")}</p>
           {entries === null ? (
             <div className="space-y-2">{Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-12 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
           ) : (
@@ -378,21 +379,21 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
                     aria-label={t("Edit transaction")} className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-300/50 dark:active:bg-slate-700/50">
                     <span className="flex-1 min-w-0">
                       <span className="block text-base text-slate-800 dark:text-slate-200 truncate">{e.description || e.category}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-500 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
+                      <span className="block text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
                     </span>
                     <span className="text-base font-semibold tabular-nums text-slate-800 dark:text-slate-200 shrink-0">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
                   </button>
-                  <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-500 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0">✕</button>
+                  <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0">✕</button>
                 </div>
               ))}
               {debt.initialAmount > 0 && (
-                <div className="flex items-center gap-3 rounded-2xl px-3 py-3 text-slate-500 dark:text-slate-500">
+                <div className="flex items-center gap-3 rounded-2xl px-3 py-3 text-slate-500 dark:text-slate-400">
                   <span className="w-9 text-center">•</span>
                   <p className="flex-1 text-base">{t("Starting amount")} · {day(debt.createdAt)}</p>
                   <span className="text-base font-semibold tabular-nums">{eur(debt.initialAmount)}</span>
                 </div>
               )}
-              {entries.length === 0 && debt.initialAmount === 0 && <p className="text-center text-base text-slate-500 dark:text-slate-500 py-3">{t("No movements yet")}</p>}
+              {entries.length === 0 && debt.initialAmount === 0 && <p className="text-center text-base text-slate-500 dark:text-slate-400 py-3">{t("No movements yet")}</p>}
             </div>
           )}
         </div>
@@ -460,28 +461,24 @@ export default function MobileDebtsPage() {
     return (
       <button key={d.id} aria-pressed={selecting ? isSel : undefined}
         onClick={() => (selecting ? toggle(d.id) : tap(d.id, () => setView({ type: "debt", id: d.id }), () => toggle(d.id)))}
-        className={`w-full text-left rounded-2xl px-4 py-3 touch-manipulation select-none ${isSel ? "bg-red-50 dark:bg-red-950/30 ring-2 ring-red-500" : "bg-white dark:bg-slate-900 active:bg-slate-200/60 dark:active:bg-slate-800"} ${isSettled(d) && !isSel ? "opacity-60" : ""}`}>
+        className={`w-full text-left rounded-xl px-1 py-3 touch-manipulation select-none ${isSel ? "bg-red-50 dark:bg-red-950/30" : "active:bg-slate-200/60 dark:active:bg-slate-800"} ${isSettled(d) && !isSel ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-3">
           {selecting ? (
-            <div aria-hidden className="w-12 h-11 flex items-center justify-center shrink-0">
+            <div aria-hidden className="w-7 h-7 flex items-center justify-center shrink-0">
               <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${isSel ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
                 {isSel && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
               </span>
             </div>
-          ) : (
-            <div className={`w-12 h-11 rounded-2xl flex items-center justify-center shrink-0 text-lg ${owe ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"}`}>
-              {owe ? "↗" : "↙"}
-            </div>
-          )}
+          ) : null}
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">{d.name}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-500 truncate">{isSettled(d) ? `✓ ${t("Settled")}` : d.lastActivity ? t("Last movement {date}", { date: day(d.lastActivity) }) : t("No movements yet")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{isSettled(d) ? `✓ ${t("Settled")}` : d.lastActivity ? t("Last movement {date}", { date: day(d.lastActivity) }) : t("No movements yet")}</p>
           </div>
-          <p className={`text-lg font-semibold tabular-nums shrink-0 ${isSettled(d) ? "text-slate-500 dark:text-slate-500" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, d.remaining))}</p>
+          <p className={`text-lg font-semibold tabular-nums shrink-0 ${isSettled(d) ? "text-slate-500 dark:text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, d.remaining))}</p>
         </div>
         {total > 0 && (
-          <div className="mt-3 h-2 rounded-full bg-slate-200/60 dark:bg-slate-800 overflow-hidden">
-            <div className={`h-full rounded-full ${owe ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${progress}%` }} />
+          <div className="mt-2 h-1.5 rounded-full bg-slate-200/60 dark:bg-slate-800 overflow-hidden">
+            <div className="h-full rounded-full bg-slate-500 dark:bg-slate-400" style={{ width: `${progress}%` }} />
           </div>
         )}
       </button>
@@ -489,22 +486,19 @@ export default function MobileDebtsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-      <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
-        <div className="flex items-center gap-2 mb-4">
-          <span className="text-xl">⇄</span>
-          <h1 className="font-semibold text-lg text-slate-900 dark:text-slate-100">{t("nav.debts")}</h1>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("I owe")}</p>
-            <p className="text-xl font-semibold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
+    <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+      <div className="px-4 pb-4" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 mb-3">{t("nav.debts")}</h1>
+        <dl className="flex gap-8">
+          <div>
+            <dt className="text-sm text-slate-500 dark:text-slate-400">{t("I owe")}</dt>
+            <dd className="text-xl font-semibold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</dd>
           </div>
-          <div className="bg-slate-200/60 dark:bg-slate-800 rounded-2xl px-4 py-3">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t("Owed to me")}</p>
-            <p className="text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
+          <div>
+            <dt className="text-sm text-slate-500 dark:text-slate-400">{t("Owed to me")}</dt>
+            <dd className="text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</dd>
           </div>
-        </div>
+        </dl>
       </div>
 
       <div className="flex-1 px-4 pt-4 space-y-5">
@@ -521,9 +515,8 @@ export default function MobileDebtsPage() {
           <div className="space-y-2">{Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-20 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : debts.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-5xl mb-3">🤝</p>
             <p className="text-base text-slate-500 dark:text-slate-400">{t("No debts yet")}</p>
-            <p className="text-sm text-slate-400 dark:text-slate-600 mt-1">{t("Tap “New debt” below to add one.")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Tap “New debt” below to add one.")}</p>
           </div>
         ) : (
           <>
@@ -532,17 +525,17 @@ export default function MobileDebtsPage() {
               if (!list.length) return null;
               return (
                 <section key={k} className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-500 dark:text-slate-500 px-1">{k === "I_OWE" ? t("I owe") : t("Owed to me")}</p>
-                  {list.map(card)}
+                  <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 px-1">{k === "I_OWE" ? t("I owe") : t("Owed to me")}</p>
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800">{list.map(card)}</div>
                 </section>
               );
             })}
             {settled.length > 0 && (
               <section className="space-y-2">
-                <button onClick={() => setShowSettled((v) => !v)} className="h-11 px-1 text-sm font-semibold text-slate-500 dark:text-slate-500">
+                <button onClick={() => setShowSettled((v) => !v)} className="h-11 px-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
                   {showSettled ? "▾" : "▸"} {t("Settled")} ({settled.length})
                 </button>
-                {showSettled && settled.map(card)}
+                {showSettled && <div className="divide-y divide-slate-200 dark:divide-slate-800">{settled.map(card)}</div>}
               </section>
             )}
           </>
@@ -552,15 +545,15 @@ export default function MobileDebtsPage() {
       <MobileNav>
         {selecting ? (
           <>
-            <button onClick={() => setSelected(new Set())} className="px-5 py-3 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-lg">
+            <button onClick={() => setSelected(new Set())} className={`${barSecondary} flex-none text-slate-700 dark:text-slate-200`}>
               {t("Cancel")}
             </button>
-            <button onClick={() => void deleteSelected()} disabled={deleting} className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-semibold text-lg active:bg-red-700 disabled:opacity-50">
-              🗑 {deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
+            <button onClick={() => void deleteSelected()} disabled={deleting} className={barDanger}>
+              <Icon name="trash" />{deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
             </button>
           </>
         ) : (
-          <button onClick={() => setView({ type: "new" })} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800">
+          <button onClick={() => setView({ type: "new" })} className={barPrimary}>
             + {t("New debt")}
           </button>
         )}

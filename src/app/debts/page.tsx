@@ -9,9 +9,10 @@ import TransactionModal, { type TransactionFormData } from "@/components/transac
 import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
 import { formatMoney } from "@/lib/money";
 
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { noDoubleClickSelect, useDoubleTap } from "@/hooks/useDoubleTap";
+import Icon from "@/components/Icon";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -24,7 +25,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(), { da
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-const labelCls = "block text-xs font-medium text-slate-500 mb-1";
+const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
 const btnCls = "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50";
 const ghostCls = "px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";
@@ -85,7 +86,7 @@ function NewDebtForm({ onCreated, onCancel }: { onCreated: () => void; onCancel?
         <label htmlFor="debt-notes" className={labelCls}>{t("Notes (optional)")}</label>
         <input id="debt-notes" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("Rate, due date, contract…")} className={inputCls} />
       </div>
-      <p className="text-xs text-slate-400">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{t("Leave the amount at 0 if the debt starts now — then record the loan below as the first movement.")}</p>
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !name.trim()} className={btnCls}>{saving ? t("Saving…") : t("Create")}</button>
@@ -165,7 +166,7 @@ function EntryForm({ debt, role, categories, wallets, onCategoryCreated, onDone,
         <label htmlFor="de-desc" className={labelCls}>{t("Description (optional)")}</label>
         <input id="de-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={`${role === "DECREASE" ? "↓" : "↑"} ${debt.name}`} className={inputCls} />
       </div>
-      <p className="text-xs text-slate-500">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{t(direction === "EXPENSE" ? "Creates an expense in Transactions, linked to this debt." : "Creates an income in Transactions, linked to this debt.")}</p>
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving || !amount.trim()} className={btnCls}>{saving ? t("Saving…") : t("Save")}</button>
@@ -225,8 +226,8 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
         </div>
         <button type="submit" className={ghostCls}>{t("Search")}</button>
       </form>
-      {rows === null ? <p className="text-xs text-slate-400">{t("Loading…")}</p> : rows.length === 0 ? (
-        <p className="text-sm text-slate-400 py-4 text-center">{t("No transactions found. Try another description or clear it.")}</p>
+      {rows === null ? <p className="text-xs text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : rows.length === 0 ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">{t("No transactions found. Try another description or clear it.")}</p>
       ) : (
         <ul className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           {rows.map((r) => {
@@ -237,7 +238,7 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
                   onChange={(e) => setPicked((m) => { const n = new Map(m); if (e.target.checked) n.set(r.id, r.suggestedRole); else n.delete(r.id); return n; })} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{r.description || r.category}</p>
-                  <p className="text-xs text-slate-400 truncate">{day(r.date)} · {r.category}{r.wallet ? ` · ${r.wallet.icon} ${r.wallet.name}` : ""}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(r.date)} · {r.category}{r.wallet ? ` · ${r.wallet.icon} ${r.wallet.name}` : ""}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</p>
                 </div>
                 {role && (
                   <select value={role} onChange={(e) => setPicked((m) => new Map(m).set(r.id, e.target.value as DebtRole))} className="text-xs px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
@@ -301,7 +302,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
     ev.preventDefault();
     const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: editName, initialAmount: editInitial || 0, notes: editNotes }) });
     if (res.ok) await refresh();
-    else alert(t((await res.json().catch(() => ({}))).error ?? "Unknown error"));
+    else void noticeDialog(t((await res.json().catch(() => ({}))).error ?? "Unknown error"));
   }
   async function del() {
     if (!(await confirmDialog(t("Delete the debt \"{name}\"? Its transactions stay in Transactions, only unlinked.", { name: debt.name })))) return;
@@ -329,14 +330,14 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
           )}
           <div className="min-w-0 flex-1">
             <p className="text-base font-semibold text-slate-800 dark:text-slate-100 truncate">{debt.name}</p>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {settled ? `✓ ${t("Settled")}` : debt.lastActivity ? t("Last movement {date}", { date: day(debt.lastActivity) }) : t("No movements yet")}
               {debt.notes ? ` · ${debt.notes}` : ""}
             </p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-xs text-slate-400">{owe ? t("Still to pay") : t("Still to receive")}</p>
-            <p className={`text-xl font-semibold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{owe ? t("Still to pay") : t("Still to receive")}</p>
+            <p className={`text-xl font-semibold tabular-nums ${settled ? "text-slate-500" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
           </div>
         </div>
         {total > 0 && (
@@ -344,7 +345,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
             <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div className={`h-full rounded-full ${owe ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${progress}%` }} />
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {t(labels.decreasedLabel)} {eur(debt.decreased)} {t("of")} {eur(total)} · {Math.round(progress)}%
               {debt.remaining < -0.005 && <span className="text-amber-600"> · {t("{amount} more than owed", { amount: eur(-debt.remaining) })}</span>}
             </p>
@@ -354,8 +355,8 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
       {/* Edit / delete the debt itself: secondary actions, kept at the top next to the name */}
       <div className="absolute top-3 right-3">
         <MoreMenu label={t("Debt options")} items={[
-          { icon: "✏️", label: t("Edit debt"), onSelect: startEdit },
-          { icon: "🗑", label: t("Delete debt"), onSelect: () => void del(), danger: true },
+          { label: t("Edit debt"), onSelect: startEdit },
+          { label: t("Delete debt"), onSelect: () => void del(), danger: true },
         ]} />
       </div>
       </div>
@@ -364,7 +365,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
         <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-4 space-y-4">
           {panel === "edit" && (
             <form onSubmit={saveEdit} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-3">
-              <p className="sm:col-span-2 text-sm font-semibold text-slate-700 dark:text-slate-200">✏️ {t("Edit debt")}</p>
+              <p className="sm:col-span-2 text-sm font-semibold text-slate-700 dark:text-slate-200">{t("Edit debt")}</p>
               <div>
                 <label htmlFor={`ed-n-${debt.id}`} className={labelCls}>{t("Name")}</label>
                 <input id={`ed-n-${debt.id}`} required maxLength={80} value={editName} onChange={(e) => setEditName(e.target.value)} className={inputCls} />
@@ -396,8 +397,8 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
           {panel === "link" && <LinkPanel debt={debt} onDone={() => void refresh()} onCancel={() => setPanel(null)} />}
 
           <div>
-            <p className="text-xs font-medium text-slate-500 mb-2">{t("History")}</p>
-            {entries === null ? <p className="text-xs text-slate-400">{t("Loading…")}</p> : (
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">{t("History")}</p>
+            {entries === null ? <p className="text-xs text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {entries.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 py-2">
@@ -407,7 +408,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
                     </button>
                     <div className="flex-1 min-w-0">
                       <p className="text-slate-700 dark:text-slate-200 truncate">{e.description || e.category}</p>
-                      <p className="text-xs text-slate-400 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? labels.decreasedLabel : labels.increasedLabel)} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? labels.decreasedLabel : labels.increasedLabel)} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
                     </div>
                     <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
                     <IconButton kind="edit" label={t("Edit transaction")} onClick={() => setEditTx({
@@ -418,14 +419,14 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
                   </li>
                 ))}
                 {debt.initialAmount > 0 && (
-                  <li className="flex items-center gap-3 py-2 text-slate-500">
+                  <li className="flex items-center gap-3 py-2 text-slate-500 dark:text-slate-400">
                     <span className="w-9 h-9 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-slate-800 shrink-0">•</span>
                     <p className="flex-1">{t("Starting amount")} · {day(debt.createdAt)}</p>
                     <span className="tabular-nums font-semibold">{eur(debt.initialAmount)}</span>
                     <span className="w-20" />
                   </li>
                 )}
-                {entries.length === 0 && debt.initialAmount === 0 && <li className="py-4 text-center text-slate-400">{t("No movements yet")}</li>}
+                {entries.length === 0 && debt.initialAmount === 0 && <li className="py-4 text-center text-slate-500 dark:text-slate-400">{t("No movements yet")}</li>}
               </ul>
             )}
           </div>
@@ -502,18 +503,18 @@ export default function DebtsPage() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("nav.debts")}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t("What you owe and what others owe you — linked to your transactions.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("What you owe and what others owe you — linked to your transactions.")}</p>
         </div>
         <button onClick={() => setShowNew((v) => !v)} className={ghostCls}>+ {t("New debt")}</button>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className={`${cardCls} px-5 py-4`}>
-          <p className="text-xs font-medium text-slate-500">{t("I owe")}</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t("I owe")}</p>
           <p className="text-2xl font-semibold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
         </div>
         <div className={`${cardCls} px-5 py-4`}>
-          <p className="text-xs font-medium text-slate-500">{t("Owed to me")}</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t("Owed to me")}</p>
           <p className="text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
         </div>
       </div>
@@ -530,13 +531,13 @@ export default function DebtsPage() {
             <button onClick={() => setSelected(new Set())} className={ghostCls}>{t("Cancel")}</button>
             <button onClick={() => void deleteSelected()} disabled={deleting}
               className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50">
-              🗑 {deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
+              <Icon name="trash" className="mr-1.5 -mt-0.5" />{deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
             </button>
           </div>
         </div>
       )}
 
-      {debts === null ? <p className="text-sm text-slate-400">{t("Loading…")}</p> : (
+      {debts === null ? <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : (
         <>
           {(["I_OWE", "OWED_TO_ME"] as DebtKind[]).map((k) => {
             const list = active.filter((d) => d.kind === k);
@@ -550,7 +551,7 @@ export default function DebtsPage() {
           })}
           {settled.length > 0 && (
             <section className="space-y-3">
-              <button onClick={() => setShowSettled((v) => !v)} className="text-sm font-semibold text-slate-500">
+              <button onClick={() => setShowSettled((v) => !v)} className="text-sm font-semibold text-slate-500 dark:text-slate-400">
                 {showSettled ? "▾" : "▸"} {t("Settled")} ({settled.length})
               </button>
               {showSettled && settled.map(card)}

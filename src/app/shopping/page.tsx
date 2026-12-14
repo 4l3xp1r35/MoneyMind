@@ -7,11 +7,12 @@ import { useShoppingList, useShoppingLists } from "@/components/shopping/useShop
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 import { formatMoney } from "@/lib/money";
 
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import InlineName from "@/components/shopping/InlineName";
+import Icon from "@/components/Icon";
 const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-const labelCls = "block text-xs font-medium text-slate-500 mb-1";
+const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
 const cardCls = "bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm";
 
 /** The open list lives in the address (?list=…) so a refresh or a shared link keeps it. */
@@ -188,10 +189,10 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         <div className="flex-1 min-w-0">
           {/* Click the name to rename it right here; ✎ opens price, link and notes */}
           <InlineName value={i.name} disabled={i.bought} label={t("Rename “{name}”", { name: i.name })}
-            className={`text-sm font-semibold ${i.bought ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-100"}`}
+            className={`text-sm font-semibold ${i.bought ? "line-through text-slate-500" : "text-slate-800 dark:text-slate-100"}`}
             inputClassName="text-sm font-semibold text-slate-800 dark:text-slate-100"
             onSave={async (name) => { const err = await update(i.id, { name }); return err ? t(err) : null; }}>
-            {i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-400">×{i.quantity}</span>}
+            {i.quantity > 1 && <span className="ml-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">×{i.quantity}</span>}
           </InlineName>
           {i.notes && <button type="button" onClick={() => !i.bought && setEditing(i.id)} disabled={i.bought} className="block text-left text-xs text-slate-600 dark:text-slate-400 mt-0.5 whitespace-pre-line break-words">{i.notes}</button>}
         </div>
@@ -199,11 +200,11 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         <div className="text-right shrink-0 min-w-[4.5rem]">
           {i.price !== null ? (
             <>
-              <p className={`text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400" : "text-slate-800 dark:text-slate-100"}`}>{eur(itemTotal(i))}</p>
-              {i.quantity > 1 && <p className="text-xs text-slate-400 tabular-nums">{i.quantity} × {eur(i.price)}</p>}
+              <p className={`text-sm font-semibold tabular-nums ${i.bought ? "text-slate-500" : "text-slate-800 dark:text-slate-100"}`}>{eur(itemTotal(i))}</p>
+              {i.quantity > 1 && <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{i.quantity} × {eur(i.price)}</p>}
             </>
           ) : !i.bought && (
-            <button type="button" onClick={() => setEditing(i.id)} className="text-xs text-slate-400 hover:text-emerald-600">+ {t("price")}</button>
+            <button type="button" onClick={() => setEditing(i.id)} className="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600">+ {t("price")}</button>
           )}
         </div>
         <div className="flex shrink-0 -my-1">
@@ -228,10 +229,10 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
                 <InlineName value={list.name} maxLength={60} label={t("Rename list")} className="text-xl font-semibold" inputClassName="text-xl font-semibold text-slate-800 dark:text-slate-100"
                   onSave={async (name) => { const err = await onRename(name, list.icon); return err ? t(err) : null; }} />
               </h2>
-              <p className="text-sm text-slate-500 mt-0.5">
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                 {t("{n} to buy", { n: pending.length })}
                 {pendingTotal > 0 && <> · {t("Estimated")}: <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{eur(pendingTotal)}</span></>}
-                {pendingTotal > 0 && withoutPrice > 0 && <span className="text-xs text-slate-400"> · {t("{n} without price", { n: withoutPrice })}</span>}
+                {pendingTotal > 0 && withoutPrice > 0 && <span className="text-xs text-slate-500 dark:text-slate-400"> · {t("{n} without price", { n: withoutPrice })}</span>}
               </p>
             </div>
             <div className="flex shrink-0">
@@ -249,7 +250,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
             + {t("Add")}
           </button>
         </form>
-        <p className="text-xs text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click a name to rename it, ✎ for price, link or notes.")}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click a name to rename it, ✎ for price, link or notes.")}</p>
         {addError && <p className="text-sm text-red-700 dark:text-red-400 mt-1">{addError}</p>}
       </div>
 
@@ -257,9 +258,9 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
 
       <div className={`${cardCls} overflow-hidden`}>
         {items === null ? (
-          <p className="px-4 py-10 text-sm text-slate-400 text-center">{t("Loading…")}</p>
+          <p className="px-4 py-10 text-sm text-slate-500 dark:text-slate-400 text-center">{t("Loading…")}</p>
         ) : pending.length === 0 ? (
-          <p className="px-4 py-10 text-sm text-slate-400 text-center">
+          <p className="px-4 py-10 text-sm text-slate-500 dark:text-slate-400 text-center">
             {bought.length > 0 ? `🎉 ${t("Everything bought!")}` : t("The list is empty. Type the first item above.")}
           </p>
         ) : (
@@ -271,7 +272,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         <div className={`${cardCls} overflow-hidden`}>
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <button onClick={() => setShowBought((v) => !v)} className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-              {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-400 font-normal">({bought.length})</span>
+              {showBought ? "▾" : "▸"} {t("Bought")} <span className="text-slate-500 dark:text-slate-400 font-normal">({bought.length})</span>
             </button>
             <button onClick={async () => { if ((await confirmDialog(t("Remove the {n} bought items from the list?", { n: bought.length })))) void clearBought(); }}
               className="text-sm text-red-700 dark:text-red-400 hover:underline">{t("Clear bought")}</button>
@@ -309,7 +310,7 @@ export default function ListsPage() {
     try {
       if (currentId && picked.has(currentId)) setCurrentId(null);
       const failed = await removeMany(chosen.map((l) => l.id));
-      if (failed) alert(t("{n} lists could not be deleted.", { n: failed }));
+      if (failed) void noticeDialog(t("{n} lists could not be deleted.", { n: failed }));
       stopSelecting();
     } finally { setDeleting(false); }
   }
@@ -344,17 +345,16 @@ export default function ListsPage() {
     <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("nav.shopping")}</h1>
-        <p className="text-sm text-slate-500 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
       </div>
 
       {lists === null ? (
-        <p className="text-sm text-slate-400">{t("Loading…")}</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p>
       ) : lists.length === 0 ? (
         <div className={`${cardCls} p-8 max-w-xl mx-auto text-center space-y-4`}>
-          <p className="text-5xl">📝</p>
           <div>
             <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Create your first list")}</h2>
-            <p className="text-sm text-slate-500">{t("Give it a name — then you add the items one by one.")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("Give it a name — then you add the items one by one.")}</p>
           </div>
           <div className="text-left"><ListNameForm big submitLabel={t("Create list")} onSubmit={createList} /></div>
         </div>
@@ -364,18 +364,18 @@ export default function ListsPage() {
             <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
               {selecting ? (
                 <>
-                  <span className="text-xs font-semibold text-slate-500">{t("{n} selected", { n: picked.size })}</span>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t("{n} selected", { n: picked.size })}</span>
                   <span className="flex items-center gap-3 text-xs">
                     <button onClick={() => setPicked(picked.size === lists.length ? new Set() : new Set(lists.map((l) => l.id)))} className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
                       {picked.size === lists.length ? t("None") : t("Select all")}
                     </button>
-                    <button onClick={stopSelecting} className="font-medium text-slate-500 hover:underline">{t("Cancel")}</button>
+                    <button onClick={stopSelecting} className="font-medium text-slate-500 dark:text-slate-400 hover:underline">{t("Cancel")}</button>
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-medium text-slate-500">{t("Lists")}</span>
-                  <button onClick={() => setSelecting(true)} className="text-xs font-medium text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline">{t("Select")}</button>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t("Lists")}</span>
+                  <button onClick={() => setSelecting(true)} className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline">{t("Select")}</button>
                 </>
               )}
             </div>
@@ -395,7 +395,7 @@ export default function ListsPage() {
                     <span className="text-xl">{l.icon}</span>
                     <span className="flex-1 min-w-0">
                       <span className={`block text-sm font-semibold truncate ${l.id === currentId ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-200"}`}>{l.name}</span>
-                      <span className="block text-xs text-slate-400 tabular-nums">
+                      <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                         {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
                         {l.estimate > 0 && ` · ${eur(l.estimate)}`}
                       </span>
@@ -408,7 +408,7 @@ export default function ListsPage() {
               {selecting ? (
                 <button onClick={() => void deletePicked()} disabled={!picked.size || deleting}
                   className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-40 text-left">
-                  🗑 {deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
+                  <Icon name="trash" className="mr-1.5 -mt-0.5" />{deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
                 </button>
               ) : creating ? (
                 <div className="p-1"><ListNameForm submitLabel={t("Create")} onSubmit={createList} onCancel={() => setCreating(false)} initial={undefined} big /></div>

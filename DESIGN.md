@@ -238,7 +238,7 @@ Each module owns one muted pair, defined as `--mod-<name>` in `globals.css` and 
 ### Named Rules
 **The Rationed Emerald Rule.** Emerald appears only on the primary action, focus, selection, the active state, and money-in. It is never a background wash, a section tint, a decorative stroke, or a module's colour.
 
-**The Money Direction Rule.** Green means money in; red means money out. Red is also the colour of errors and destructive actions, and nothing else. Neutral figures (a portfolio value, a count) are plain ink, never blue or purple.
+**The Money Direction Rule.** Green means money in; red means money out. Red is also the colour of errors and destructive actions, and nothing else. In dense lists (the activity feed) only money in takes colour: money out is primary ink with a minus sign, so a page of expenses is not a wall of red; red returns where a figure stands alone (a debt owed, an over-budget total). Neutral figures (a portfolio value, a count) are plain ink, never blue or purple.
 
 **The Module Hue Rule.** A new module gets exactly one muted hue pair, `--mod-<name>`: a light ink shade at 5:1 or better on white and a lit shade for dark, added to `:root`, `.dark` and the `@theme inline` block. It is used only on that module's icon and small markers (a dot, a chart series that is the module itself). Never on fills, headers, buttons or text runs.
 
@@ -330,14 +330,21 @@ Restrained and touch-generous; colour says what the button does, not how importa
 
 ### Navigation
 - **Sidebar (desktop):** 232px on the surface tone, the "M" mark and wordmark at 15px semibold at the top, grouped items, the account menu at the foot behind a hairline. Group headings are 12px medium in muted ink, sentence case. Items are 32px tall, 13.5px, with a 16px icon in the module's hue; hover takes a faint fill; active takes the raised fill, primary ink and weight 500. Icons are 1.75-stroke line drawings.
-- **Mobile bottom bar:** fixed, canvas at 90% with backdrop blur and a top hairline; a 56px-wide menu button then the screen's quick actions, all 48px tall.
-- **Mobile menu:** a bottom sheet on the canvas with a drag handle, the account row as an inset surface row, then each nav group as an inset list of 52px rows with hairline dividers, 20px module-hued icons, and a brand dot on the active item.
+- **Mobile bottom bar:** the same on every phone screen. Fixed, canvas at 90% with backdrop blur and a top hairline. Bottom-left, always: the module switcher (raised surface, 48px tall, the current module's hued icon and an up chevron; on screens without actions it also names the module, as a compact pill, never a full-width slab). Then the screen's actions from three shared styles in `MobileNav.tsx`: `barPrimary` (filled brand, one per screen), `barSecondary` (raised surface, text colour carries meaning), `barDanger` (selection-mode delete). All 48px, one 12px radius. There is no permanent tab bar.
+- **Primary action placement:** a screen's one creating action (New account, New goal, Add holding) is wrapped in `<BarAction>` (`components/mobile/BarAction.tsx`). On the phone it renders in the bottom bar as the filled brand button ("+ Label"), within thumb reach; on desktop it stays in the page header. Secondary actions (Transfer, Reload) stay in the header.
+- **Mobile menu (module switcher):** a bottom sheet sized to its content (max 85dvh), dimmed backdrop, grabber that drags to close. Header: the signed-in account (opens the account sheet), a Settings icon button, close. Below a hairline, the module families from `navGroups` (Overview, Finances, Personal) as compact two-column 48px rows: hued 20px icon and 15px label, no tiles or fills at rest; the active module is a raised white/slate-800 row in semibold. Every module is two taps away. A new module is one more row; a new domain (e.g. business) is one more family heading, never a new bar.
 
 ### Bottom Sheet (signature)
 The phone's one overlay form. Dimmed backdrop (black 45%), surface panel rising from the bottom with 20px top corners, a 36 by 4px drag handle that drags to close, 18px semibold title, 16px padding and safe-area padding at the foot. It is a modal dialog: named by its title, focus kept inside, Escape closes. Under `.mobile-shell`, desktop centred modals become bottom sheets below 640px, entering over 280ms on a decelerating curve; reduced motion removes the animation.
 
-### Day Group (signature)
-A day header (weekday label in 15px semibold secondary ink, the day net right-aligned in money colour) over one 12px-rounded surface group of rows divided by hairlines. Each row: a 36px icon disc, a 16px medium title with a 14px meta line, and the amount at the right in tabular money colour.
+### Lists of things (goals, accounts, lists, debts)
+Hairline rows on the canvas, not cards: an emoji or icon at the left, a 16px semibold title with a 12–14px meta line, the figure right-aligned in tabular ink, and row actions behind one "⋯" `MoreMenu` (never a pencil + trash pair). Summary figures above a list are a bare strip of label-over-value pairs, not a grid of stat tiles. On the phone, `.m-cards` tables follow the same rule (hairline-split rows, no container chrome).
+
+### Icons
+Chrome icons are line drawings from `components/Icon.tsx` (24 grid, 2px stroke, currentColor): trash, folder, upload, camera, paperclip, sun, moon, monitor, user, fuel, bolt, road. Emoji are user content only (account, goal and list icons the user picked).
+
+### Activity Feed (signature)
+The phone Transactions screen. Rows sit on the canvas, never in a card per day. Each day opens with a quiet header: weekday and date at 13px semibold, muted, and the day net right-aligned in the same muted ink. Rows are 52px: a 32px neutral disc with the category's line icon (`CategoryGlyph`, read from the category name in EN/PT; an unrecognised name shows its initial, a transfer shows two-way arrows), a 15px medium title and a 13px meta line (category, then debt, then account, so truncation drops the least telling part), and the amount right-aligned in one tabular column. Hairlines are inset past the icon. Money out is primary ink with a minus sign; money in is green with a plus; transfers are muted. Delete lives behind the row: swipe left to reveal it (`SwipeRow`; keyboard focus reveals it too), or "Delete transaction" in the edit sheet; plain entries get Undo, transfers confirm inline. The bar holds one quiet split control (Expense | Income, small red and green glyph discs, neutral labels), not two coloured slabs. The month switcher is borderless: ‹ Month ›, left-aligned.
 
 ### The "M" Mark
 A graphite rounded tile with an emerald-400 "M" polyline (`BrandMark.tsx`, same drawing as `public/icon.svg`). It stays; it is the one place the lit emerald is used decoratively.

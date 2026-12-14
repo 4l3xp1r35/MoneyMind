@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
+import BackToClose from "@/components/BackToClose";
 interface Props {
   wallet: { id: string; name: string; icon: string };
   onClose: () => void;
@@ -65,11 +66,12 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <BackToClose onClose={() => { if (!deleting) onClose(); }} />
       <div className="absolute inset-0 bg-black/50" onClick={() => !deleting && onClose()} />
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Delete transactions")}</h2>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {t("From")}{" "}<span className="font-medium text-slate-700 dark:text-slate-300">{wallet.icon} {wallet.name}</span>{t(". This can't be undone. Transfers are removed from both accounts. The account itself is kept.")}
           </p>
         </div>
@@ -89,11 +91,11 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
           {scope === "range" && (
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">{t("From")}</label>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("From")}</label>
                 <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">{t("To")}</label>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("To")}</label>
                 <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={inputCls} />
               </div>
             </div>
@@ -107,7 +109,7 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
         </p>
 
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type")}{" "}<span className="font-mono font-semibold text-red-700 dark:text-red-400">DELETE</span>{" "}{t("to confirm")}</label>
+          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("Type")}{" "}<span className="font-mono font-semibold text-red-700 dark:text-red-400">DELETE</span>{" "}{t("to confirm")}</label>
           <input autoFocus value={confirm} onChange={(e) => setConfirm(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && canDelete) handleDelete(); }} className={inputCls} />
         </div>

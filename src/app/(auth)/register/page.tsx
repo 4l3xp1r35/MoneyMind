@@ -18,7 +18,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.replace("/dashboard");
+      router.replace("/");
     }
   }, [status, router]);
 
@@ -64,19 +64,19 @@ export default function RegisterPage() {
     if (signInRes?.error) {
       router.replace("/login");
     } else {
-      router.replace("/dashboard");
+      router.replace("/");
     }
   }
 
   async function handleGitHub() {
     setLoading(true);
-    await signIn("github", { callbackUrl: "/dashboard" });
+    await signIn("github", { callbackUrl: "/" });
   }
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-8">
       <h1 className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-1">{t("Create account")}</h1>
-      <p className="text-sm text-slate-500 mb-6">{t("Start tracking your finances")}</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{t("Start tracking your finances")}</p>
 
       {/* GitHub OAuth */}
       <button
@@ -93,14 +93,14 @@ export default function RegisterPage() {
 
       <div className="flex items-center gap-3 mb-5">
         <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
-        <span className="text-xs text-slate-400">{t("or")}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{t("or")}</span>
         <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-            {t("Name")}{" "}<span className="text-slate-400 font-normal">{t("(optional)")}</span>
+            {t("Name")}{" "}<span className="text-slate-500 dark:text-slate-400 font-normal">{t("(optional)")}</span>
           </label>
           <input
             type="text"
@@ -173,7 +173,7 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <p className="mt-5 text-center text-xs text-slate-500">
+      <p className="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
         {t("Already have an account?")}{" "}
         <Link href="/login" className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline">
           {t("Sign in")}

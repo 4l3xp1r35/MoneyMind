@@ -67,9 +67,11 @@ interface SheetProps {
   onSaved: (info: SavedInfo) => void;
   /** A new entry made offline was kept on this phone, to be sent when the connection returns */
   onQueued?: () => void;
+  /** Existing entries: delete it (the list handles the undo) */
+  onDelete?: () => void;
 }
 
-export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued }: SheetProps) {
+export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued, onDelete }: SheetProps) {
   const { t } = useI18n();
   const isEdit = mode?.type === "edit";
   const tx = isEdit ? (mode as { type: "edit"; tx: EditableTransaction }).tx : null;
@@ -226,7 +228,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
       {/* sheet */}
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={ids.title} tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 pb-8 shadow-2xl outline-none"
+        className="fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 pb-8 shadow-2xl outline-none"
         style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom))" }}>
 
         {/* drag handle (same as Sheet) */}
@@ -400,9 +402,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <button
           onClick={save}
           disabled={saving}
-          className={`w-full py-3 rounded-2xl text-white font-semibold text-lg transition-colors disabled:opacity-50 ${
-            isExpense ? "bg-red-600 active:bg-red-700" : "bg-emerald-700 active:bg-emerald-800"
-          }`}
+          className="w-full min-h-12 py-3 rounded-xl bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-[17px] transition-colors disabled:opacity-50"
         >
           {saving ? t("Saving…")
             : isEdit ? t("Save Changes")
@@ -410,6 +410,12 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             : selectedCat ? (isExpense ? t("Add expense to {category}", { category: selectedCat.name }) : t("Add income to {category}", { category: selectedCat.name }))
             : isExpense ? t("Add Expense") : t("Add Income")}
         </button>
+        {isEdit && onDelete && (
+          <button type="button" onClick={onDelete} disabled={saving}
+            className="mt-2 w-full min-h-11 rounded-xl text-base font-semibold text-red-700 dark:text-red-400 active:bg-red-50 dark:active:bg-red-950/40 disabled:opacity-50">
+            {t("Delete transaction")}
+          </button>
+        )}
       </div>
     </>
   );

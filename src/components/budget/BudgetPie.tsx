@@ -101,7 +101,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
   );
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 mb-6">
+    <section className="mb-8 pb-6 border-b border-slate-200 dark:border-slate-800">
       <div className="flex items-start justify-between gap-3 mb-2 flex-wrap">
         <div>
           {current ? (
@@ -113,15 +113,15 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
               </span>
             </div>
           ) : (
-            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("Budget by group and category")}</h2>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t("Budget by group and category")}</h2>
           )}
-          <p className="text-xs text-slate-400 mt-0.5">
-            {current ? t("Click a category to set its budget.") : t("Click a group (inner ring) to expand it, or a category (outer ring) to set its budget.")}
+          <p className="text-[13px] text-slate-600 dark:text-slate-400 mt-0.5">
+            {current ? t("Choose a category to set its budget.") : t("Tap a group to open it.")}
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs text-slate-500">
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-indigo-500" /> {t("Budget")}</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-indigo-500 opacity-30" /> {t("No budget yet (spent)")}</span>
+        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-500 dark:bg-slate-400" /> {t("Budget")}</span>
+          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-500/30 dark:bg-slate-400/30" /> {t("No budget yet (spent)")}</span>
         </div>
       </div>
 
@@ -148,9 +148,9 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <p className="text-xs text-slate-400">{current ? current.name : t("Budget")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{current ? current.name : t("Budget")}</p>
             <p className="text-2xl font-semibold text-slate-800 dark:text-slate-100 tabular-nums">{fmt(totalLimit)}</p>
-            <p className={`text-sm tabular-nums ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
+            <p className={`text-sm tabular-nums ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-600 dark:text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
           </div>
         </div>
 
@@ -165,7 +165,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
                       <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: current.id === NO_GROUP ? PALETTE[(k + 4) % PALETTE.length] : shadeFor(current.color, k) }} />
                       <span className="text-sm text-slate-700 dark:text-slate-200 truncate">{i.categoryName}</span>
                     </span>
-                    <span className="text-sm text-slate-500 tabular-nums shrink-0">
+                    <span className="text-sm text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                       {fmt(i.spent)} / <span className={i.limit !== null ? "font-semibold text-slate-700 dark:text-slate-200" : "text-emerald-700 dark:text-emerald-400"}>{i.limit !== null ? fmt(i.limit) : t("Set")}</span>
                     </span>
                   </button>
@@ -180,9 +180,9 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
                       <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{g.name}</span>
-                      <span className="text-xs text-slate-400">{g.items.length}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{g.items.length}</span>
                     </span>
-                    <span className={`text-sm tabular-nums shrink-0 ${g.limit && g.spent > g.limit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-500"}`}>
+                    <span className={`text-sm tabular-nums shrink-0 ${g.limit && g.spent > g.limit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-600 dark:text-slate-400"}`}>
                       {fmt(g.spent)} / {g.limit ? fmt(g.limit) : "—"} <span className="text-slate-300">›</span>
                     </span>
                   </button>
@@ -192,11 +192,11 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
           )}
           {hidden.length > 0 && !current && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <p className="text-xs text-slate-400 mb-1.5">{t("Not in the chart yet (no budget, nothing spent):")}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1.5">{t("Not in the chart yet (no budget, nothing spent):")}</p>
               <div className="flex flex-wrap gap-1.5">
                 {hidden.map((i) => (
                   <button key={i.categoryId} onClick={() => onEditCategory(i.categoryId)}
-                    className="px-2.5 py-1 text-xs rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-emerald-400 hover:text-emerald-600">
+                    className="px-2 py-1 text-xs rounded-md text-slate-600 dark:text-slate-300 underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:text-slate-900 dark:hover:text-slate-100">
                     + {i.categoryName}
                   </button>
                 ))}
@@ -205,6 +205,6 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

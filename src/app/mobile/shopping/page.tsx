@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barDanger } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 import { formatMoney } from "@/lib/money";
 
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import InlineName from "@/components/shopping/InlineName";
+import Icon from "@/components/Icon";
 const eur = (n: number) => formatMoney(n);
 
 const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
@@ -183,15 +184,15 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
         <div className="flex-1 min-w-0 py-1">
           {/* Tap the name to rename it here; the ✎ button opens price, link and notes */}
           <InlineName value={i.name} disabled={i.bought} label={t("Rename “{name}”", { name: i.name })}
-            className={`py-1 text-base font-semibold ${i.bought ? "line-through text-slate-500 dark:text-slate-500" : "text-slate-900 dark:text-slate-100"}`}
+            className={`py-1 text-base font-semibold ${i.bought ? "line-through text-slate-500 dark:text-slate-400" : "text-slate-900 dark:text-slate-100"}`}
             inputClassName="text-base font-semibold text-slate-900 dark:text-slate-100"
             onSave={async (name) => { const err = await update(i.id, { name }); return err ? t(err) : null; }}>
-            {i.quantity > 1 && <span className="ml-1.5 text-sm text-slate-500 dark:text-slate-500">×{i.quantity}</span>}
+            {i.quantity > 1 && <span className="ml-1.5 text-sm text-slate-500 dark:text-slate-400">×{i.quantity}</span>}
           </InlineName>
           {(i.notes || i.price !== null) && (
             <button onClick={() => setEditing(i)} className="block w-full text-left">
               {i.notes && <span className="block text-sm text-slate-600 dark:text-slate-400 whitespace-pre-line line-clamp-4 break-words">{i.notes}</span>}
-              {i.price !== null && <span className={`block text-sm font-semibold tabular-nums ${i.bought ? "text-slate-400 dark:text-slate-600" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</span>}
+              {i.price !== null && <span className={`block text-sm font-semibold tabular-nums ${i.bought ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-300"}`}>{eur(itemTotal(i))}</span>}
             </button>
           )}
         </div>
@@ -203,7 +204,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           </a>
         )}
         <button onClick={() => setEditing(i)} aria-label={t("Edit item")} title={t("Edit item")}
-          className="shrink-0 w-10 h-11 -mr-2 rounded-xl flex items-center justify-center text-slate-400 dark:text-slate-500 active:bg-slate-200/60 dark:active:bg-slate-800">
+          className="shrink-0 w-10 h-11 -mr-2 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
         </button>
       </div>
@@ -211,8 +212,8 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-      <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+    <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+      <div className="px-4 pb-4" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center justify-between gap-2 mb-4">
           <button onClick={onBack} className="h-11 -ml-2 px-2 rounded-xl text-base font-semibold text-emerald-700 dark:text-emerald-400 active:bg-slate-200/60 dark:active:bg-slate-800">‹ {t("nav.shopping")}</button>
           <button onClick={onEdit} aria-label={t("Edit list")} className="w-11 h-11 rounded-xl text-xl text-slate-500 dark:text-slate-400 active:bg-slate-200/60 dark:active:bg-slate-800">⋯</button>
@@ -225,8 +226,8 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           </h1>
           {total > 0 && (
             <p className="text-right shrink-0">
-              <span className="block text-xs text-slate-500 dark:text-slate-500">{t("Estimated")}</span>
-              <span className="block text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(total)}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Estimated")}</span>
+              <span className="block text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">{eur(total)}</span>
             </p>
           )}
         </div>
@@ -238,18 +239,17 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-[4.5rem] rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)
         ) : pending.length === 0 && bought.length === 0 ? (
           <div className="text-center py-14">
-            <p className="text-5xl mb-3">✍️</p>
             <p className="text-base text-slate-500 dark:text-slate-400">{t("The list is empty")}</p>
-            <p className="text-sm text-slate-400 dark:text-slate-600 mt-1">{t("Type the items in the box below — one after another.")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Type the items in the box below — one after another.")}</p>
           </div>
         ) : (
           <>
             {pending.map(row)}
-            {pending.length === 0 && <p className="text-center text-base text-slate-500 dark:text-slate-500 py-6">🎉 {t("Everything bought!")}</p>}
+            {pending.length === 0 && <p className="text-center text-base text-slate-500 dark:text-slate-400 py-6">🎉 {t("Everything bought!")}</p>}
             {bought.length > 0 && (
               <div className="pt-4">
                 <div className="flex items-center justify-between px-1 mb-2">
-                  <button onClick={() => setShowBought((v) => !v)} className="h-11 text-sm font-semibold text-slate-500 dark:text-slate-500">
+                  <button onClick={() => setShowBought((v) => !v)} className="h-11 text-sm font-semibold text-slate-500 dark:text-slate-400">
                     {showBought ? "▾" : "▸"} {t("Bought")} ({bought.length})
                   </button>
                   {showBought && (
@@ -268,9 +268,9 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
         <form onSubmit={quickAdd} className="flex-1 flex gap-2">
           <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130} enterKeyHint="enter"
             aria-label={t("Add an item")} placeholder={t("Add an item…")}
-            className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-slate-200/60 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500" />
+            className="flex-1 min-w-0 h-12 px-4 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
           <button type="submit" disabled={!draft.trim()} aria-label={t("Add")}
-            className="shrink-0 w-14 h-12 rounded-2xl bg-emerald-700 text-white text-3xl font-semibold active:bg-emerald-800 disabled:opacity-40">+</button>
+            className={`${barPrimary} flex-none w-14 px-0`}><svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
         </form>
       </MobileNav>
       {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
@@ -332,7 +332,7 @@ export default function MobileListsPage() {
     setDeleting(true);
     try {
       const failed = await removeMany(chosen.map((l) => l.id));
-      if (failed) alert(t("{n} lists could not be deleted.", { n: failed }));
+      if (failed) void noticeDialog(t("{n} lists could not be deleted.", { n: failed }));
       stopSelecting();
     } finally { setDeleting(false); }
   }
@@ -391,11 +391,10 @@ export default function MobileListsPage() {
   const pendingAll = (lists ?? []).reduce((s, l) => s + l.pending, 0);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
-      <div className="bg-white dark:bg-slate-900 px-4 pb-5" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
+    <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col" style={{ paddingBottom: MOBILE_NAV_PADDING }}>
+      <div className="px-4 pb-4" style={{ paddingTop: "calc(1rem + env(safe-area-inset-top))" }}>
         <div className="flex items-center gap-2">
-          <span className="text-xl">📝</span>
-          <h1 className="flex-1 font-semibold text-lg text-slate-900 dark:text-slate-100">{selecting ? t("{n} selected", { n: picked.size }) : t("nav.shopping")}</h1>
+          <h1 className="flex-1 text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{selecting ? t("{n} selected", { n: picked.size }) : t("nav.shopping")}</h1>
           {lists && lists.length > 0 && (selecting ? (
             <>
               <button onClick={() => setPicked(picked.size === lists.length ? new Set() : new Set(lists.map((l) => l.id)))}
@@ -417,15 +416,14 @@ export default function MobileListsPage() {
 
       <div className="flex-1 px-4 pt-4">
         {lists === null ? (
-          <div className="grid grid-cols-2 gap-3">{Array.from({ length: 4 }).map((_, k) => <div key={k} className="h-32 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 4 }).map((_, k) => <div key={k} className="h-16 rounded-xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : lists.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-5xl mb-3">📝</p>
             <p className="text-lg text-slate-700 dark:text-slate-300 font-semibold">{t("Create your first list")}</p>
-            <p className="text-base text-slate-500 dark:text-slate-500 mt-1">{t("Give it a name — then you add the items one by one.")}</p>
+            <p className="text-base text-slate-500 dark:text-slate-400 mt-1">{t("Give it a name — then you add the items one by one.")}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {lists.map((l) => (
               <button key={l.id}
                 onClick={() => {
@@ -436,18 +434,20 @@ export default function MobileListsPage() {
                 onPointerDown={(e) => holdStart(l.id, e)} onPointerMove={holdMove} onPointerUp={holdCancel} onPointerLeave={holdCancel} onPointerCancel={holdCancel}
                 onContextMenu={(e) => e.preventDefault()}
                 aria-pressed={selecting ? picked.has(l.id) : undefined}
-                className={`relative flex flex-col items-start gap-2 p-4 rounded-2xl bg-white dark:bg-slate-900 text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-32 select-none [-webkit-touch-callout:none] ${selecting && picked.has(l.id) ? "ring-2 ring-red-500" : ""}`}>
+                className={`flex items-center gap-3 py-3 px-2 -mx-2 rounded-xl text-left active:bg-slate-200/60 dark:active:bg-slate-800 min-h-16 select-none [-webkit-touch-callout:none] ${selecting && picked.has(l.id) ? "bg-red-50 dark:bg-red-950/30" : ""}`} style={{ width: "calc(100% + 1rem)" }}>
                 {selecting && (
-                  <span aria-hidden className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center ${picked.has(l.id) ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
+                  <span aria-hidden className={`order-last shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center ${picked.has(l.id) ? "bg-red-600 border-red-600" : "border-slate-300 dark:border-slate-600"}`}>
                     {picked.has(l.id) && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
                   </span>
                 )}
-                <span className="text-3xl leading-none">{l.icon}</span>
-                <span className="text-base font-semibold text-slate-900 dark:text-slate-100 leading-tight line-clamp-2">{l.name}</span>
-                <span className="mt-auto text-sm text-slate-500 dark:text-slate-400 tabular-nums">
-                  {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
-                  {l.estimate > 0 && <span className="block text-emerald-700 dark:text-emerald-400 font-semibold">{eur(l.estimate)}</span>}
+                <span className="text-2xl leading-none w-8 text-center shrink-0" aria-hidden>{l.icon}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-base font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">{l.name}</span>
+                  <span className="block text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                    {l.pending > 0 ? t("{n} to buy", { n: l.pending }) : l.total > 0 ? `✓ ${t("All bought")}` : t("Empty")}
+                  </span>
                 </span>
+                {l.estimate > 0 && <span className="shrink-0 text-base text-slate-900 dark:text-slate-100 font-semibold tabular-nums">{eur(l.estimate)}</span>}
               </button>
             ))}
           </div>
@@ -457,11 +457,11 @@ export default function MobileListsPage() {
       <MobileNav>
         {selecting ? (
           <button onClick={() => void deletePicked()} disabled={!picked.size || deleting}
-            className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-semibold text-lg active:bg-red-700 disabled:opacity-40">
-            🗑 {deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
+            className={barDanger}>
+            <Icon name="trash" />{deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
           </button>
         ) : (
-          <button onClick={() => setSheet("new")} className="flex-1 py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800">
+          <button onClick={() => setSheet("new")} className={barPrimary}>
             + {t("New list")}
           </button>
         )}

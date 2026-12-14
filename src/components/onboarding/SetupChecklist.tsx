@@ -75,7 +75,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
           </Link>
           <button
             onClick={() => { writeDismissed(signature); setDismissed(signature); }}
-            className="text-xs text-slate-500 hover:underline"
+            className="text-xs text-slate-500 dark:text-slate-400 hover:underline"
           >
             {t("setup.hide")}
           </button>
@@ -90,7 +90,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("setup.progress")}</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{t("setup.doneOf", { done: doneCount, total: items.length })}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("setup.doneOf", { done: doneCount, total: items.length })}</p>
           </div>
           <Link href="/onboarding?restart=1"
             className="px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
@@ -110,10 +110,10 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
             </span>
             <div className="flex-1 min-w-0">
               <p className={`text-sm font-medium ${i.done ? "text-slate-500" : "text-slate-800 dark:text-slate-100"}`}>{i.title}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{i.description}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{i.description}</p>
             </div>
             <Link href={i.href}
-              className={`shrink-0 text-xs font-medium hover:underline ${i.done ? "text-slate-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+              className={`shrink-0 text-xs font-medium hover:underline ${i.done ? "text-slate-500" : "text-emerald-700 dark:text-emerald-400"}`}>
               {i.done ? t("setup.open") : i.action} →
             </Link>
           </li>
@@ -121,7 +121,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
       </ul>
 
       {dismissed && (
-        <button onClick={() => { writeDismissed(null); setDismissed(null); }} className="text-xs text-slate-500 hover:underline">
+        <button onClick={() => { writeDismissed(null); setDismissed(null); }} className="text-xs text-slate-500 dark:text-slate-400 hover:underline">
           {t("setup.showReminder")}
         </button>
       )}

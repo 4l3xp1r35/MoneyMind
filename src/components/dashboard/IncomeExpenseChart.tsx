@@ -40,7 +40,7 @@ export default function IncomeExpenseChart({ data }: Props) {
         {t("Income and expenses, last 12 months")}
       </h2>
       {isEmpty ? (
-        <div className="h-52 flex items-center justify-center text-sm text-slate-400">
+        <div className="h-52 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
           {t("No transaction data yet")}
         </div>
       ) : (

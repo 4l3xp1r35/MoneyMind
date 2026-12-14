@@ -55,14 +55,14 @@ export default function DeleteAccount() {
     <div className="space-y-5">
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t("Your account")}</h2>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           {me ? <>{t("Signed in as")}{" "}<span className="font-medium text-slate-700 dark:text-slate-200">{me.email}</span></> : t("Loading…")}
         </p>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-red-200 dark:border-red-900/60 shadow-sm p-5">
         <h2 className="text-sm font-semibold text-red-700 dark:text-red-400 mb-1">{t("Delete account")}</h2>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           {t("Permanently deletes your account and everything in it: transactions, accounts, categories, budgets, goals, investments and connected platforms. This cannot be undone.")}
         </p>
 
@@ -77,7 +77,7 @@ export default function DeleteAccount() {
         ) : (
           <div className="mt-4 space-y-3">
             <div>
-              <label htmlFor="del-email" className="block text-xs font-medium text-slate-500 mb-1">
+              <label htmlFor="del-email" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                 {t("Type your email")}{" "}<span className="font-semibold text-slate-700 dark:text-slate-300">{me?.email}</span>{" "}{t("to confirm")}
               </label>
               <input id="del-email" type="email" autoComplete="off" value={confirmEmail}
@@ -85,7 +85,7 @@ export default function DeleteAccount() {
             </div>
             {me?.hasPassword && (
               <div>
-                <label htmlFor="del-pw" className="block text-xs font-medium text-slate-500 mb-1">{t("Password")}</label>
+                <label htmlFor="del-pw" className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t("Password")}</label>
                 <input id="del-pw" type="password" autoComplete="current-password" value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleDelete()} className={inputCls} />

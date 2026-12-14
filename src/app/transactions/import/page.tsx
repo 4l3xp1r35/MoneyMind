@@ -1070,7 +1070,7 @@ export default function ImportPage() {
   /** Configure step: ways to skip ahead (review, or review and editing). */
   const skipBar = (
     <div className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 ${isMobile ? "" : "sm:p-3"}`}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t("In a hurry?")}</p>
+      <p className="text-xs font-medium text-slate-500">{t("In a hurry?")}</p>
       <div className={`grid gap-2 ${isMobile ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         {!skipReview && (
           <button onClick={() => { setSkipReview(true); continueToReview(); }} disabled={checkingDups}
@@ -1106,7 +1106,7 @@ export default function ImportPage() {
       <div className="p-4 sm:p-6 md:p-8 max-w-2xl mx-auto space-y-5">
         <div className="text-center pt-6">
           <div className="text-5xl mb-3">{fast.running ? "⏳" : failed.length ? "⚠️" : "✅"}</div>
-          <h1 className={`${big ? "text-2xl" : "text-xl"} font-bold text-slate-800 dark:text-slate-100`}>
+          <h1 className={`${big ? "text-2xl" : "text-xl"} font-semibold text-slate-800 dark:text-slate-100`}>
             {fast.running ? t("Importing your statements…") : t("Import complete")}
           </h1>
           <p className="text-slate-500 mt-1">
@@ -1187,7 +1187,7 @@ export default function ImportPage() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Import Transactions")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Import Transactions")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Upload a bank statement (CSV or PDF) to bulk-import transactions")}</p>
         </div>
       </div>
@@ -1210,7 +1210,7 @@ export default function ImportPage() {
                   title={canGo ? t("Go to {0}", { 0: label }) : undefined}
                   className={`flex items-center gap-2 rounded-lg -mx-1 px-1 py-0.5 transition-colors ${canGo ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" : "cursor-default"}`}
                 >
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${stepDone ? "bg-emerald-700 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
+                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${stepDone ? "bg-emerald-700 text-white" : act ? "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900" : "bg-slate-200 dark:bg-slate-700 text-slate-500"}`}>
                     {stepDone ? "✓" : n}
                   </span>
                   <span className={`text-sm ${act ? "font-semibold text-slate-800 dark:text-slate-100" : canGo ? "text-slate-600 dark:text-slate-300" : "text-slate-400"}`}>{t(label)}</span>
@@ -1312,7 +1312,7 @@ export default function ImportPage() {
                 {queue.map((q, idx) => (
                   <li key={q.id} className="py-3 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
                     <div className="sm:w-56 shrink-0 min-w-0 flex items-start gap-2">
-                      <span className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
+                      <span className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">
                         {q.status === "done" ? "✓" : idx + 1}
                       </span>
                       <div className="min-w-0">
@@ -1363,7 +1363,7 @@ export default function ImportPage() {
                     className={isMobile
                       ? "order-2 w-full px-4 py-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-left active:bg-emerald-100 dark:active:bg-emerald-950/60 disabled:opacity-50"
                       : "px-4 py-2 text-sm rounded-lg border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors disabled:opacity-50"}>
-                    <span className={isMobile ? "block text-lg font-bold text-emerald-700 dark:text-emerald-300" : ""}>⏩ {t("Import everything without reviewing")}</span>
+                    <span className={isMobile ? "block text-lg font-semibold text-emerald-700 dark:text-emerald-300" : ""}>⏩ {t("Import everything without reviewing")}</span>
                     {isMobile && <span className="block text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("No more steps: duplicates are left out and rows without a category go to “{name}”.", { name: defaultCatName })}</span>}
                   </button>
                 )}
@@ -1444,13 +1444,13 @@ export default function ImportPage() {
 
           {/* Preview first 3 rows */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+            <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
               {showAllPreview ? t("All {n} rows", { n: reviewRows.length }) : t("Preview — first {n} rows", { n: Math.min(3, reviewRows.length) })}
             </p>
             <div className={showAllPreview ? "max-h-[60vh] overflow-y-auto" : ""}>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
-                <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>)}</tr>
+                <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-medium text-slate-500">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {(showAllPreview ? reviewRows : reviewRows.slice(0, 3)).map((r, i) => (
@@ -1520,11 +1520,11 @@ export default function ImportPage() {
 
           {/* Preview */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{showAllPreview ? t("All {n} rows", { n: csvRaw.length }) : t("Preview (first 5 rows)")}</p>
+            <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{showAllPreview ? t("All {n} rows", { n: csvRaw.length }) : t("Preview (first 5 rows)")}</p>
             <div className={showAllPreview ? "max-h-[60vh] overflow-y-auto" : ""}>
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-800/50">
-                <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{h}</th>)}</tr>
+                <tr>{["Date","Amount","Description"].map((h) => <th key={h} className="px-4 py-2 text-left text-xs font-medium text-slate-500">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {csvPreview.map((r, i) => (
@@ -1968,11 +1968,11 @@ export default function ImportPage() {
                 </colgroup>
                 <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/90 backdrop-blur-sm">
                   <tr>
-                    <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"></th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Date")}</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Amount (€)")}</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Description")}</th>
-                    <th className="px-2 py-2.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Category")}</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-medium text-slate-500"></th>
+                    <th className="px-2 py-2.5 text-left text-xs font-medium text-slate-500">{t("Date")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-medium text-slate-500">{t("Amount (€)")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-medium text-slate-500">{t("Description")}</th>
+                    <th className="px-2 py-2.5 text-left text-xs font-medium text-slate-500">{t("Category")}</th>
                     <th className="px-2 py-2.5"></th>
                   </tr>
                 </thead>
@@ -2024,7 +2024,7 @@ export default function ImportPage() {
                             onClick={() => !r.imported && !isTransferRow(r) && toggleRowDirection(i)}
                             disabled={r.imported || isTransferRow(r)}
                             title={t("{0}{1} — click to switch", { 0: r.direction === "EXPENSE" ? "Expense" : "Income", 1: r.detectedDirection ? " (read from the statement)" : "" })}
-                            className={`m-dir shrink-0 w-5 h-5 rounded-md text-xs font-bold leading-none transition-colors ${
+                            className={`m-dir shrink-0 w-5 h-5 rounded-md text-xs font-semibold leading-none transition-colors ${
                               r.direction === "EXPENSE"
                                 ? "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 hover:bg-red-100"
                                 : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
@@ -2238,7 +2238,7 @@ export default function ImportPage() {
           <div role="dialog" aria-modal="true" aria-label={t("Manage categories")}
             className="relative w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Manage categories")}</h2>
+              <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Manage categories")}</h2>
               <button onClick={() => setShowCatManager(false)} aria-label={t("Close")} className="w-10 h-10 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
             </div>
             <CategoryManager categories={categories} onChange={(list) => setCategories(list as Category[])} hideNames={["Transfer"]} />
@@ -2256,7 +2256,7 @@ export default function ImportPage() {
       {done && (
         <div className="py-16 text-center">
           <div className="text-5xl mb-4">✅</div>
-          <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">{t("Import Complete")}</p>
+          <p className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-2">{t("Import Complete")}</p>
           <p className="text-slate-500 mb-8">
             {queue.length > 1
               ? <>{t("{n} transactions imported from {done} of {total} statements.", { n: queue.reduce((n, q) => n + q.imported, 0), done: queue.filter((q) => q.status !== "pending").length, total: queue.length })}</>

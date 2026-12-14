@@ -74,14 +74,14 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
       <div role="dialog" aria-modal="true" aria-labelledby="rule-title"
         className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5">
         <div>
-          <h2 id="rule-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">⚡ {t("Create automatic rule")}</h2>
+          <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">⚡ {t("Create automatic rule")}</h2>
           <p className="text-sm text-slate-500 mt-1">{t("Next imports will categorize matching transactions by themselves.")}</p>
         </div>
 
         {/* IF */}
         <div className="space-y-2">
           <label htmlFor="rule-pattern" className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-bold tracking-wide">{t("IF")}</span>
+            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold tracking-wide">{t("IF")}</span>
             {t("the description contains")}
           </label>
           <input id="rule-pattern" autoFocus value={pattern} onChange={(e) => setPattern(e.target.value)}
@@ -94,7 +94,7 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
         {/* THEN */}
         <div className="space-y-2">
           <label htmlFor="rule-target" className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold tracking-wide">{t("THEN")}</span>
+            <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tracking-wide">{t("THEN")}</span>
             {t("use")}
           </label>
           <select id="rule-target" value={target} onChange={(e) => setTarget(e.target.value)}

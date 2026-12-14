@@ -386,7 +386,7 @@ export default function FuelPanel({ vehicle, entries, categories, wallets, lastK
         ) : (
           <div className="overflow-x-auto">
             <table className="m-cards w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
+              <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
                 <tr>
                   <th className="pl-4 pr-1 py-2 w-8">
                     <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sel.allSelected}

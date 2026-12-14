@@ -92,7 +92,7 @@ export default function BudgetPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Budget Planner")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Budget Planner")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Set monthly limits per category — click the chart to plan")}</p>
         </div>
         {/* Month navigator */}
@@ -120,22 +120,22 @@ export default function BudgetPage() {
       {!loading && budgeted.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Total Budget")}</p>
-            <p className="text-lg font-bold text-slate-700 dark:text-slate-200">{fmt(totalLimit)}</p>
+            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Total Budget")}</p>
+            <p className="text-lg font-semibold text-slate-700 dark:text-slate-200">{fmt(totalLimit)}</p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Total Spent")}</p>
-            <p className="text-lg font-bold text-slate-700 dark:text-slate-200">{fmt(totalSpent)}</p>
+            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Total Spent")}</p>
+            <p className="text-lg font-semibold text-slate-700 dark:text-slate-200">{fmt(totalSpent)}</p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Remaining")}</p>
-            <p className={`text-lg font-bold ${totalLimit - totalSpent >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Remaining")}</p>
+            <p className={`text-lg font-semibold ${totalLimit - totalSpent >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
               {fmt(totalLimit - totalSpent)}
             </p>
           </div>
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-            <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t("Alerts")}</p>
-            <p className="text-lg font-bold">
+            <p className="text-xs text-slate-500 font-medium mb-0.5">{t("Alerts")}</p>
+            <p className="text-lg font-semibold">
               {overCount > 0 && <span className="text-red-700 dark:text-red-400">{t("{n} over", { n: overCount })}</span>}
               {overCount > 0 && warningCount > 0 && <span className="text-slate-400"> · </span>}
               {warningCount > 0 && <span className="text-amber-500">{t("{n} near the limit", { n: warningCount })}</span>}

@@ -35,7 +35,7 @@ export default function VehicleForm({ initial, submitLabel, onSubmit, onCancel, 
     finally { setSaving(false); }
   }
 
-  const label = sheet ? "text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block" : labelCls;
+  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : labelCls;
 
   return (
     <form onSubmit={submit} className={sheet ? "space-y-5" : "space-y-4"}>
@@ -65,7 +65,7 @@ export default function VehicleForm({ initial, submitLabel, onSubmit, onCancel, 
       {error && <p className={sheet ? "text-base text-center text-red-400" : "text-sm text-red-700 dark:text-red-400"}>{error}</p>}
       {sheet ? (
         <div className="space-y-2">
-          <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+          <button type="submit" disabled={saving || !name.trim()} className="w-full py-4 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-50">
             {saving ? t("Saving…") : submitLabel}
           </button>
           {onDelete && <button type="button" onClick={onDelete} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">{t("Delete vehicle")}</button>}

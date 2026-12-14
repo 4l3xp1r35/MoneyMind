@@ -195,7 +195,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
     >
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-5">
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-5">
           {initial ? t("Edit Holding") : t("Add Holding")}
         </h2>
 
@@ -490,7 +490,7 @@ export default function InvestmentsPage() {
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Investments")}</h1>
+            <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Investments")}</h1>
             <p className="text-sm text-slate-500 mt-0.5">{t("Live via MEXC & Bybit WebSocket · CoinGecko & Yahoo Finance")}</p>
           </div>
           <div className="flex gap-2">
@@ -557,11 +557,11 @@ export default function InvestmentsPage() {
         ) : tab === "portfolio" ? (
           <>
             {/* Total value banner */}
-            <div className="mb-6 rounded-xl bg-gradient-to-r from-slate-800 to-slate-700 text-white px-6 py-5 flex items-center justify-between shadow-sm">
+            <div className="mb-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-6 py-5 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">{t("Total Portfolio Value")}</p>
-                <p className="text-3xl font-bold">{fmt(totalValue)}</p>
-                <p className="text-xs text-slate-400 mt-1">{t(rows.length === 1 ? "{n} holding" : "{n} holdings", { n: rows.length })}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t("Total portfolio value")}</p>
+                <p className="text-3xl font-semibold tracking-tight tabular-nums">{fmt(totalValue)}</p>
+                <p className="text-xs text-slate-500 mt-1">{t(rows.length === 1 ? "{n} holding" : "{n} holdings", { n: rows.length })}</p>
               </div>
               {allocation.length > 0 && (
                 <div className="hidden md:block">
@@ -588,13 +588,13 @@ export default function InvestmentsPage() {
                 <table className="m-cards w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800">
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Asset")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Qty")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Avg Buy")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Current")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Value")}</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">P&L</th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">24h</th>
+                      <th className="text-left px-5 py-3 text-xs font-medium text-slate-500">{t("Asset")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Qty")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Avg Buy")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Current")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Value")}</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">P&L</th>
+                      <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">24h</th>
                       <th className="px-5 py-3" />
                     </tr>
                   </thead>
@@ -608,7 +608,7 @@ export default function InvestmentsPage() {
                           <td className="m-full px-5 py-3">
                             <div className="flex items-center gap-2.5">
                               <div
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0"
                                 style={{ backgroundColor: meta.color }}
                               >
                                 {r.symbol.slice(0, 2)}
@@ -630,7 +630,7 @@ export default function InvestmentsPage() {
                                   </span>
                                   {/* Leverage badge */}
                                   {r.leverage != null && (
-                                    <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">
+                                    <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400">
                                       {r.leverage < 0 ? t("{0}× INV", { 0: Math.abs(r.leverage) }) : `${r.leverage}×`}
                                     </span>
                                   )}
@@ -744,7 +744,7 @@ export default function InvestmentsPage() {
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* By Asset Class */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">{t("By Asset Class")}</p>
+                  <p className="text-xs font-medium text-slate-500 mb-4">{t("By Asset Class")}</p>
                   <div className="flex items-center gap-6">
                     <div className="shrink-0">
                       <ResponsiveContainer width={140} height={140}>
@@ -756,7 +756,7 @@ export default function InvestmentsPage() {
                           </Pie>
                           <Tooltip
                             formatter={(v) => [fmt(Number(v)), undefined]}
-                            contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                            contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid var(--chart-grid)" }}
                           />
                         </PieChart>
                       </ResponsiveContainer>
@@ -787,7 +787,7 @@ export default function InvestmentsPage() {
                 {/* By Platform */}
                 {platformAllocation.length > 0 && (
                   <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">{t("By Platform")}</p>
+                    <p className="text-xs font-medium text-slate-500 mb-4">{t("By Platform")}</p>
                     <div className="flex items-center gap-6">
                       <div className="shrink-0">
                         <ResponsiveContainer width={140} height={140}>
@@ -799,7 +799,7 @@ export default function InvestmentsPage() {
                             </Pie>
                             <Tooltip
                               formatter={(v) => [fmt(Number(v)), undefined]}
-                              contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                              contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid var(--chart-grid)" }}
                             />
                           </PieChart>
                         </ResponsiveContainer>

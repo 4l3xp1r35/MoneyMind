@@ -105,7 +105,7 @@ export default function SetupChecklist({ variant = "full" }: { variant?: "full" 
       <ul className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
         {items.map((i) => (
           <li key={i.id} className="flex items-start gap-3 p-4">
-            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${i.done ? "bg-emerald-700 text-white" : "border-2 border-slate-300 dark:border-slate-600"}`}>
+            <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${i.done ? "bg-emerald-700 text-white" : "border-2 border-slate-300 dark:border-slate-600"}`}>
               {i.done ? "✓" : ""}
             </span>
             <div className="flex-1 min-w-0">

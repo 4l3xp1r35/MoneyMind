@@ -36,8 +36,8 @@ export default function OnboardingWizard({
   return (
     <div className="space-y-5">
       <div className="text-center">
-        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-emerald-700 flex items-center justify-center text-white font-bold shadow-md">M</div>
-        <h1 className="text-2xl font-semibold text-slate-800 dark:text-slate-100">{restart ? t("onb.setup") : t("onb.welcome")}</h1>
+        <div className="w-10 h-10 mx-auto mb-3 rounded-xl bg-emerald-700 flex items-center justify-center text-white font-semibold shadow-md">M</div>
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{restart ? t("onb.setup") : t("onb.welcome")}</h1>
         <ol className="flex items-center justify-center gap-3 mt-3 text-xs">
           {STEPS.map((s, i) => (
             <li key={s.id} className={`flex items-center gap-1.5 ${i <= current ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>

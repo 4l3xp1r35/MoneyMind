@@ -14,7 +14,7 @@ export default function Sheet({ onClose, title, label, children }: { onClose: ()
   const drag = useDragToClose(ref, onClose);
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-40 bg-black/45" onClick={onClose} aria-hidden />
       <div
         ref={ref}
         role="dialog"
@@ -22,16 +22,16 @@ export default function Sheet({ onClose, title, label, children }: { onClose: ()
         aria-labelledby={title ? titleId : undefined}
         aria-label={title ? undefined : label}
         tabIndex={-1}
-        className="fixed bottom-0 left-0 right-0 z-50 max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
+        className="fixed bottom-0 left-0 right-0 z-50 max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-[20px] px-4 pt-4 shadow-2xl text-slate-900 dark:text-slate-100 outline-none"
         style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
       >
-        <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto" /></div>
-        {title && <h2 id={titleId} className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">{title}</h2>}
+        <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-9 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto" /></div>
+        {title && <h2 id={titleId} className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100 mb-4">{title}</h2>}
         {children}
       </div>
     </>
   );
 }
 
-export const sheetLabelCls = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block";
-export const sheetInputCls = "w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-oriente";
+export const sheetLabelCls = "text-sm font-medium text-slate-600 dark:text-slate-400 mb-1.5 block";
+export const sheetInputCls = "w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-brand dark:focus:ring-brand-lit";

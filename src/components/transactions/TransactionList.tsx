@@ -218,7 +218,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
               {["Date", "Description", "Category", "Type", "Amount", "Account", ""].map((h) => (
                 <th
                   key={h}
-                  className={`pb-3 text-xs font-semibold uppercase tracking-wider text-slate-400 ${
+                  className={`pb-3 text-xs font-medium text-slate-500 ${
                     h === "Amount" ? "text-right pr-2" : "text-left pr-4"
                   }`}
                 >

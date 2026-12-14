@@ -96,12 +96,12 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
         <div>
           <label htmlFor={`mc-kwh-${fid}`} className={label}>{t("Energy (kWh)")}</label>
           <input id={`mc-kwh-${fid}`} required autoFocus={!session} inputMode="decimal" value={kwhValue} onChange={(e) => setKwhValue(e.target.value)} placeholder="32,5"
-            className={`${input} text-lg font-bold tabular-nums`} />
+            className={`${input} text-lg font-semibold tabular-nums`} />
         </div>
         <div>
           <label htmlFor={`mc-paid-${fid}`} className={label}>{t("Paid (€)")}</label>
           <input id={`mc-paid-${fid}`} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={t("Optional")}
-            className={`${input} text-lg font-bold tabular-nums`} />
+            className={`${input} text-lg font-semibold tabular-nums`} />
           {paidValue !== null && energy > 0 && <p className="text-sm mt-1 text-slate-500 dark:text-slate-500">{eur(paidValue / energy)}/kWh</p>}
         </div>
         <div className="col-span-2">
@@ -121,7 +121,7 @@ export default function ManualChargeForm({ vehicle, session, onSaved, onCancel, 
 
       {error && <p className="text-base text-center text-red-700 dark:text-red-400">{error}</p>}
       <button type="submit" disabled={saving || !kwhValue.trim()}
-        className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+        className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-50">
         {saving ? t("Saving…") : session ? t("Save changes") : t("Save charging")}
       </button>
     </form>

@@ -58,7 +58,7 @@ export default function AttachmentsPanel({ transactionId, variant = "card", onCh
   const connectHref = `/api/integrations/google-drive/connect?returnTo=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname + window.location.search : "/transactions")}`;
 
   const box = sheet ? "rounded-2xl bg-slate-800/60 p-4 space-y-3" : "rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2";
-  const title = sheet ? "text-sm font-semibold text-slate-400 uppercase tracking-wider" : "text-xs font-medium text-slate-500";
+  const title = sheet ? "text-sm font-semibold text-slate-400" : "text-xs font-medium text-slate-500";
   const btn = sheet
     ? "w-full min-h-12 rounded-xl bg-slate-700 text-slate-100 text-base font-semibold active:bg-slate-600 disabled:opacity-50"
     : "px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50";

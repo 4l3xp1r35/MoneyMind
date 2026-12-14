@@ -52,7 +52,7 @@ function ResetPasswordForm() {
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-8">
-      <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">{t("Reset password")}</h1>
+      <h1 className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-1">{t("Reset password")}</h1>
 
       {!token ? (
         <>

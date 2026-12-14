@@ -23,7 +23,8 @@ interface Props {
   groups?: GroupData[];
 }
 
-const COLORS = ["#f43f5e", "#f97316", "#facc15", "#a78bfa", "#38bdf8", "#34d399", "#fb7185", "#94a3b8"];
+// Muted categorical hues (DESIGN.md chart palette): distinct, never louder than the figures
+const COLORS = ["#cd8e80", "#cba765", "#86b89d", "#74a9d6", "#a59bd9", "#72b5b9", "#d093b2", "#9d9ea6"];
 
 export default function TopCategoriesChart({ data, groups = [] }: Props) {
   const { t } = useI18n();
@@ -39,10 +40,10 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
   const isEmpty = slices.length === 0;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
       <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-          {byGroup ? t("Spending by group") : t("Top Spending Categories")}
+        <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
+          {byGroup ? t("Spending by group") : t("Top spending categories")}
         </h2>
         {hasGroups && (
           <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5" role="tablist">
@@ -66,12 +67,12 @@ export default function TopCategoriesChart({ data, groups = [] }: Props) {
               <Pie data={slices} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} dataKey="amount" nameKey="name"
                 onClick={(_, index) => { const s = slices[index]; if (s?.children && s.children.length > 1) setOpen(open === s.name ? null : s.name); }}>
                 {slices.map((s, index) => (
-                  <Cell key={index} fill={s.color} stroke={open === s.name ? "#0f172a" : undefined} style={{ cursor: s.children && s.children.length > 1 ? "pointer" : undefined }} />
+                  <Cell key={index} fill={s.color} stroke={open === s.name ? "var(--chart-ink)" : undefined} style={{ cursor: s.children && s.children.length > 1 ? "pointer" : undefined }} />
                 ))}
               </Pie>
               <Tooltip
                 formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
-                contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px" }}
+                contentStyle={{ borderRadius: "8px", border: "1px solid var(--chart-grid)", fontSize: "12px" }}
               />
             </PieChart>
           </ResponsiveContainer>

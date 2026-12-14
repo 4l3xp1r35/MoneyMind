@@ -31,9 +31,9 @@ export default function PortfolioChart({ data }: Props) {
   const isEmpty = data.every((d) => d.invested === 0);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-      <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-        {t("Portfolio — Capital Invested Over Time")}
+    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
+      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mb-1">
+        {t("Capital invested over time")}
       </h2>
       <p className="text-xs text-slate-400 mb-4">{t("Cumulative net invested from trade history")}</p>
       {isEmpty ? (
@@ -43,22 +43,16 @@ export default function PortfolioChart({ data }: Props) {
       ) : (
         <ResponsiveContainer width="100%" height={220}>
           <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id="portfolioGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="month"
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "var(--chart-ink)" }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               tickFormatter={formatCurrency}
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "var(--chart-ink)" }}
               axisLine={false}
               tickLine={false}
               width={46}
@@ -67,16 +61,16 @@ export default function PortfolioChart({ data }: Props) {
               formatter={(value) => [formatMoney(Number(value)), tr("Invested")]}
               contentStyle={{
                 borderRadius: "8px",
-                border: "1px solid #e2e8f0",
+                border: "1px solid var(--chart-grid)",
                 fontSize: "12px",
               }}
             />
             <Area
               type="monotone"
               dataKey="invested"
-              stroke="#6366f1"
+              stroke="var(--chart-invest)"
               strokeWidth={2.5}
-              fill="url(#portfolioGrad)"
+              fill="var(--chart-invest)" fillOpacity={0.08}
               dot={false}
               activeDot={{ r: 4 }}
             />

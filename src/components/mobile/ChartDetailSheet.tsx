@@ -43,7 +43,7 @@ export default function ChartDetailSheet({ data, selected, onPick, onClose }: { 
           ].map((c) => (
             <div key={c.label} className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-4 py-3">
               <dt className="text-sm text-slate-600 dark:text-slate-400">{c.label}</dt>
-              <dd className={`text-lg font-bold tabular-nums ${c.tone}`}>{c.value}</dd>
+              <dd className={`text-lg font-semibold tabular-nums ${c.tone}`}>{c.value}</dd>
               {c.sub && <dd className="text-sm text-slate-600 dark:text-slate-400">{c.sub}</dd>}
             </div>
           ))}
@@ -72,14 +72,14 @@ export default function ChartDetailSheet({ data, selected, onPick, onClose }: { 
             return (
               <li key={d.key}>
                 <button onClick={() => onPick(d.key)} aria-current={d.key === selected ? "date" : undefined}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-oriente ${d.key === selected ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
+                  className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-300/60 dark:active:bg-slate-700/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${d.key === selected ? "bg-slate-300/40 dark:bg-slate-700/40" : ""}`}>
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">{formatMonth(d.key)}</p>
                     <p className="text-sm tabular-nums">
                       <span className="text-emerald-700 dark:text-emerald-400">{formatMoney(d.income, { sign: "always" })}</span> <span aria-hidden className="text-slate-600 dark:text-slate-400">·</span> <span className="text-red-700 dark:text-red-400">{formatMoney(-d.expenses)}</span>
                     </p>
                   </div>
-                  <p className={`text-base font-bold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
+                  <p className={`text-base font-semibold tabular-nums ${bal >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{formatMoney(bal, { sign: "always" })}</p>
                   <span aria-hidden className="text-lg text-slate-600 dark:text-slate-400">›</span>
                 </button>
               </li>

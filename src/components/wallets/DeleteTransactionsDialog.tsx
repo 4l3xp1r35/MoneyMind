@@ -68,7 +68,7 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
       <div className="absolute inset-0 bg-black/50" onClick={() => !deleting && onClose()} />
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Delete transactions")}</h2>
+          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Delete transactions")}</h2>
           <p className="text-sm text-slate-500 mt-1">
             {t("From")}{" "}<span className="font-medium text-slate-700 dark:text-slate-300">{wallet.icon} {wallet.name}</span>{t(". This can't be undone. Transfers are removed from both accounts. The account itself is kept.")}
           </p>
@@ -107,7 +107,7 @@ export default function DeleteTransactionsDialog({ wallet, onClose, onDeleted }:
         </p>
 
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type")}{" "}<span className="font-mono font-bold text-red-700 dark:text-red-400">DELETE</span>{" "}{t("to confirm")}</label>
+          <label className="block text-xs font-medium text-slate-500 mb-1">{t("Type")}{" "}<span className="font-mono font-semibold text-red-700 dark:text-red-400">DELETE</span>{" "}{t("to confirm")}</label>
           <input autoFocus value={confirm} onChange={(e) => setConfirm(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && canDelete) handleDelete(); }} className={inputCls} />
         </div>

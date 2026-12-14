@@ -334,7 +334,7 @@ export default function VehiclesPage() {
       {!active && (<>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("vehicles.title")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("vehicles.title")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Charging, fuel and km for each vehicle — and what it all costs you")}</p>
         </div>
         {vehicles.length > 0 && !showNew && <button onClick={() => setShowNew(true)} className={btnCls}>+ {t("New vehicle")}</button>}
@@ -355,7 +355,7 @@ export default function VehiclesPage() {
               {/* Grouped by type, alphabetical inside each group */}
               {ENERGIES.filter((en) => vehicles.some((v) => v.energy === en)).map((en) => (
                 <section key={en}>
-                  <p className="flex items-center gap-2 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="flex items-center gap-2 mb-2 text-xs font-semibold text-slate-500">
                     <span className={`w-6 h-6 rounded-md flex items-center justify-center ${ENERGY_TONE[en]}`}><VehicleIcon energy={en} size={14} /></span>
                     {t(ENERGY_META[en].label)} <span className="font-normal text-slate-400">· {vehicles.filter((v) => v.energy === en).length}</span>
                   </p>
@@ -381,7 +381,7 @@ export default function VehiclesPage() {
                       <div className="mt-3 flex items-end justify-between gap-3">
                         <div>
                           <p className="text-xs text-slate-400">{t("Total cost")}</p>
-                          <p className="text-xl font-bold tabular-nums text-slate-800 dark:text-slate-100">{eur(cost)}</p>
+                          <p className="text-xl font-semibold tabular-nums text-slate-800 dark:text-slate-100">{eur(cost)}</p>
                         </div>
                         <p className="text-xs text-slate-400 text-right">
                           {[m.charging && v.sessions ? t("{n} charges", { n: v.sessions }) : null, m.fuel && v.refuels ? t("{n} refuels", { n: v.refuels }) : null].filter(Boolean).join(" · ") || t("No records yet")}
@@ -431,7 +431,7 @@ export default function VehiclesPage() {
               <div className="flex items-center gap-3 pt-1">
                 <span className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${ENERGY_TONE[active.energy]}`}><VehicleIcon energy={active.energy} size={28} /></span>
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">{active.name}</h1>
+                  <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">{active.name}</h1>
                   <p className="text-sm text-slate-500">{t(meta.label)}</p>
                 </div>
                 <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
@@ -517,10 +517,10 @@ export default function VehiclesPage() {
               {/* By month — also the table view of the chart */}
               {months.length > 0 && (
                 <div className={`${cardCls} overflow-hidden`}>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("By month")}</p>
+                  <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{t("By month")}</p>
                   <div className="overflow-x-auto">
                     <table className="m-cards w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
                         <tr>
                           <th className="px-4 py-2 text-left font-semibold">{t("Month")}</th>
                           <th className="px-4 py-2 text-right font-semibold">km</th>
@@ -643,7 +643,7 @@ export default function VehiclesPage() {
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="m-cards w-full text-sm">
-                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 uppercase tracking-wider">
+                      <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400">
                         <tr>
                           <th className="pl-4 pr-1 py-2 w-8">
                             <input type="checkbox" className={checkboxCls} aria-label={t("Select all")} checked={sessionSel.allSelected}

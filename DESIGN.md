@@ -1,150 +1,369 @@
 ---
 name: MoneyMind
-description: Personal finance and investment tracker — every account, holding and cost in one calm ledger.
+description: A Personal Life OS. Finance first, with household and life modules alongside, in one quiet workspace.
 colors:
-  ledger-green: "#10b981"
-  ledger-green-deep: "#047857"
-  ledger-green-press: "#065f46"
-  ledger-green-bright: "#34d399"
-  ledger-green-chart: "#059669"
-  outflow-red: "#ef4444"
-  outflow-red-deep: "#dc2626"
-  outflow-red-ink: "#b91c1c"
-  outflow-red-bright: "#f87171"
-  caution-amber: "#fbbf24"
-  caution-amber-deep: "#d97706"
-  tag-indigo: "#6366f1"
-  paper: "#f8fafc"
-  surface: "#ffffff"
-  hairline: "#e2e8f0"
-  quiet-text: "#94a3b8"
-  muted-text: "#64748b"
-  ink: "#1e293b"
-  night-hairline: "#334155"
-  night-raised: "#1e293b"
-  night-surface: "#0f172a"
-  night: "#020617"
-  night-ink: "#f1f5f9"
+  brand: "#0d7a58"
+  brand-lit: "#52c999"
+  brand-deep: "#0b6048"
+  money-in: "#0d7a58"
+  money-in-lit: "#52c999"
+  money-out: "#b91c1c"
+  money-out-lit: "#f87171"
+  money-out-fill: "#dc2626"
+  canvas-dark: "#0e0f11"
+  surface-dark: "#151618"
+  raised-dark: "#1d1e21"
+  hairline-dark-strong: "#2c2d31"
+  ink-dark: "#ececee"
+  ink-dark-secondary: "#9d9ea6"
+  canvas-light: "#f7f7f8"
+  surface-light: "#ffffff"
+  fill-light: "#efeff1"
+  hairline-light: "#e4e4e7"
+  ink-light: "#151618"
+  ink-light-secondary: "#5b5c64"
+  ink-muted: "#75767e"
+  mod-overview: "#5f6068"
+  mod-overview-lit: "#a2a3aa"
+  mod-accounts: "#4b6282"
+  mod-accounts-lit: "#8ea3bf"
+  mod-transactions: "#3d7457"
+  mod-transactions-lit: "#86b89d"
+  mod-budget: "#866621"
+  mod-budget-lit: "#cba765"
+  mod-goals: "#2f7579"
+  mod-goals-lit: "#72b5b9"
+  mod-debts: "#9a5244"
+  mod-debts-lit: "#cd8e80"
+  mod-investments: "#5d52a0"
+  mod-investments-lit: "#a59bd9"
+  mod-vehicles: "#2d6896"
+  mod-vehicles-lit: "#74a9d6"
+  mod-shopping: "#92506f"
+  mod-shopping-lit: "#d093b2"
+  chart-grid-light: "#ececef"
+  chart-grid-dark: "#222327"
+  chart-ink-dark: "#8b8c94"
 typography:
   display:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "44px"
+    fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: "-0.04em"
+    fontFeature: "\"ss01\" on, \"tnum\" on"
+  headline:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.025em"
+  figure:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.5rem"
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.33
     letterSpacing: "-0.025em"
-    fontFeature: "tnum"
+    fontFeature: "\"ss01\" on, \"tnum\" on"
   title:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 600
     lineHeight: 1.55
-  body:
+    letterSpacing: "-0.025em"
+  body-desktop:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
+    letterSpacing: "-0.006em"
+    fontFeature: "\"ss01\" on"
+  body-phone:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: "-0.006em"
+    fontFeature: "\"ss01\" on"
+  nav:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13.5px"
+    fontWeight: 400
+    lineHeight: 2
   label:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 600
-    lineHeight: 1.33
-    letterSpacing: "0.05em"
-  numeric:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
-    fontWeight: 600
-    fontFeature: "tnum"
+    fontWeight: 500
+    lineHeight: 1.43
+    letterSpacing: "-0.006em"
+  mono:
+    fontFamily: "Geist Mono, ui-monospace, monospace"
+    fontSize: "0.875rem"
+    fontWeight: 400
 rounded:
-  sm: "0.375rem"
-  md: "0.5rem"
-  lg: "0.75rem"
-  xl: "1rem"
-  sheet: "1.5rem"
+  control: "6px"
+  field: "8px"
+  button: "10px"
+  group: "12px"
+  panel: "16px"
+  sheet: "20px"
   full: "9999px"
 spacing:
-  "1": "4px"
-  "2": "8px"
-  "3": "12px"
-  "4": "16px"
-  "5": "20px"
-  "8": "32px"
+  hair: "1px"
+  xs: "4px"
+  sm: "8px"
+  row-y: "10px"
+  md: "12px"
+  page-phone: "16px"
+  group-gap: "20px"
+  page-tablet: "24px"
+  page-desktop: "32px"
+  sidebar: "232px"
+  touch: "44px"
 components:
   button-primary:
-    backgroundColor: "{colors.ledger-green-deep}"
-    textColor: "{colors.surface}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: "8px 16px"
-  button-primary-hover:
-    backgroundColor: "{colors.ledger-green-press}"
-    textColor: "{colors.surface}"
-  button-primary-mobile:
-    backgroundColor: "{colors.ledger-green-deep}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.surface-light}"
     typography: "{typography.title}"
-    rounded: "{rounded.xl}"
-    padding: "16px"
-    width: "100%"
-  input:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: "8px 12px"
-  card:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.xl}"
-    padding: "20px"
-  stat-card:
-    rounded: "{rounded.lg}"
-    padding: "20px"
-  chip:
-    backgroundColor: "{colors.hairline}"
-    textColor: "{colors.muted-text}"
-    rounded: "{rounded.full}"
-    padding: "2px 8px"
+    rounded: "{rounded.button}"
+    padding: "12px 16px"
+  button-primary-active:
+    backgroundColor: "{colors.brand-deep}"
+  button-expense:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.money-out-lit}"
+    typography: "{typography.title}"
+    rounded: "{rounded.button}"
+    padding: "12px 16px"
+  button-quiet:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
+    typography: "{typography.label}"
+    rounded: "{rounded.button}"
+    height: "44px"
+    padding: "0 16px"
+  button-destructive:
+    backgroundColor: "{colors.money-out-fill}"
+    textColor: "{colors.surface-light}"
+    rounded: "{rounded.button}"
+    height: "44px"
+  input-sheet:
+    backgroundColor: "{colors.raised-dark}"
+    textColor: "{colors.ink-dark}"
+    typography: "{typography.body-phone}"
+    rounded: "{rounded.button}"
+    padding: "12px 16px"
+  input-desktop:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
+    typography: "{typography.body-desktop}"
+    rounded: "{rounded.field}"
+    height: "36px"
+  nav-item:
+    textColor: "{colors.ink-dark-secondary}"
+    typography: "{typography.nav}"
+    rounded: "{rounded.control}"
+    height: "32px"
+    padding: "0 10px"
   nav-item-active:
-    textColor: "{colors.ledger-green-bright}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.raised-dark}"
+    textColor: "{colors.ink-dark}"
+  list-group:
+    backgroundColor: "{colors.surface-dark}"
+    rounded: "{rounded.group}"
+  list-row:
+    textColor: "{colors.ink-dark}"
+    typography: "{typography.body-phone}"
     padding: "10px 12px"
   sheet:
-    backgroundColor: "{colors.night-surface}"
-    textColor: "{colors.night-ink}"
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.ink-dark}"
     rounded: "{rounded.sheet}"
-    padding: "16px 20px"
+    padding: "16px"
+  sidebar:
+    backgroundColor: "{colors.surface-dark}"
+    width: "{spacing.sidebar}"
 ---
 
 # Design System: MoneyMind
 
-<!-- impeccable:design-map -->
-Name: MoneyMind
-Colors: primary: ledger-green #10b981; secondary: outflow-red #ef4444; tertiary: tag-indigo #6366f1; neutral: paper #f8fafc; primary: ledger-green-deep #047857; primary: ledger-green-bright #34d399 (+17 more in the sidecar)
-Fonts: Geist (display, title, body, label, numeric)
-Spacing: 1 4px, 2 8px, 3 12px, 4 16px, 5 20px, 8 32px
-Radius: sm 0.375rem, md 0.5rem, lg 0.75rem, xl 1rem, sheet 1.5rem, full 9999px
-North Star: "The Ledger Room"
-Rules:
-- The One Green Rule. Emerald is the only brand accent.
-- The Money Direction Rule. Green means money in or on-track; red means money out or over.
-- The Ink Shade Rule. A hue used for text or under white text is always its 700 (green) or 600/700 (red) shade in light theme and its 400 shade on dark.
-- The Tag Is Not a Button Rule. Indigo (and the wider chart palette) labels and distinguishes.
-- The Tabular Figures Rule. Any amount that sits near another amount uses `tabular-nums`.
-- The Mobile Step-Up Rule. On phone surfaces every small size moves one step up (xs→sm, sm→base) and inputs are 16px, both for readability and to stop iOS zooming on focus.
-- The Float Means Overlay Rule. Anything heavier than `shadow-sm` must be a modal, sheet or popover.
-- (+1 more)
-Elevation:
-- Resting: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)
-- Floating: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)
-- Sheet: 0 25px 50px -12px rgb(0 0 0 / 0.25)
-- Sticky tabs: 0 6px 12px -10px rgb(0 0 0 / 0.4)
-Don't:
-- Don't put white text on emerald-500, red-500, amber-500 or orange-500.
-- Don't introduce a second brand hue.
-- Don't use red for anything that isn't an outflow, an over-limit state, an error or a destructive action.
-- Don't put `shadow-md` or heavier on a card at rest; heavy shadows belong to overlays only.
-- Don't use sharp (0px) corners or mix radii within one component.
-- Don't set font-family anywhere except the Geist variable on `body`; no per-component font stacks.
-- Don't hard-wire any screen to one theme; every colour utility ships with its `dark:` pair (the desktop sidebar is the one deliberate always-dark surface).
-- Don't use 9–11px text on phone surfaces.
-Map: src/app/globals.css
-Full: .impeccable/design-full.md (read a section when you need its detail)
+## Overview
+
+**Creative North Star: "Quiet Workspace"**
+
+MoneyMind is a quiet workspace, not a dashboard. Content sits directly on the canvas as rows and hairline-divided groups; a container appears only where grouping needs one. The figures the user came for (the balance, the month's net, the day's entries) are the loudest things on screen, set large in tabular Geist on a neutral graphite ground. Everything else, the chrome, the nav, the controls, steps back into tone.
+
+The world is dark-first and neutral: graphite surfaces with no blue cast, separated by tone and one-pixel hairlines rather than shadows or borders around every block. Emerald is the single brand accent and it is rationed. Each module owns one muted hue, worn only on its icon and small markers, so a growing set of personal, household and business modules stays recognisable without turning the interface into a paint chart. Density is compact but comfortable: 13.5–14px UI text on desktop, every small size one step up on phone, 44px touch targets.
+
+This system turns the user-pinned design principles in PRODUCT.md (Brand Commitments, 2026-12-10) into tokens and rules. It refuses what those principles name: the banking app, the fintech dashboard of tinted stat cards and gradient hero banners, the accounting grid, the generic SaaS template with a card around everything.
+
+**Key Characteristics:**
+- Neutral graphite, dark by default; light theme fully supported.
+- Content on the canvas; containers only where grouping needs them.
+- Emerald rationed to action, focus, selection, active state and money-in.
+- One muted hue per module, on its icon and small markers only.
+- Geist with tabular figures; font-semibold is the heaviest weight.
+- Flat surfaces; depth from tone; shadows only on overlays.
+- Modules join nav groups; the shell never grows new top-level chrome.
+
+## Colors
+
+A graphite neutral ramp carries the whole interface; one quiet emerald and the money-direction pair are the only saturated colour, and module hues are muted to the point of being read as ink.
+
+The neutral and emerald ramps are Tailwind's `slate-*` and `emerald-*` names re-pointed in `src/app/globals.css`, so every `slate-*` utility in the codebase already speaks this palette. The token names above are the roles; the ramps are in the sidecar.
+
+### Primary
+- **Quiet Emerald** (brand, emerald-700): the one brand accent. Primary action fill (+ Income, sign-in), the active-item dot in the mobile menu, the "Today" link, the text caret. White text on it holds 5.3:1.
+- **Lit Emerald** (brand-lit, emerald-400): the same accent on dark surfaces: focus outlines, focus rings on inputs, selection tint (26% alpha), caret, row highlight ring. It is also the stroke of the "M" mark.
+- **Pressed Emerald** (brand-deep, emerald-800): the active/pressed state of a primary fill.
+
+### Secondary
+- **Money In** (money-in / money-in-lit): income amounts, positive nets, up-trend arrows, the in-series of charts (`--chart-in`, #13946a light). Same hue as the brand on purpose; green means money in.
+- **Money Out** (money-out / money-out-lit): expense amounts, negative balances and nets, down-trend arrows, the out-series of charts (`--chart-out`), error text and destructive actions. **Money Out Fill** (money-out-fill, red-600) is the background of a confirmed destructive button.
+
+### Tertiary: module hues
+Each module owns one muted pair, defined as `--mod-<name>` in `globals.css` and exposed as `text-mod-<name>`: the ink shade in light (all measured at 5.3:1 or better on white) and the lit shade in dark (6.7:1 or better on the dark surface). Current pairs: Overview and Settings (graphite), Accounts (steel slate), Transactions (sage), Budget (ochre), Goals (teal), Debts (clay), Investments (lavender, also `--chart-invest`), Vehicles (steel blue), Shopping (mauve).
+
+### Neutral
+- **Graphite Canvas** (canvas-dark, slate-950): the dark page ground, the mobile bottom bar (90% with blur), the menu sheet.
+- **Graphite Surface** (surface-dark, slate-900): the sidebar, grouped lists, sheets, quiet buttons, the chart tooltip (`--chart-surface`).
+- **Raised Graphite** (raised-dark, slate-800): fields inside sheets, the active nav item, hover, and also the dark hairline (borders and dividers on dark are slate-800).
+- **Strong Hairline** (hairline-dark-strong, slate-700): drag handles, avatar fills, scrollbar thumb, the dark ring around overlays.
+- **Bone Ink** (ink-dark, `--foreground`) and **Ash Ink** (ink-dark-secondary, slate-400): primary and secondary text on dark.
+- **Mist Canvas** (canvas-light, slate-50) with **White Surface** (surface-light) and **Mist Fill** (fill-light, slate-100): the light theme's ground, surfaces, and active/field fill. **Light Hairline** (hairline-light, slate-200) for dividers and borders.
+- **Graphite Ink** (ink-light, slate-900) and **Slate Ink** (ink-light-secondary, slate-600): primary and secondary text on light.
+- **Muted Ink** (ink-muted, slate-500): chart axis text, placeholders, chevrons, the sidebar's group headings. It measures 4.5:1 on white but only 4.0–4.2:1 on the canvases, so it is not a small-text colour on either canvas (see Do's and Don'ts).
+- Charts use their own variables (`--chart-grid`, `--chart-ink`, `--chart-surface`) so gridlines and axis text stay one step quieter than UI hairlines.
+
+### Named Rules
+**The Rationed Emerald Rule.** Emerald appears only on the primary action, focus, selection, the active state, and money-in. It is never a background wash, a section tint, a decorative stroke, or a module's colour.
+
+**The Money Direction Rule.** Green means money in; red means money out. Red is also the colour of errors and destructive actions, and nothing else. Neutral figures (a portfolio value, a count) are plain ink, never blue or purple.
+
+**The Module Hue Rule.** A new module gets exactly one muted hue pair, `--mod-<name>`: a light ink shade at 5:1 or better on white and a lit shade for dark, added to `:root`, `.dark` and the `@theme inline` block. It is used only on that module's icon and small markers (a dot, a chart series that is the module itself). Never on fills, headers, buttons or text runs.
+
+## Typography
+
+**Display Font:** Geist (with ui-sans-serif, system-ui)
+**Body Font:** Geist, the same family; stylistic set `ss01` on and a hair of negative tracking (-0.006em) across the body.
+**Label/Mono Font:** Geist Mono, loaded for code-like strings only.
+
+**Character:** One neutral grotesque doing everything, with hierarchy carried by size and the step from 400 to 500 to 600, never by a second display face. Figures are tabular wherever they are amounts, so columns of money align.
+
+### Hierarchy
+- **Display** (600, 44px, 1.05, -0.04em, tabular): the account balance on the mobile home. The cents and trailing currency step down to 22px in secondary ink so the euros lead.
+- **Headline** (600, 22px, tight): desktop page titles.
+- **Figure** (600, 24px, tight, tabular): summary figures on the dashboard, the month net on mobile, the portfolio value.
+- **Title** (600, 18px, tight): sheet titles, the primary bottom-bar actions, empty-state headings.
+- **Body** (400 or 500, 14px desktop; 16px phone): rows, form text, descriptions. Row titles take 500; their meta line is 14px in secondary ink.
+- **Nav** (400, 13.5px; 500 when active): sidebar items. Mobile menu items are 16px.
+- **Label** (500, 14px, sentence case, secondary ink): field labels, sidebar and menu group headings, the "Balance" label. Labels are never uppercase and never tracked out.
+
+### Named Rules
+**The Semibold Ceiling Rule.** font-semibold (600) is the heaviest weight in the system. Bold and heavier do not exist here; emphasis comes from size and ink.
+
+**The Tabular Money Rule.** Every amount, total, delta and count that can sit next to another number is set with tabular figures (`tabular-nums`).
+
+**The Phone Step-Up Rule.** On phone surfaces each small size steps up once (10–11px to 13px, 12px to 14px, 14px to 16px), and every text input, select and textarea is 16px so iOS never zooms on focus. `.mobile-shell` enforces this for desktop pages reused on phone.
+
+## Layout
+
+**Desktop** is a 232px sidebar on the surface tone, divided from the content by one hairline, and a content column capped at 1280px (`max-w-7xl`) with 16 / 24 / 32px padding at phone / tablet / desktop widths. The page opens with a 22px title and its controls on one line, then content directly on the canvas. Summary figures sit in a strip (two columns, four from 1024px) separated by hairline verticals, not cards. Chart sections are separated by a top hairline with 20px above the content; side-by-side sections use a 40px column gap and 32px row gap.
+
+**Phone** (`/mobile`) has no sidebar. A flat header on the bare canvas (account chip plus 44px icon buttons), the display balance, a month switcher, then day groups: a 15px semibold day header with the day net, over one rounded group of rows divided by hairlines. Groups stack 20px apart; page padding is 16px. A fixed bottom bar holds the menu button and the screen's quick actions; content leaves room for it plus the safe-area inset. A right swipe from the left edge opens the menu.
+
+**Rhythm:** a 4px base. Rows are 10px vertical by 12px horizontal; menu rows are 52px tall; touch targets are 44px minimum on phone. Nav items are 32px tall on desktop with 1px between them and 20px between groups.
+
+### Named Rules
+**The Canvas-First Rule.** Content is rows and hairline-divided groups on the canvas. A container (a rounded surface group) appears only where grouping needs one: a day's entries, a menu section, a sheet. Never wrap a single figure, a chart, or a whole page section in a bordered card.
+
+**The Nav Group Rule.** A new domain joins a group in `navGroups` (Overview, Finance, Life, System today; a new family such as Business is a new group) with an entry in `navItems` carrying its `group` and `tone`. It never adds top-level chrome: no new bars, tabs, or header rows. The same grouping drives the sidebar and the mobile menu.
+
+## Elevation & Depth
+
+Depth is tone, not shadow. The canvas is the lowest layer, surfaces sit one step lighter in dark (one step whiter in light), and fields and active states one step further. Resting surfaces carry at most a near-invisible lift; real shadows belong only to things that float over the page: sheets, the menu, modals, popovers, toasts, chart tooltips. In dark, floating layers also get a 6%-white hairline ring so they separate from a dark canvas without a heavy glow.
+
+### Shadow Vocabulary
+- **Rest** (`box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04)`): the redefined `shadow-sm`; barely there.
+- **Lift** (`box-shadow: 0 2px 6px -1px rgb(0 0 0 / 0.08)`): the redefined `shadow-md`; small popovers.
+- **Overlay, dark** (`box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 48px -12px rgb(0 0 0 / 0.6)`): every `shadow-lg`, `shadow-xl` and `shadow-2xl` under `.dark`.
+- **Menu sheet** (`box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.45)`): the mobile menu rising from the bottom.
+- **Tooltip** (`box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25)`): chart tooltips, with a 1px chart-grid border.
+
+### Named Rules
+**The Flat Surface Rule.** Surfaces at rest are flat. Shadows mark only layers that float above the page, and backdrops dim the page under them (black at 40–65%).
+
+**The No Gradient Rule.** No decorative gradients anywhere: not on heroes, buttons, cards or backgrounds. The only translucent fill is a chart area tinted at 6%.
+
+## Shapes
+
+Corners are tightened and consistent: 6px on small controls (nav items), 8px on desktop fields and buttons, 10px on phone buttons and inputs, 12px on grouped lists and the few containers, 16px on larger panels, 20px on the top corners of bottom sheets, and full rounds for avatars, icon discs, dots and drag handles. Borders are one hairline, used for structural division (sidebar edge, bottom bar top, chart section tops, figure verticals, list dividers), not as outlines around content. Row icons sit in 36px circles on the raised tone.
+
+## Components
+
+### Buttons
+Restrained and touch-generous; colour says what the button does, not how important the screen is.
+- **Shape:** gently rounded (10px on phone, 8px on desktop toolbars).
+- **Primary:** Quiet Emerald fill with white 18px semibold text, 12px vertical padding; pressed turns Pressed Emerald. Only one per view.
+- **Expense / money-out action:** surface fill with money-out text, the visual twin of the primary so − Expense and + Income sit as an equal pair.
+- **Quiet:** surface (or raised) fill, primary ink, 44px tall; pressed steps one tone. Used for Try again, Cancel, the menu button.
+- **Destructive confirm:** Money Out Fill with white text; its ghost form is money-out text on no fill, pressing to a faint red wash.
+- **Desktop toolbar:** 36px tall, 8px radius, surface fill with a hairline border, hover to the fill tone.
+- **Focus:** a 2px outline in brand (brand-lit on dark), set globally on `:focus-visible`.
+
+### Chips
+- **Style:** quick-pick chips in sheets are 44px tall, 10px radius, on the raised tone with secondary ink.
+- **State:** a selected neutral chip (an account) inverts to primary-ink fill with canvas text; a selected category chip takes the entry's direction colour (money-out fill for an expense, brand fill for income) with white text. Rows of chips scroll horizontally without a visible scrollbar.
+
+### Cards / Containers
+- **Corner Style:** 12px.
+- **Background:** the surface tone on the canvas; no border in the new world.
+- **Shadow Strategy:** none at rest (see Elevation).
+- **Internal Padding:** rows carry their own padding (10 / 12px); the group itself has none and clips its rows.
+- Status notices (offline outbox, an active account filter) are the one tinted container: amber or emerald at 50 / 950-40% with matching ink, no border on phone.
+
+### Inputs / Fields
+- **Style:** filled, not outlined. In sheets, raised fill (Mist Fill in light), 10px radius, 12 by 16px padding, 16px text, secondary-ink placeholders. On desktop, 36px tall with 8px radius.
+- **Focus:** a 2px brand ring (brand-lit on dark); the caret is brand too.
+- **Labels:** 14px medium secondary ink above the field (`sheetLabelCls`).
+- **Error:** message in money-out text below, with `role="alert"`.
+
+### Navigation
+- **Sidebar (desktop):** 232px on the surface tone, the "M" mark and wordmark at 15px semibold at the top, grouped items, the account menu at the foot behind a hairline. Group headings are 12px medium in muted ink, sentence case. Items are 32px tall, 13.5px, with a 16px icon in the module's hue; hover takes a faint fill; active takes the raised fill, primary ink and weight 500. Icons are 1.75-stroke line drawings.
+- **Mobile bottom bar:** fixed, canvas at 90% with backdrop blur and a top hairline; a 56px-wide menu button then the screen's quick actions, all 48px tall.
+- **Mobile menu:** a bottom sheet on the canvas with a drag handle, the account row as an inset surface row, then each nav group as an inset list of 52px rows with hairline dividers, 20px module-hued icons, and a brand dot on the active item.
+
+### Bottom Sheet (signature)
+The phone's one overlay form. Dimmed backdrop (black 45%), surface panel rising from the bottom with 20px top corners, a 36 by 4px drag handle that drags to close, 18px semibold title, 16px padding and safe-area padding at the foot. It is a modal dialog: named by its title, focus kept inside, Escape closes. Under `.mobile-shell`, desktop centred modals become bottom sheets below 640px, entering over 280ms on a decelerating curve; reduced motion removes the animation.
+
+### Day Group (signature)
+A day header (weekday label in 15px semibold secondary ink, the day net right-aligned in money colour) over one 12px-rounded surface group of rows divided by hairlines. Each row: a 36px icon disc, a 16px medium title with a 14px meta line, and the amount at the right in tabular money colour.
+
+### The "M" Mark
+A graphite rounded tile with an emerald-400 "M" polyline (`BrandMark.tsx`, same drawing as `public/icon.svg`). It stays; it is the one place the lit emerald is used decoratively.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** put content on the canvas as rows and hairline-divided groups; use a 12px surface group only where the rows belong together.
+- **Do** keep emerald to the primary action, focus, selection, the active state and money-in.
+- **Do** colour amounts by direction: money-in green (#0d7a58 / #52c999), money-out red (#b91c1c / #f87171); use red also for errors and destructive actions.
+- **Do** set every amount with tabular figures.
+- **Do** give a new module one muted `--mod-<name>` pair (ink at 5:1 or better on white, lit shade for dark) and use it only on the module's icon and small markers.
+- **Do** add a new domain to a group in `navGroups`, creating a new group for a new family of modules.
+- **Do** step small sizes up once on phone, use 16px text in every phone input, and keep touch targets at 44px.
+- **Do** support light and dark in every change, with dark as the default.
+- **Do** keep the "M" mark as drawn.
+- **Do** use 1.75-stroke inline SVG line icons, 16px in nav and 18–20px on phone.
+
+### Don't:
+- **Don't** wrap figures, charts or page sections in bordered cards, or tint stat tiles.
+- **Don't** use decorative gradients anywhere.
+- **Don't** use tracked-uppercase labels or eyebrows; labels are sentence case.
+- **Don't** use emoji as interface icons. User-chosen emoji for accounts, categories and goals are data and stay.
+- **Don't** go heavier than font-semibold.
+- **Don't** use emerald as a background wash, a module colour or a decorative accent.
+- **Don't** colour neutral figures blue or purple; they are plain ink.
+- **Don't** add top-level chrome (bars, tab strips, header rows) for a new module.
+- **Don't** use muted ink (#75767e) for small text on either canvas; it falls below 4.5:1 there.
+- **Don't** put shadows on resting surfaces.

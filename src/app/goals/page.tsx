@@ -63,7 +63,7 @@ function GoalModal({ initial, onClose, onSaved }: { initial: Goal | null; onClos
     <div ref={ref} onClick={(e) => e.target === ref.current && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-5">{initial ? t("Edit Goal") : t("New Goal")}</h2>
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-5">{initial ? t("Edit Goal") : t("New Goal")}</h2>
         <form onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-[64px_1fr] gap-3">
             <div>
@@ -208,7 +208,7 @@ export default function GoalsPage() {
 
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Financial Goals")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Financial Goals")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Track your savings targets")}</p>
         </div>
         <button onClick={() => setModal(true)} className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors shadow-sm">
@@ -226,8 +226,8 @@ export default function GoalsPage() {
             { label: "Goals Reached", value: `${doneCount} / ${goals.length}`, color: "text-indigo-600 dark:text-indigo-400" },
           ].map((s) => (
             <div key={s.label} className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 last:col-span-2 sm:last:col-span-1">
-              <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{t(s.label)}</p>
-              <p className={`text-lg font-bold tabular-nums ${s.color}`}>{s.value}</p>
+              <p className="text-xs text-slate-500 font-medium mb-0.5">{t(s.label)}</p>
+              <p className={`text-lg font-semibold tabular-nums ${s.color}`}>{s.value}</p>
             </div>
           ))}
         </div>

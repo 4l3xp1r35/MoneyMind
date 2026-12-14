@@ -96,7 +96,7 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
   const input = sheet
     ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-200 text-base placeholder-slate-600 outline-none focus:ring-2 focus:ring-indigo-500"
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
-  const label = sheet ? "text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
+  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
   const muted = sheet ? "text-sm text-slate-500" : "text-xs text-slate-400";
 
   if (loadError) return <p className={sheet ? "text-base text-red-400 text-center py-6" : "text-sm text-red-700 dark:text-red-400"}>{t("Transfer not found.")}</p>;
@@ -112,13 +112,13 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
         <div className="flex-1 min-w-0 text-center">
           <p className={muted}>{t("From")}</p>
           <p className={`truncate font-semibold ${sheet ? "text-base text-slate-100" : "text-sm text-slate-800 dark:text-slate-100"}`}>{walletName(fromId)}</p>
-          <p className={`tabular-nums font-bold ${sheet ? "text-red-400" : "text-red-700 dark:text-red-400"}`}>−{eur(num(amountOut) || 0)}</p>
+          <p className={`tabular-nums font-semibold ${sheet ? "text-red-400" : "text-red-700 dark:text-red-400"}`}>−{eur(num(amountOut) || 0)}</p>
         </div>
         <span className={`text-2xl ${sheet ? "text-indigo-300" : "text-indigo-500"}`} aria-hidden>→</span>
         <div className="flex-1 min-w-0 text-center">
           <p className={muted}>{t("To")}</p>
           <p className={`truncate font-semibold ${sheet ? "text-base text-slate-100" : "text-sm text-slate-800 dark:text-slate-100"}`}>{walletName(toId)}</p>
-          <p className={`tabular-nums font-bold ${sheet ? "text-emerald-400" : "text-emerald-700 dark:text-emerald-400"}`}>+{eur((same ? num(amountOut) : num(amountIn)) || 0)}</p>
+          <p className={`tabular-nums font-semibold ${sheet ? "text-emerald-400" : "text-emerald-700 dark:text-emerald-400"}`}>+{eur((same ? num(amountOut) : num(amountIn)) || 0)}</p>
         </div>
       </div>
 
@@ -141,13 +141,13 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
         <div>
           <label htmlFor={`tr-out-${fid}`} className={label}>{same ? t("Amount (€)") : t("Amount sent (€)")}</label>
           <input id={`tr-out-${fid}`} required inputMode="decimal" value={amountOut} onChange={(e) => setAmountOut(e.target.value)}
-            className={`${input} tabular-nums ${sheet ? "text-xl font-bold" : ""}`} />
+            className={`${input} tabular-nums ${sheet ? "text-xl font-semibold" : ""}`} />
         </div>
         {!same && (
           <div>
             <label htmlFor={`tr-in-${fid}`} className={label}>{t("Amount received (€)")}</label>
             <input id={`tr-in-${fid}`} required inputMode="decimal" value={amountIn} onChange={(e) => setAmountIn(e.target.value)}
-              className={`${input} tabular-nums ${sheet ? "text-xl font-bold" : ""}`} />
+              className={`${input} tabular-nums ${sheet ? "text-xl font-semibold" : ""}`} />
           </div>
         )}
       </div>
@@ -179,7 +179,7 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
           <p className={`${muted} text-center`}>{t("Delete this transfer? Both sides are removed.")}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => void remove()} disabled={saving}
-              className={sheet ? "flex-1 min-h-12 rounded-xl bg-red-600 text-white text-base font-bold active:bg-red-700 disabled:opacity-50" : "flex-1 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"}>
+              className={sheet ? "flex-1 min-h-12 rounded-xl bg-red-600 text-white text-base font-semibold active:bg-red-700 disabled:opacity-50" : "flex-1 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"}>
               {t("Delete")}
             </button>
             <button type="button" onClick={() => setConfirmDelete(false)}
@@ -190,7 +190,7 @@ export default function TransferEditor({ transferId, variant = "card", onSaved, 
         </div>
       ) : sheet ? (
         <div className="space-y-2">
-          <button type="submit" disabled={saving} className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-bold text-lg active:bg-indigo-700 disabled:opacity-50">
+          <button type="submit" disabled={saving} className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-semibold text-lg active:bg-indigo-700 disabled:opacity-50">
             {saving ? t("Saving…") : t("Save Changes")}
           </button>
           <button type="button" onClick={() => setConfirmDelete(true)} className="w-full py-3 rounded-2xl text-red-400 text-base font-semibold active:bg-red-950/40">

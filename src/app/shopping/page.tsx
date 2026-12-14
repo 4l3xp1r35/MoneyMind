@@ -223,9 +223,9 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
         ) : (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
+              <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
                 <span aria-hidden>{list.icon}</span>
-                <InlineName value={list.name} maxLength={60} label={t("Rename list")} className="text-xl font-bold" inputClassName="text-xl font-bold text-slate-800 dark:text-slate-100"
+                <InlineName value={list.name} maxLength={60} label={t("Rename list")} className="text-xl font-semibold" inputClassName="text-xl font-semibold text-slate-800 dark:text-slate-100"
                   onSave={async (name) => { const err = await onRename(name, list.icon); return err ? t(err) : null; }} />
               </h2>
               <p className="text-sm text-slate-500 mt-0.5">
@@ -343,7 +343,7 @@ export default function ListsPage() {
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("nav.shopping")}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("nav.shopping")}</h1>
         <p className="text-sm text-slate-500 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
       </div>
 
@@ -374,7 +374,7 @@ export default function ListsPage() {
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t("Lists")}</span>
+                  <span className="text-xs font-medium text-slate-500">{t("Lists")}</span>
                   <button onClick={() => setSelecting(true)} className="text-xs font-medium text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline">{t("Select")}</button>
                 </>
               )}

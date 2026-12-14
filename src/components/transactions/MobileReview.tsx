@@ -104,7 +104,7 @@ function BottomSheet({ onClose, title, children, footer }: { onClose: () => void
 }
 
 function Avatar({ r, categories }: { r: ReviewRow; categories: Category[] }) {
-  const base = "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-base font-bold";
+  const base = "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 text-base font-semibold";
   if (isTransferRow(r)) return <div className={`${base} bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300`}>⇄</div>;
   const cat = categories.find((c) => c.id === r.categoryId);
   if (!cat) return <div className={`${base} border-2 border-dashed border-amber-300 dark:border-amber-700 text-amber-500`}>?</div>;
@@ -242,7 +242,7 @@ export default function MobileReview(p: MobileReviewProps) {
             <button onClick={() => setPicked(new Set())} aria-label={t("Cancel")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
-            <p className="flex-1 text-lg font-bold text-slate-800 dark:text-slate-100">{t("{n} selected", { n: picked.size })}</p>
+            <p className="flex-1 text-lg font-semibold text-slate-800 dark:text-slate-100">{t("{n} selected", { n: picked.size })}</p>
             <button onClick={() => setPicked(new Set(visible.map((v) => v.i)))} className="px-3 h-11 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 active:bg-emerald-50 dark:active:bg-emerald-950/40">{t("Select all")}</button>
           </div>
         ) : (
@@ -251,7 +251,7 @@ export default function MobileReview(p: MobileReviewProps) {
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
             <div className="flex-1 min-w-0">
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">{t("Review import")}</p>
+              <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-tight">{t("Review import")}</p>
               <button onClick={() => setShowSettings(true)} className="text-xs text-slate-500 truncate max-w-full text-left active:text-emerald-600">{p.accountLabel} ›</button>
             </div>
             <button onClick={() => { setShowSearch((v) => !v); if (showSearch) setSearch(""); }} aria-label={t("Search")}
@@ -279,7 +279,7 @@ export default function MobileReview(p: MobileReviewProps) {
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-white text-slate-600 border border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800"}`}>
                 {tb.label}
-                <span className={`min-w-6 h-6 px-1.5 rounded-full text-xs font-bold flex items-center justify-center ${active
+                <span className={`min-w-6 h-6 px-1.5 rounded-full text-xs font-semibold flex items-center justify-center ${active
                   ? "bg-white/20 dark:bg-slate-900/15"
                   : tb.id === "todo" && counts.todo ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
                   : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"}`}>{counts[tb.id]}</span>
@@ -303,13 +303,13 @@ export default function MobileReview(p: MobileReviewProps) {
         {/* Quick categorize call-to-action */}
         {tab === "todo" && counts.todo > 0 && !selecting && (
           <button onClick={() => setTriage(rows.map((r, i) => ({ r, i })).filter(({ r }) => statusOf(r) === "todo").sort((a, b) => b.r.date.localeCompare(a.r.date)).map(({ i }) => i))}
-            className="w-full flex items-center gap-4 rounded-3xl px-5 py-4 text-left bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-orange-500/20 active:scale-[0.99] transition-transform">
-            <span className="text-3xl">⚡</span>
+            className="w-full flex items-center gap-4 rounded-2xl px-4 py-4 text-left bg-amber-500/10 border border-amber-500/25 text-slate-900 dark:text-slate-100 active:bg-amber-500/20 transition-colors">
+            <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-amber-700 dark:text-amber-400"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
             <span className="flex-1">
-              <span className="block text-lg font-bold">{t("Quick categorize")}</span>
-              <span className="block text-sm text-white/90">{t(counts.todo === 1 ? "{n} transaction without a category — one card at a time" : "{n} transactions without a category — one card at a time", { n: counts.todo })}</span>
+              <span className="block text-lg font-semibold">{t("Quick categorize")}</span>
+              <span className="block text-sm text-slate-600 dark:text-slate-400">{t(counts.todo === 1 ? "{n} transaction without a category — one card at a time" : "{n} transactions without a category — one card at a time", { n: counts.todo })}</span>
             </span>
-            <span className="text-2xl">›</span>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400"><polyline points="9 6 15 12 9 18" /></svg>
           </button>
         )}
 
@@ -345,7 +345,7 @@ export default function MobileReview(p: MobileReviewProps) {
           </div>
         ) : groups.map((g) => (
           <section key={g.day}>
-            <h3 className="px-1 pb-2 text-xs font-bold uppercase tracking-wider text-slate-500 capitalize">{dayLabel(g.day)}</h3>
+            <h3 className="px-1 pb-2 text-xs font-semibold text-slate-500 capitalize">{dayLabel(g.day)}</h3>
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
               {g.items.map(({ r, i }) => (
                 <FeedRow key={i} r={r} i={i} t={t} categories={categories} wallets={wallets} walletOf={p.walletOf} rows={rows}
@@ -396,7 +396,7 @@ export default function MobileReview(p: MobileReviewProps) {
                 </button>
               )}
               <button onClick={p.onImport} disabled={p.importing || counts.ready === 0}
-                className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-40 flex items-center justify-center gap-2">
+                className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-40 flex items-center justify-center gap-2">
                 {p.importing ? t("Importing…") : counts.ready === 0 ? t("Nothing ready to import") : (
                   <>
                     {t(counts.ready === 1 ? "Import {n} transaction" : "Import {n} transactions", { n: counts.ready })}
@@ -425,10 +425,10 @@ export default function MobileReview(p: MobileReviewProps) {
 
       {/* Bulk category picker */}
       {bulkCat && (
-        <BottomSheet onClose={() => setBulkCat(false)} title={<p className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Category for {n} transactions", { n: picked.size })}</p>}>
+        <BottomSheet onClose={() => setBulkCat(false)} title={<p className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Category for {n} transactions", { n: picked.size })}</p>}>
           {(["EXPENSE", "INCOME"] as Dir[]).filter((d) => pickedDirs.has(d)).map((d) => (
             <div key={d} className="mb-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{d === "EXPENSE" ? t("For the expenses") : t("For the income")}</p>
+              <p className="text-xs font-semibold text-slate-500 mb-2">{d === "EXPENSE" ? t("For the expenses") : t("For the income")}</p>
               <CategoryGrid categories={categories.filter((c) => categoryFits(c, d) && !p.transferCatIds.has(c.id))} onPick={bulkApplyCategory} />
             </div>
           ))}
@@ -438,7 +438,7 @@ export default function MobileReview(p: MobileReviewProps) {
 
       {/* Settings */}
       {showSettings && (
-        <BottomSheet onClose={() => setShowSettings(false)} title={<p className="text-lg font-bold text-slate-800 dark:text-slate-100">{t("Import settings")}</p>}>
+        <BottomSheet onClose={() => setShowSettings(false)} title={<p className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Import settings")}</p>}>
           <div className="space-y-5 pb-2">
             <button onClick={() => { setShowSettings(false); setShowCats(true); }}
               className="w-full flex items-center gap-3 h-14 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-left text-base font-semibold text-slate-700 dark:text-slate-200">
@@ -513,7 +513,7 @@ function FeedRow({ r, t, categories, wallets, walletOf, rows, selecting, picked,
           </span>
         )}
       </span>
-      <span className={`shrink-0 text-base font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
+      <span className={`shrink-0 text-base font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
         {r.direction === "EXPENSE" ? "−" : "+"}{money(amount)}
       </span>
     </button>
@@ -534,7 +534,7 @@ function CategoryGrid({ categories, selectedId, onPick, highlight }: {
             className={`flex items-center gap-2.5 min-h-14 px-3 py-2 rounded-2xl text-left border-2 transition-colors ${sel
               ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
               : "border-transparent bg-slate-100 dark:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700"}`}>
-            <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold ${colorFor(c.id)}`}>{c.name.trim().charAt(0).toUpperCase()}</span>
+            <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-semibold ${colorFor(c.id)}`}>{c.name.trim().charAt(0).toUpperCase()}</span>
             <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100 leading-tight line-clamp-2">{c.name}</span>
             {highlight?.has(c.id) && !sel && <span className="text-xs text-amber-500">★</span>}
           </button>
@@ -558,7 +558,7 @@ function NewCategory({ direction, t, onCreate }: { direction: Dir; t: T; onCreat
       <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Name…")}
         className="flex-1 min-w-0 px-4 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <button type="button" disabled={!name.trim() || busy} onClick={async () => { setBusy(true); try { await onCreate(name); setName(""); setOpen(false); } finally { setBusy(false); } }}
-        className="h-12 px-4 rounded-2xl bg-emerald-700 text-white text-sm font-bold disabled:opacity-40">{busy ? "…" : t("Create")}</button>
+        className="h-12 px-4 rounded-2xl bg-emerald-700 text-white text-sm font-semibold disabled:opacity-40">{busy ? "…" : t("Create")}</button>
     </div>
   );
 }
@@ -611,15 +611,15 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         <div className="flex items-start gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-xs text-slate-500">{r.date}</p>
-            <p className="text-lg font-bold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">{r.description || t("(no description)")}</p>
+            <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">{r.description || t("(no description)")}</p>
           </div>
-          <p className={`shrink-0 text-2xl font-bold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
+          <p className={`shrink-0 text-2xl font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
             {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
           </p>
         </div>
       }
       footer={locked ? (
-        <button onClick={onClose} className="w-full h-14 rounded-2xl bg-slate-200 dark:bg-slate-800 text-base font-bold text-slate-700 dark:text-slate-200">{t("Close")}</button>
+        <button onClick={onClose} className="w-full h-14 rounded-2xl bg-slate-200 dark:bg-slate-800 text-base font-semibold text-slate-700 dark:text-slate-200">{t("Close")}</button>
       ) : (
         <div className="flex gap-2">
           {r.selected ? (
@@ -627,7 +627,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
           ) : (
             <button onClick={() => p.updateRow(i, "selected", true)} className="h-14 px-4 rounded-2xl border border-emerald-300 dark:border-emerald-800 text-sm font-semibold text-emerald-700 dark:text-emerald-400">{t("Include")}</button>
           )}
-          <button onClick={() => void done()} className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white text-lg font-bold active:bg-emerald-800">{t("Done")}</button>
+          <button onClick={() => void done()} className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white text-lg font-semibold active:bg-emerald-800">{t("Done")}</button>
         </div>
       )}>
       <div className="space-y-5 pt-3">
@@ -655,7 +655,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
           <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
             {(["EXPENSE", "INCOME"] as Dir[]).map((d) => (
               <button key={d} onClick={() => r.direction !== d && p.toggleDirection(i)}
-                className={`h-12 rounded-xl text-base font-bold transition-colors ${r.direction === d
+                className={`h-12 rounded-xl text-base font-semibold transition-colors ${r.direction === d
                   ? d === "EXPENSE" ? "bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 shadow-sm" : "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm"
                   : "text-slate-500"}`}>
                 {d === "EXPENSE" ? `− ${t("Expense")}` : `+ ${t("Income")}`}
@@ -686,7 +686,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         {/* Category */}
         {!isLinked(r) && !r.pairId && !locked && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{t("Category")}</p>
+            <p className="text-xs font-semibold text-slate-500 mb-2">{t("Category")}</p>
             {r.rule && r.categoryId && <p className="text-xs text-emerald-700 dark:text-emerald-400 mb-2">⚡ {t("Auto: description contains \"{0}\"", { 0: r.rule })}</p>}
             <CategoryGrid categories={cats} selectedId={r.categoryId} onPick={(c) => assignCategory(i, c.id)} />
             <NewCategory direction={r.direction} t={t} onCreate={async (name) => { const c = await createCategory(name, r.direction); if (c) assignCategory(i, c.id); }} />
@@ -701,7 +701,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             )}
             {otherWallets.length > 0 && !isManualTransfer(r) && (
               <div className="mt-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
+                <p className="text-xs font-semibold text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
                 <div className="flex flex-wrap gap-2">
                   {otherWallets.map((w) => (
                     <button key={w.id} onClick={() => assignTransfer(i, w.id)} className="h-11 px-4 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-sm font-semibold text-indigo-700 dark:text-indigo-300 active:bg-indigo-100">
@@ -823,26 +823,26 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
         <button onClick={onClose} aria-label={t("Close")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 active:bg-slate-200 dark:active:bg-slate-800">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
         </button>
-        <p className="flex-1 text-lg font-bold text-slate-800 dark:text-slate-100">{t("Quick categorize")}</p>
+        <p className="flex-1 text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Quick categorize")}</p>
         <p className="text-sm font-semibold text-slate-500 tabular-nums pr-2">{Math.min(handled + 1, queue.length)} / {queue.length}</p>
       </div>
       <div className="h-1.5 mx-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden shrink-0">
-        <div className="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-300" style={{ width: `${progress}%` }} />
+        <div className="h-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${progress}%` }} />
       </div>
 
       {!r ? (
         <div className="flex-1 flex flex-col items-center justify-center px-8 text-center gap-3">
           <p className="text-6xl">{later ? "👍" : "🎉"}</p>
-          <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{later ? t("End of the cards") : t("All done!")}</p>
+          <p className="text-2xl font-semibold text-slate-800 dark:text-slate-100">{later ? t("End of the cards") : t("All done!")}</p>
           <p className="text-base text-slate-500">
             {later
               ? t(later === 1 ? "{n} transaction left for later still has no category." : "{n} transactions left for later still have no category.", { n: later })
               : t("Every transaction you went through now has a category.")}
           </p>
           {later > 0 && (
-            <button onClick={() => setPos(0)} className="mt-4 w-full max-w-xs h-14 rounded-2xl bg-amber-500 text-amber-950 text-lg font-bold active:bg-amber-600">{t("Go through them again")}</button>
+            <button onClick={() => setPos(0)} className="mt-4 w-full max-w-xs h-14 rounded-2xl bg-amber-500 text-amber-950 text-lg font-semibold active:bg-amber-600">{t("Go through them again")}</button>
           )}
-          <button onClick={onDone} className={`${later ? "" : "mt-4 "}w-full max-w-xs h-14 rounded-2xl bg-emerald-700 text-white text-lg font-bold active:bg-emerald-800`}>{t("Back to the list")}</button>
+          <button onClick={onDone} className={`${later ? "" : "mt-4 "}w-full max-w-xs h-14 rounded-2xl bg-emerald-700 text-white text-lg font-semibold active:bg-emerald-800`}>{t("Back to the list")}</button>
         </div>
       ) : (
         <>
@@ -855,8 +855,8 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
               <p className="text-sm text-slate-500 capitalize">
                 {r.date ? new Date(`${r.date}T12:00:00`).toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long" }) : ""}
               </p>
-              <p className="mt-2 text-xl font-bold text-slate-800 dark:text-slate-100 break-words">{r.description || t("(no description)")}</p>
-              <p className={`mt-4 text-4xl font-extrabold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-900 dark:text-white" : "text-emerald-700 dark:text-emerald-400"}`}>
+              <p className="mt-2 text-xl font-semibold text-slate-800 dark:text-slate-100 break-words">{r.description || t("(no description)")}</p>
+              <p className={`mt-4 text-4xl font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-900 dark:text-white" : "text-emerald-700 dark:text-emerald-400"}`}>
                 {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
               </p>
               <button onClick={() => p.toggleDirection(current!)} className="mt-3 h-10 px-4 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-slate-300">
@@ -865,7 +865,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{showAll ? t("All categories") : t("Suggested")}</p>
+              <p className="text-xs font-semibold text-slate-500 mb-2">{showAll ? t("All categories") : t("Suggested")}</p>
               <CategoryGrid categories={showAll ? suggestions : suggestions.slice(0, 6)} onPick={(c) => void pick(c)} highlight={showAll ? topIds : undefined} />
               {suggestions.length > 6 && (
                 <button onClick={() => setShowAll((v) => !v)} className="mt-2 w-full h-12 rounded-2xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
@@ -877,7 +877,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
 
             {otherWallets.length > 0 && (
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
+                <p className="text-xs font-semibold text-slate-500 mb-2">{r.direction === "EXPENSE" ? t("⇄ Transfer to account") : t("⇄ Transfer from account")}</p>
                 <div className="flex flex-wrap gap-2">
                   {otherWallets.map((w) => (
                     <button key={w.id} onClick={() => void pickTransfer(w)} className="h-11 px-4 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-sm font-semibold text-indigo-700 dark:text-indigo-300 active:bg-indigo-100">{w.icon} {w.name}</button>

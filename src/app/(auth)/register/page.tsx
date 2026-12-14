@@ -75,7 +75,7 @@ export default function RegisterPage() {
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-8">
-      <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-1">{t("Create account")}</h1>
+      <h1 className="text-xl font-semibold text-slate-800 dark:text-slate-100 mb-1">{t("Create account")}</h1>
       <p className="text-sm text-slate-500 mb-6">{t("Start tracking your finances")}</p>
 
       {/* GitHub OAuth */}

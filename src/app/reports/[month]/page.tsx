@@ -65,8 +65,8 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
         </div>
 
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-700 text-white font-bold text-xl mb-3">M</div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("MoneyMind Monthly Report")}</h1>
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-700 text-white font-semibold text-xl mb-3">M</div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("MoneyMind Monthly Report")}</h1>
           <p className="text-slate-500 mt-1">{monthLabel(month)}</p>
         </div>
 
@@ -76,17 +76,17 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
           <>
             {/* Summary */}
             <section className="mb-8">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Summary")}</h2>
+              <h2 className="text-xs font-medium text-slate-500 mb-3">{t("Summary")}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
                   { label: "Income",       value: fmt(data?.currentMonth.income    ?? 0), color: "text-emerald-700 dark:text-emerald-400" },
                   { label: "Expenses",     value: fmt(data?.currentMonth.expenses  ?? 0), color: "text-red-700 dark:text-red-400" },
-                  { label: "Net Savings",  value: fmt(data?.currentMonth.savings   ?? 0), color: "text-blue-600" },
-                  { label: "Savings Rate", value: `${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`, color: "text-indigo-600" },
+                  { label: "Net savings",  value: fmt(data?.currentMonth.savings   ?? 0), color: "text-blue-600" },
+                  { label: "Savings rate", value: `${(data?.currentMonth.savingsRate ?? 0).toFixed(1)}%`, color: "text-indigo-600" },
                 ].map((s) => (
                   <div key={s.label} className="border border-slate-200 rounded-xl px-4 py-3">
                     <p className="text-xs text-slate-400 mb-0.5">{t(s.label)}</p>
-                    <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
+                    <p className={`text-lg font-semibold ${s.color}`}>{s.value}</p>
                   </div>
                 ))}
               </div>
@@ -95,7 +95,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {/* Top Categories */}
             {(data?.topCategories.length ?? 0) > 0 && (
               <section className="mb-8">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Top Expense Categories")}</h2>
+                <h2 className="text-xs font-medium text-slate-500 mb-3">{t("Top Expense Categories")}</h2>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   {data!.topCategories.map((c, i) => (
                     <div key={c.name} className={`flex items-center justify-between px-4 py-3 ${i < data!.topCategories.length - 1 ? "border-b border-slate-100" : ""}`}>
@@ -119,7 +119,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {/* Budget */}
             {budget.filter((b) => b.limit !== null).length > 0 && (
               <section className="mb-8">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Budget Overview")}</h2>
+                <h2 className="text-xs font-medium text-slate-500 mb-3">{t("Budget Overview")}</h2>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   {budget.filter((b) => b.limit !== null).map((b, i, arr) => (
                     <div key={b.categoryName} className={`flex items-center justify-between px-4 py-3 ${i < arr.length - 1 ? "border-b border-slate-100" : ""}`}>
@@ -139,10 +139,10 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {/* Portfolio */}
             {holdings.length > 0 && (
               <section className="mb-8">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Portfolio (")}{holdings.length}{" "}{t("holdings)")}</h2>
+                <h2 className="text-xs font-medium text-slate-500 mb-3">{t("Portfolio (")}{holdings.length}{" "}{t("holdings)")}</h2>
                 <div className="border border-slate-200 rounded-xl px-4 py-3 flex justify-between items-center">
                   <span className="text-sm text-slate-600">{t(holdings.length === 1 ? "{n} asset at cost basis" : "{n} assets at cost basis", { n: holdings.length })}</span>
-                  <span className="text-lg font-bold text-slate-800">{fmt(portfolioCost)}</span>
+                  <span className="text-lg font-semibold text-slate-800">{fmt(portfolioCost)}</span>
                 </div>
               </section>
             )}
@@ -150,7 +150,7 @@ export default function ReportPage({ params }: { params: Promise<{ month: string
             {/* Recent Transactions */}
             {(data?.recentTransactions.length ?? 0) > 0 && (
               <section>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">{t("Recent Transactions")}</h2>
+                <h2 className="text-xs font-medium text-slate-500 mb-3">{t("Recent transactions")}</h2>
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   {data!.recentTransactions.map((t, i, arr) => (
                     <div key={t.id} className={`flex items-center justify-between px-4 py-2.5 ${i < arr.length - 1 ? "border-b border-slate-100" : ""}`}>

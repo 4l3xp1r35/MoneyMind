@@ -157,7 +157,7 @@ function TradeModal({ initial, assets, onClose, onSaved }: ModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
     >
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 max-h-[90vh] overflow-y-auto">
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-5">
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-5">
           {initial ? t("Edit Trade") : t("Log Trade")}
         </h2>
 
@@ -300,18 +300,18 @@ function CostBasisPanel({ items }: { items: CostBasis[] }) {
   if (items.length === 0) return null;
   return (
     <div className="mb-4">
-      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">{t("Cost Basis Summary")}</p>
+      <p className="text-xs font-medium text-slate-500 mb-2">{t("Cost Basis Summary")}</p>
       <div className="flex gap-3 overflow-x-auto pb-1">
         {items.map((cb) => {
           const meta = CLASS_META[cb.assetClass] ?? CLASS_META.OTHER;
           return (
             <div key={cb.assetId} className="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 min-w-[180px]">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold text-white" style={{ backgroundColor: meta.color }}>
+                <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold text-white" style={{ backgroundColor: meta.color }}>
                   {cb.symbol.slice(0, 2)}
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-100">{cb.symbol}</p>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">{cb.symbol}</p>
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">{cb.method}</span>
                 </div>
               </div>
@@ -519,14 +519,14 @@ export default function TradesTab() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Date")}</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Asset")}</th>
-                    <th className="text-center px-3 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Dir")}</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Qty")}</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Price")}</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Total")}</th>
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Fees")}</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">{t("Platform")}</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">{t("Date")}</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">{t("Asset")}</th>
+                    <th className="text-center px-3 py-3 text-xs font-medium text-slate-500">{t("Dir")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Qty")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Price")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Total")}</th>
+                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-500">{t("Fees")}</th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">{t("Platform")}</th>
                     <th className="px-4 py-3" />
                   </tr>
                 </thead>
@@ -542,7 +542,7 @@ export default function TradesTab() {
                         <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{fmtDate(t.tradedAt)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0" style={{ backgroundColor: cm.color }}>
+                            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-semibold text-white shrink-0" style={{ backgroundColor: cm.color }}>
                               {t.symbol.slice(0, 2)}
                             </div>
                             <div>
@@ -552,7 +552,7 @@ export default function TradesTab() {
                           </div>
                         </td>
                         <td className="px-3 py-3 text-center">
-                          <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${t.direction === "BUY" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"}`}>
+                          <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${t.direction === "BUY" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"}`}>
                             {t.direction}
                           </span>
                         </td>

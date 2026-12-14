@@ -77,8 +77,8 @@ export function kmByMonth(points: { t: number; km: number }[]): Map<string, numb
 export function SafeStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
     <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
-      <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-0.5">{label}</p>
-      <p className={`text-lg font-bold tabular-nums ${accent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
+      <p className="text-xs text-slate-500 font-medium mb-0.5">{label}</p>
+      <p className={`text-lg font-semibold tabular-nums ${accent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
       {sub && <p className="text-xs text-slate-400 mt-0.5">{sub}</p>}
     </div>
   );
@@ -187,5 +187,5 @@ export function ActionCard({ icon, title, description, children }: { icon: strin
 
 /** Title strip at the top of a list card. */
 export function ListTitle({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-4 py-3 border-b border-slate-100 dark:border-slate-800">{children}</p>;
+  return <p className="text-xs font-medium text-slate-500 px-4 py-3 border-b border-slate-100 dark:border-slate-800">{children}</p>;
 }

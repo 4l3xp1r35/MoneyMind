@@ -140,7 +140,7 @@ function SettingsContent() {
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-3xl mx-auto">
       <div className="mb-7">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("settings.title")}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("settings.title")}</h1>
         <p className="text-sm text-slate-500 mt-0.5">{t("settings.subtitle")}</p>
       </div>
 
@@ -229,7 +229,7 @@ function SettingsContent() {
                 const meta = PLATFORM_META[p.name] ?? { color: "#6366f1", icon: "?" };
                 return (
                   <div key={p.id} className="flex items-center gap-3 px-5 py-4">
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0" style={{ backgroundColor: meta.color }}>
+                    <div className="w-9 h-9 rounded-lg flex items-center justify-center text-white font-semibold text-sm shrink-0" style={{ backgroundColor: meta.color }}>
                       {meta.icon}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -277,7 +277,7 @@ function SettingsContent() {
                         onClick={() => setConnectForm(f => ({ ...f, name: opt.value }))}
                         className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-colors ${connectForm.name === opt.value ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20" : "border-slate-200 dark:border-slate-700 hover:border-slate-300"}`}
                       >
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm" style={{ backgroundColor: m.color }}>{m.icon}</div>
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-semibold text-sm" style={{ backgroundColor: m.color }}>{m.icon}</div>
                         <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t(opt.label)}</span>
                       </button>
                     );

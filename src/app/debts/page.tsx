@@ -336,7 +336,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
           </div>
           <div className="text-right shrink-0">
             <p className="text-xs text-slate-400">{owe ? t("Still to pay") : t("Still to receive")}</p>
-            <p className={`text-xl font-bold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
+            <p className={`text-xl font-semibold tabular-nums ${settled ? "text-slate-400" : owe ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>{eur(Math.max(0, debt.remaining))}</p>
           </div>
         </div>
         {total > 0 && (
@@ -396,13 +396,13 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
           {panel === "link" && <LinkPanel debt={debt} onDone={() => void refresh()} onCancel={() => setPanel(null)} />}
 
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">{t("History")}</p>
+            <p className="text-xs font-medium text-slate-500 mb-2">{t("History")}</p>
             {entries === null ? <p className="text-xs text-slate-400">{t("Loading…")}</p> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {entries.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 py-2">
                     <button onClick={() => void flip(e)} title={t("Click to switch between increases and pays down")}
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-semibold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
                       {e.role === "DECREASE" ? "↓" : "↑"}
                     </button>
                     <div className="flex-1 min-w-0">
@@ -501,7 +501,7 @@ export default function DebtsPage() {
     <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto space-y-6">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("nav.debts")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("nav.debts")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("What you owe and what others owe you — linked to your transactions.")}</p>
         </div>
         <button onClick={() => setShowNew((v) => !v)} className={ghostCls}>+ {t("New debt")}</button>
@@ -509,12 +509,12 @@ export default function DebtsPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className={`${cardCls} px-5 py-4`}>
-          <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("I owe")}</p>
-          <p className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
+          <p className="text-xs font-medium text-slate-500">{t("I owe")}</p>
+          <p className="text-2xl font-semibold tabular-nums text-red-700 dark:text-red-400">{eur(iOwe)}</p>
         </div>
         <div className={`${cardCls} px-5 py-4`}>
-          <p className="text-xs uppercase tracking-wide font-medium text-slate-500">{t("Owed to me")}</p>
-          <p className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
+          <p className="text-xs font-medium text-slate-500">{t("Owed to me")}</p>
+          <p className="text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{eur(owedToMe)}</p>
         </div>
       </div>
 

@@ -11,7 +11,7 @@ import type { ThemePreference } from "@/lib/theme";
 
 function Avatar({ label, small = false }: { label: string; small?: boolean }) {
   return (
-    <span className={`${small ? "w-6 h-6 text-[10px]" : "w-8 h-8 text-xs"} shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold flex items-center justify-center uppercase`}>
+    <span className={`${small ? "w-6 h-6 text-[11px]" : "w-7 h-7 text-xs"} shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold flex items-center justify-center uppercase`}>
       {label.trim().charAt(0) || "?"}
     </span>
   );
@@ -56,7 +56,7 @@ export default function UserMenu() {
   const switchTo = (target?: string) =>
     signOut({ callbackUrl: target ? `/login?email=${encodeURIComponent(target)}` : "/login" });
 
-  const itemCls = "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-700/60 hover:text-white transition-colors text-left";
+  const itemCls = "w-full flex items-center gap-2.5 px-2.5 h-8 rounded-md text-[13px] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors text-left";
 
   return (
     <div ref={ref} className="relative">
@@ -65,11 +65,11 @@ export default function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("menu.open")}
-        className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-left transition-colors ${open ? "bg-slate-800" : "hover:bg-slate-800"}`}
+        className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-left transition-colors ${open ? "bg-slate-100 dark:bg-slate-800" : "hover:bg-slate-100/70 dark:hover:bg-slate-800/60"}`}
       >
         <Avatar label={name ?? email} />
         <span className="flex-1 min-w-0">
-          <span className="block text-xs font-medium text-slate-200 truncate">{name ?? email}</span>
+          <span className="block text-[13px] font-medium text-slate-900 dark:text-slate-100 truncate">{name ?? email}</span>
           <span className="block text-xs text-slate-500 truncate">{email}</span>
         </span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}>
@@ -78,18 +78,19 @@ export default function UserMenu() {
       </button>
 
       {open && (
-        <div role="menu" className="absolute bottom-full left-0 right-0 mb-2 z-50 rounded-xl border border-slate-700 bg-slate-800 shadow-xl p-1.5 space-y-1">
+        <div role="menu" className="absolute bottom-full left-0 right-0 mb-2 z-50 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl p-1 space-y-0.5">
           <Link href="/settings?tab=account" onClick={() => setOpen(false)} className={itemCls} role="menuitem">
-            <span aria-hidden>👤</span> {t("menu.profile")}
+            <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+            {t("menu.profile")}
           </Link>
 
           {/* Theme */}
           <div className="px-3 pt-2 pb-1">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">{t("menu.theme")}</p>
-            <div className="grid grid-cols-3 gap-1 bg-slate-900/60 rounded-lg p-0.5">
+            <p className="text-xs font-medium text-slate-500 mb-1.5">{t("menu.theme")}</p>
+            <div className="grid grid-cols-3 gap-0.5 bg-slate-100 dark:bg-slate-900 rounded-md p-0.5">
               {THEMES.map((th) => (
                 <button key={th.id} onClick={() => setTheme(th.id)} title={t(`theme.${th.id}`)}
-                  className={`py-1.5 rounded-md text-xs transition-colors ${theme === th.id ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}>
+                  className={`py-1.5 rounded-md text-xs transition-colors ${theme === th.id ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`}>
                   <span aria-hidden>{th.icon}</span> <span className="sr-only sm:not-sr-only">{t(`theme.${th.id}`)}</span>
                 </button>
               ))}
@@ -98,19 +99,19 @@ export default function UserMenu() {
 
           {/* Language */}
           <div className="px-3 pt-1 pb-2">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">{t("menu.language")}</p>
-            <div className="grid grid-cols-2 gap-1 bg-slate-900/60 rounded-lg p-0.5">
+            <p className="text-xs font-medium text-slate-500 mb-1.5">{t("menu.language")}</p>
+            <div className="grid grid-cols-2 gap-0.5 bg-slate-100 dark:bg-slate-900 rounded-md p-0.5">
               {LOCALES.map((l) => (
                 <button key={l} onClick={() => setLocale(l)}
-                  className={`py-1.5 rounded-md text-xs transition-colors ${locale === l ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}>
+                  className={`py-1.5 rounded-md text-xs transition-colors ${locale === l ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"}`}>
                   {LOCALE_NAMES[l]}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="border-t border-slate-700 pt-1">
-            <p className="px-3 pt-1.5 pb-1 text-[11px] uppercase tracking-wider text-slate-500">{t("menu.switchAccount")}</p>
+          <div className="border-t border-slate-200 dark:border-slate-700 pt-1">
+            <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-slate-500">{t("menu.switchAccount")}</p>
             {others.map((a) => (
               <div key={a.email} className="group flex items-center">
                 <button onClick={() => switchTo(a.email)} className={itemCls} role="menuitem">
@@ -124,19 +125,19 @@ export default function UserMenu() {
                   onClick={() => { forgetAccount(a.email); setOthers((o) => o.filter((x) => x.email !== a.email)); }}
                   title={t("menu.forget", { email: a.email })}
                   aria-label={t("menu.forget", { email: a.email })}
-                  className="px-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                  className="px-2 text-slate-500 hover:text-red-700 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                 >
                   ✕
                 </button>
               </div>
             ))}
             <button onClick={() => switchTo()} className={itemCls} role="menuitem">
-              <span className="w-6 h-6 rounded-full border border-dashed border-slate-500 flex items-center justify-center text-slate-400" aria-hidden>+</span>
+              <span className="w-6 h-6 rounded-full border border-dashed border-slate-400 dark:border-slate-500 flex items-center justify-center text-slate-500 dark:text-slate-400" aria-hidden>+</span>
               {t("menu.addAccount")}
             </button>
           </div>
 
-          <div className="border-t border-slate-700 pt-1">
+          <div className="border-t border-slate-200 dark:border-slate-700 pt-1">
             <button onClick={() => signOut({ callbackUrl: "/login" })} className={itemCls} role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />

@@ -35,9 +35,9 @@ export default function IncomeExpenseChart({ data }: Props) {
   const isEmpty = data.every((d) => d.income === 0 && d.expenses === 0);
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-      <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">
-        {t("Income vs Expenses — Last 12 Months")}
+    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
+      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 mb-4">
+        {t("Income and expenses, last 12 months")}
       </h2>
       {isEmpty ? (
         <div className="h-52 flex items-center justify-center text-sm text-slate-400">
@@ -46,26 +46,16 @@ export default function IncomeExpenseChart({ data }: Props) {
       ) : (
         <ResponsiveContainer width="100%" height={240}>
           <ComposedChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.15} />
-                <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="month"
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "var(--chart-ink)" }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               tickFormatter={formatCurrency}
-              tick={{ fontSize: 10, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "var(--chart-ink)" }}
               axisLine={false}
               tickLine={false}
               width={46}
@@ -77,7 +67,7 @@ export default function IncomeExpenseChart({ data }: Props) {
               ]}
               contentStyle={{
                 borderRadius: "8px",
-                border: "1px solid #e2e8f0",
+                border: "1px solid var(--chart-grid)",
                 fontSize: "12px",
               }}
             />
@@ -92,25 +82,25 @@ export default function IncomeExpenseChart({ data }: Props) {
             <Area
               type="monotone"
               dataKey="income"
-              stroke="#10b981"
+              stroke="var(--chart-in)"
               strokeWidth={2}
-              fill="url(#incomeGrad)"
+              fill="var(--chart-in)" fillOpacity={0.03}
               dot={false}
               activeDot={{ r: 4 }}
             />
             <Area
               type="monotone"
               dataKey="expenses"
-              stroke="#f43f5e"
+              stroke="var(--chart-out)"
               strokeWidth={2}
-              fill="url(#expenseGrad)"
+              fill="none"
               dot={false}
               activeDot={{ r: 4 }}
             />
             <Line
               type="monotone"
               dataKey="savings"
-              stroke="#6366f1"
+              stroke="var(--chart-ink)"
               strokeWidth={1.5}
               strokeDasharray="4 3"
               dot={false}

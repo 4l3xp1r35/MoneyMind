@@ -110,7 +110,7 @@ export default function TransactionsPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Transactions")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Transactions")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             {data ? t(data.total === 1 ? "{n} record · {period}" : "{n} records · {period}", { n: data.total, period: periodLabel(filters) }) : t("Loading…")}
           </p>
@@ -153,18 +153,18 @@ export default function TransactionsPage() {
       {data && (
         <div className="grid grid-cols-3 gap-3 mb-5">
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 px-4 py-3">
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium uppercase tracking-wide mb-0.5">{t("Income")}</p>
-            <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{fmt(data.summary.income)}</p>
+            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mb-0.5">{t("Income")}</p>
+            <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">{fmt(data.summary.income)}</p>
           </div>
           <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40 px-4 py-3">
-            <p className="text-xs text-red-700 dark:text-red-400 font-medium uppercase tracking-wide mb-0.5">{t("Expenses")}</p>
-            <p className="text-lg font-bold text-red-700 dark:text-red-300">{fmt(data.summary.expenses)}</p>
+            <p className="text-xs text-red-700 dark:text-red-400 font-medium mb-0.5">{t("Expenses")}</p>
+            <p className="text-lg font-semibold text-red-700 dark:text-red-300">{fmt(data.summary.expenses)}</p>
           </div>
           <div className={`rounded-xl px-4 py-3 border ${savings >= 0 ? "bg-blue-50 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/40" : "bg-orange-50 dark:bg-orange-950/30 border-orange-100 dark:border-orange-900/40"}`}>
-            <p className={`text-xs font-medium uppercase tracking-wide mb-0.5 ${savings >= 0 ? "text-blue-700 dark:text-blue-400" : "text-orange-600 dark:text-orange-400"}`}>
+            <p className={`text-xs font-medium mb-0.5 ${savings >= 0 ? "text-blue-700 dark:text-blue-400" : "text-orange-600 dark:text-orange-400"}`}>
               {t("Net")}
             </p>
-            <p className={`text-lg font-bold ${savings >= 0 ? "text-blue-700 dark:text-blue-300" : "text-orange-600 dark:text-orange-300"}`}>
+            <p className={`text-lg font-semibold ${savings >= 0 ? "text-blue-700 dark:text-blue-300" : "text-orange-600 dark:text-orange-300"}`}>
               {fmt(savings)}
             </p>
           </div>

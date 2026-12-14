@@ -80,7 +80,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
   const input = sheet
     ? "w-full px-4 py-3 rounded-xl bg-slate-800 text-slate-100 text-base tabular-nums placeholder-slate-600 outline-none focus:ring-2 focus:ring-emerald-500"
     : "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
-  const label = sheet ? "text-sm font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
+  const label = sheet ? "text-sm font-semibold text-slate-400 mb-1.5 block" : "block text-xs font-medium text-slate-500 mb-1";
   const muted = sheet ? "text-sm text-slate-500" : "text-xs text-slate-400";
   const text = sheet ? "text-base text-slate-200" : "text-sm text-slate-700 dark:text-slate-200";
 
@@ -149,7 +149,7 @@ export default function TariffsEditor({ vehicleId, variant = "card", onChanged }
           {error && <p className={sheet ? "text-base text-red-400" : "text-sm text-red-700 dark:text-red-400"}>{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={saving || !price.trim() || (dual && !offPrice.trim())}
-              className={sheet ? "flex-1 py-3.5 rounded-xl bg-emerald-700 text-white font-bold active:bg-emerald-800 disabled:opacity-50" : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"}>
+              className={sheet ? "flex-1 py-3.5 rounded-xl bg-emerald-700 text-white font-semibold active:bg-emerald-800 disabled:opacity-50" : "px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50"}>
               {saving ? t("Saving…") : t("Save tariff")}
             </button>
             <button type="button" onClick={() => setAdding(false)}

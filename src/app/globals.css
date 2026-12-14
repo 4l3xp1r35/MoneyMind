@@ -4,8 +4,52 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f7f8;
+  --foreground: #17181b;
+
+  /* Module hues: muted, one per module, used only on that module's icon and small markers.
+   * Light values are the ink shades (≥5:1 on white); .dark swaps in the lit shades. */
+  --mod-overview: #5f6068;
+  --mod-accounts: #4b6282;
+  --mod-transactions: #3d7457;
+  --mod-budget: #866621;
+  --mod-goals: #2f7579;
+  --mod-debts: #9a5244;
+  --mod-investments: #5d52a0;
+  --mod-vehicles: #2d6896;
+  --mod-shopping: #92506f;
+  --mod-settings: #5f6068;
+
+  /* Charts: gridlines, axis text, the surface behind tooltips */
+  --chart-grid: #ececef;
+  --chart-ink: #75767e;
+  --chart-surface: #ffffff;
+  --chart-in: #13946a;
+  --chart-out: #dc2626;
+  --chart-invest: #5d52a0;
+}
+
+.dark {
+  --background: #0e0f11;
+  --foreground: #ececee;
+
+  --mod-overview: #a2a3aa;
+  --mod-accounts: #8ea3bf;
+  --mod-transactions: #86b89d;
+  --mod-budget: #cba765;
+  --mod-goals: #72b5b9;
+  --mod-debts: #cd8e80;
+  --mod-investments: #a59bd9;
+  --mod-vehicles: #74a9d6;
+  --mod-shopping: #d093b2;
+  --mod-settings: #a2a3aa;
+
+  --chart-grid: #222327;
+  --chart-ink: #8b8c94;
+  --chart-surface: #151618;
+  --chart-in: #52c999;
+  --chart-out: #f87171;
+  --chart-invest: #a59bd9;
 }
 
 @theme inline {
@@ -13,73 +57,89 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-mod-overview: var(--mod-overview);
+  --color-mod-accounts: var(--mod-accounts);
+  --color-mod-transactions: var(--mod-transactions);
+  --color-mod-budget: var(--mod-budget);
+  --color-mod-goals: var(--mod-goals);
+  --color-mod-debts: var(--mod-debts);
+  --color-mod-investments: var(--mod-investments);
+  --color-mod-vehicles: var(--mod-vehicles);
+  --color-mod-shopping: var(--mod-shopping);
+  --color-mod-settings: var(--mod-settings);
 }
 
-/* Brand palette from DESIGN.md, named. The values are Tailwind's default ramps
- * (ledger-green = emerald-500, outflow-red = red-500, paper = slate-50, …), so the
- * emerald-/red-/slate- utilities used across the app and these names stay identical. */
+/* ───────────────────────────────────────────────────────────────────────────
+ * Quiet Workspace (DESIGN.md). Every screen is built from Tailwind's slate-*,
+ * emerald-* and white utilities, so the world lives in these ramps:
+ *   slate  → neutral graphite. Dark: 950 canvas · 900 surface · 800 raised ·
+ *            700 hairline/hover. Light: 50 canvas · white surface · 200 hairline.
+ *   emerald → the one brand accent, a touch quieter than Tailwind's default.
+ * ─────────────────────────────────────────────────────────────────────────── */
 @theme {
-  --color-ledger-green: #10b981;
-  --color-ledger-green-deep: #047857;
-  --color-ledger-green-press: #065f46;
-  --color-ledger-green-bright: #34d399;
-  --color-ledger-green-chart: #059669;
+  --color-slate-50: #f7f7f8;
+  --color-slate-100: #efeff1;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #cfd0d5;
+  --color-slate-400: #9d9ea6;
+  --color-slate-500: #75767e;
+  --color-slate-600: #5b5c64;
+  --color-slate-700: #2c2d31;
+  --color-slate-800: #1d1e21;
+  --color-slate-900: #151618;
+  --color-slate-950: #0e0f11;
+
+  --color-emerald-50: #ecfaf3;
+  --color-emerald-100: #d2f4e4;
+  --color-emerald-200: #a8e8cd;
+  --color-emerald-300: #7fdcb4;
+  --color-emerald-400: #52c999;
+  --color-emerald-500: #22b07d;
+  --color-emerald-600: #13946a;
+  --color-emerald-700: #0d7a58;
+  --color-emerald-800: #0b6048;
+  --color-emerald-900: #0a4c3a;
+  --color-emerald-950: #052a20;
+
+  /* Brand accent, named (= emerald-700 / -400 / -800) */
+  --color-brand: #0d7a58;
+  --color-brand-lit: #52c999;
+  --color-brand-deep: #0b6048;
+
+  /* Tighter, calmer corners: containers 10–12px, sheets keep their own */
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
+  /* Depth is tone, not shadow: resting surfaces barely lift, overlays float */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-md: 0 2px 6px -1px rgb(0 0 0 / 0.08);
+
+  /* Charts and the odd legacy name */
+  --color-ledger-green-chart: #13946a;
   --color-outflow-red: #ef4444;
-  --color-outflow-red-deep: #dc2626;
-  --color-outflow-red-ink: #b91c1c;
-  --color-outflow-red-bright: #f87171;
-  --color-caution-amber: #fbbf24;
-  --color-caution-amber-deep: #d97706;
-  --color-tag-indigo: #6366f1;
-  --color-paper: #f8fafc;
-  --color-surface: #ffffff;
-  --color-hairline: #e2e8f0;
-  --color-quiet-text: #94a3b8;
-  --color-muted-text: #64748b;
-  --color-ink: #1e293b;
-  --color-night-hairline: #334155;
-  --color-night-raised: #1e293b;
-  --color-night-surface: #0f172a;
-  --color-night: #020617;
-  --color-night-ink: #f1f5f9;
-
-  /* Oriente world: the neutral ramp is steel with a teal cast (white concrete by day,
-   * night-teal after dark). Every slate-* utility in the app picks this up. */
-  --color-slate-50: #f6f8f9;
-  --color-slate-100: #edf2f4;
-  --color-slate-200: #dbe4ea;
-  --color-slate-300: #bfced6;
-  --color-slate-400: #8ba1ad;
-  --color-slate-500: #637b88;
-  --color-slate-600: #4b6472;
-  --color-slate-700: #35505e;
-  --color-slate-800: #1a3240;
-  --color-slate-900: #0e2430;
-  --color-slate-950: #071319;
-
-  /* Brand green: the app's main accent (active nav, focus, today's rib, links). */
-  --color-oriente: #047857;
-  --color-oriente-deep: #065f46;
-  --color-oriente-lit: #34d399;
-  --color-oriente-ink: #0b1f2a;
 }
 
-.dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-}
-
+html { background: var(--background); }
 body {
   background: var(--background);
   color: var(--foreground);
   /* Geist's variable is defined on <body> by next/font, so reference it here */
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  caret-color: var(--color-oriente);
+  font-feature-settings: "ss01" on;
+  letter-spacing: -0.006em;
+  caret-color: var(--color-brand);
   scrollbar-color: var(--color-slate-300) transparent;
+  -webkit-tap-highlight-color: transparent;
 }
-.dark body { caret-color: var(--color-oriente-lit); scrollbar-color: var(--color-slate-700) transparent; }
-::selection { background: rgb(4 120 87 / 0.2); color: inherit; }
-.dark ::selection { background: rgb(52 211 153 / 0.28); }
+.dark body { caret-color: var(--color-brand-lit); scrollbar-color: var(--color-slate-700) transparent; }
+::selection { background: rgb(13 122 88 / 0.18); color: inherit; }
+.dark ::selection { background: rgb(82 201 153 / 0.26); }
+:focus-visible { outline-color: var(--color-brand); }
+.dark :focus-visible { outline-color: var(--color-brand-lit); }
+/* Dark overlays (modals, popovers) separate from the canvas by a hairline, not a heavy shadow */
+.dark .shadow-xl, .dark .shadow-2xl, .dark .shadow-lg { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 48px -12px rgb(0 0 0 / 0.6); }
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Mobile shell — desktop pages reused inside /mobile (import, manage vehicles).
@@ -136,7 +196,7 @@ body {
 }
 .mobile-shell table.m-cards td[data-label]::before {
   content: attr(data-label); display: block; margin-bottom: 0.125rem;
-  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-slate-400, #94a3b8);
+  font-size: 0.8125rem; font-weight: 500; color: var(--color-slate-500);
 }
 .mobile-shell table.m-cards td.m-full { grid-column: 1 / -1; }
 .mobile-shell table.m-cards td.m-select { position: absolute; top: 1rem; left: 1rem; }
@@ -181,3 +241,12 @@ body {
 /* Horizontal chip rows that scroll without a visible scrollbar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+/* Chart tooltips follow the theme (Recharts paints them white inline) */
+.recharts-default-tooltip {
+  background: var(--chart-surface) !important;
+  border: 1px solid var(--chart-grid) !important;
+  border-radius: 8px !important;
+  color: var(--foreground);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25);
+}
+.recharts-tooltip-label { color: var(--chart-ink); }

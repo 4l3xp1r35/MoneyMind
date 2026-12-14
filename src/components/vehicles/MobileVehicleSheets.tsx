@@ -42,7 +42,7 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
           ].map((s) => (
             <div key={s.label} className="rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 px-3 py-3">
               <p className="text-xs text-slate-500 dark:text-slate-500">{s.label}</p>
-              <p className="text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">{s.value}</p>
+              <p className="text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{s.value}</p>
             </div>
           ))}
         </div>
@@ -51,7 +51,7 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={months.map((m) => ({ ...m, label: formatMonth(m.key, "short") }))} margin={{ top: 4, right: 4, bottom: 0, left: 4 }} accessibilityLayer={false}
               onClick={(e) => { const i = Number(e?.activeTooltipIndex); if (months[i]) onPick(months[i].key); }}>
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} interval={0} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-ink)" }} axisLine={false} tickLine={false} interval={0} />
               {meta.charging && (
                 <Bar dataKey="charging" stackId="c" fill="#0ea5e9" radius={meta.fuel ? [0, 0, 0, 0] : [4, 4, 0, 0]}>
                   {months.map((m) => <Cell key={m.key} fillOpacity={m.key === current ? 1 : 0.45} />)}
@@ -82,7 +82,7 @@ export function ChartDetailSheet({ vehicle, months, current, onPick, onClose }: 
                     ].filter(Boolean).join(" · ") || t("No records")}
                   </p>
                 </div>
-                <p className={`text-base font-bold tabular-nums ${total(m) ? "text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-600"}`}>{eur(total(m))}</p>
+                <p className={`text-base font-semibold tabular-nums ${total(m) ? "text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-600"}`}>{eur(total(m))}</p>
                 <span className="text-lg text-slate-400 dark:text-slate-600">›</span>
               </button>
             </li>
@@ -202,11 +202,11 @@ export function ChargeSheet({ vehicle, onSaved, onClose }: { vehicle: Vehicle; o
               <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">📄 {preview.fileName}</p>
               <p>{t("{n} sessions", { n: preview.sessions.length })} · {kwh(energyTotal)}</p>
               <p className="text-slate-500 dark:text-slate-500">{date(preview.sessions[0].startAt)} – {date(preview.sessions[preview.sessions.length - 1].startAt)}</p>
-              <p className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
+              <p className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 pt-1">{eur(energyTotal * vehicle.kwhPrice)}</p>
               {!(vehicle.kwhPrice > 0) && <p className="text-sm text-amber-600 dark:text-amber-400">{t("Add your electricity tariff in the ⋯ menu to see the cost.")}</p>}
               <p className="text-sm text-slate-500 dark:text-slate-500">{t("Sessions already imported are skipped.")}</p>
             </div>
-            <button onClick={() => void imp.confirmImport()} disabled={imp.busy} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-lg active:bg-emerald-800 disabled:opacity-50">
+            <button onClick={() => void imp.confirmImport()} disabled={imp.busy} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-50">
               {imp.busy ? t("Importing…") : `✓ ${t("Import {n} sessions", { n: preview.sessions.length })}`}
             </button>
             <button onClick={imp.clear} className="w-full py-3 rounded-2xl text-slate-500 dark:text-slate-400 text-base font-semibold active:bg-slate-200/60 dark:active:bg-slate-800">{t("Add by hand instead")}</button>

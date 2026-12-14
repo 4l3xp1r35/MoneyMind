@@ -35,7 +35,7 @@ export default function AssetAllocationChart({ data, totalValue }: Props) {
               </Pie>
               <Tooltip
                 formatter={(v) => [fmt(Number(v)), undefined]}
-                contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                contentStyle={{ fontSize: "11px", borderRadius: "8px", border: "1px solid var(--chart-grid)" }}
               />
             </PieChart>
           </ResponsiveContainer>

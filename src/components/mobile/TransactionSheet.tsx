@@ -232,7 +232,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {/* drag handle (same as Sheet) */}
         <div aria-hidden {...drag} className="-mt-4 pt-4 pb-4 -mx-4 cursor-grab"><div className="w-12 h-1.5 bg-slate-300/70 dark:bg-slate-700 rounded-full mx-auto" /></div>
         {/* New entries: the direction toggle says what this is, so the title is for screen readers only */}
-        <h2 id={ids.title} className={isEdit ? "text-lg font-bold text-slate-900 dark:text-slate-100 text-center mb-4" : "sr-only"}>
+        <h2 id={ids.title} className={isEdit ? "text-lg font-semibold text-slate-900 dark:text-slate-100 text-center mb-4" : "sr-only"}>
           {isEdit ? (isExpense ? t("Edit expense") : t("Edit income")) : (isExpense ? t("New expense") : t("New income"))}
         </h2>
         <button type="button" onClick={requestClose} aria-label={t("Close")}
@@ -276,7 +276,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
                 type="button"
                 aria-pressed={direction === d}
                 onClick={() => setDirection(d)}
-                className={`flex-1 py-3 text-base font-bold transition-colors ${
+                className={`flex-1 py-3 text-base font-semibold transition-colors ${
                   direction === d
                     ? d === "EXPENSE"
                       ? "bg-red-600 text-white"
@@ -294,7 +294,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <div className={`flex items-center justify-center gap-2 mb-5 px-4 py-3 rounded-2xl focus-within:ring-2 focus-within:ring-emerald-500 ${
           isExpense ? "bg-red-50 dark:bg-red-950/40" : "bg-emerald-50 dark:bg-emerald-950/40"
         }`}>
-          {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
+          {!currencyAfterAmount() && <span aria-hidden className={`text-3xl font-semibold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
           {/* Text, not type=number: number inputs reject "12,50" from Portuguese keyboards in some browsers */}
           <input
             type="text"
@@ -308,11 +308,11 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             value={amount}
             onChange={(e) => { setAmount(e.target.value.replace(/[^\d.,\s]/g, "")); if (fieldErrors.amount) setFieldErrors((f) => ({ ...f, amount: undefined })); }}
             autoFocus
-            className={`w-full min-w-0 text-4xl font-bold tabular-nums bg-transparent outline-none text-center ${
+            className={`w-full min-w-0 text-4xl font-semibold tabular-nums bg-transparent outline-none text-center ${
               isExpense ? "text-red-700 dark:text-red-300 placeholder-red-300 dark:placeholder-red-900" : "text-emerald-700 dark:text-emerald-300 placeholder-emerald-300 dark:placeholder-emerald-900"
             }`}
           />
-          {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-bold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
+          {currencyAfterAmount() && <span aria-hidden className={`text-3xl font-semibold ${isExpense ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>€</span>}
         </div>
         {fieldErrors.amount && (
           <p id={ids.amountErr} role="alert" className="-mt-3 mb-4 text-base text-center text-red-700 dark:text-red-400">{fieldErrors.amount}</p>
@@ -321,7 +321,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {/* Account */}
         {wallets.length > 1 && (
           <div className="mb-4">
-            <p id={ids.account} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Account")}</p>
+            <p id={ids.account} className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1.5">{t("Account")}</p>
             <div role="group" aria-labelledby={ids.account} className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 no-scrollbar">
               {wallets.map((w) => (
                 <button key={w.id} type="button" aria-pressed={walletId === w.id} onClick={() => setWalletId(w.id)}
@@ -337,7 +337,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
         {/* Category */}
         <div className="mb-3">
-          <p id={ids.category} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">{t("Category")}</p>
+          <p id={ids.category} className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1.5">{t("Category")}</p>
           <div role="group" aria-labelledby={ids.category} aria-describedby={fieldErrors.category ? ids.catErr : undefined} className="flex flex-wrap gap-2">
             {filteredCats.map((c) => (
               <button
@@ -363,24 +363,24 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         {/* Description + Date */}
         <div className="grid grid-cols-2 gap-3 mb-5">
           <div>
-            <label htmlFor={ids.desc} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Description")}</label>
+            <label htmlFor={ids.desc} className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1.5 block">{t("Description")}</label>
             <input
               id={ids.desc}
               type="text"
               placeholder={t("Optional, e.g. Galp")}
               value={description}
               onChange={(e) => setDesc(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-oriente"
+              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
           <div>
-            <label htmlFor={ids.date} className="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5 block">{t("Date")}</label>
+            <label htmlFor={ids.date} className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-1.5 block">{t("Date")}</label>
             <input
               id={ids.date}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base outline-none focus:ring-2 focus:ring-oriente"
+              className="w-full px-4 py-3 rounded-xl bg-slate-200/60 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-base outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
         </div>
@@ -400,7 +400,7 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         <button
           onClick={save}
           disabled={saving}
-          className={`w-full py-3 rounded-2xl text-white font-bold text-lg transition-colors disabled:opacity-50 ${
+          className={`w-full py-3 rounded-2xl text-white font-semibold text-lg transition-colors disabled:opacity-50 ${
             isExpense ? "bg-red-600 active:bg-red-700" : "bg-emerald-700 active:bg-emerald-800"
           }`}
         >

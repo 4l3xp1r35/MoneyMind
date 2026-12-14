@@ -14,7 +14,7 @@ import Sheet from "@/components/mobile/Sheet";
 function Avatar({ label, size = "md" }: { label: string; size?: "sm" | "md" | "lg" }) {
   const cls = size === "lg" ? "w-14 h-12 text-lg" : size === "sm" ? "w-10 h-10 text-sm" : "w-11 h-11 text-base";
   return (
-    <span className={`${cls} shrink-0 rounded-full bg-oriente/15 text-oriente dark:text-oriente-lit font-bold flex items-center justify-center uppercase`}>
+    <span className={`${cls} shrink-0 rounded-full bg-brand/15 text-brand dark:text-brand-lit font-semibold flex items-center justify-center uppercase`}>
       {label.trim().charAt(0) || "?"}
     </span>
   );
@@ -49,7 +49,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
 
   const switchTo = (target?: string) => void clearDeviceData().finally(() => signOut({ callbackUrl: loginUrl(target) }));
   const row = "w-full flex items-center gap-3 px-4 min-h-12 py-2 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 text-left text-base text-slate-800 dark:text-slate-200 active:bg-slate-300/60 dark:active:bg-slate-700/70";
-  const label = "text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 px-1";
+  const label = "text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2 px-1";
 
   return (
     <Sheet onClose={onClose}>
@@ -58,7 +58,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-4">
           <Avatar label={name ?? email} size="lg" />
           <div className="min-w-0">
-            <p className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{name ?? email}</p>
+            <p className="text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">{name ?? email}</p>
             {name && <p className="text-sm text-slate-600 dark:text-slate-400 truncate">{email}</p>}
           </div>
         </div>
@@ -94,7 +94,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div role="group" aria-labelledby="acct-theme" className="grid grid-cols-3 gap-2">
             {THEMES.map((th) => (
               <button key={th.id} onClick={() => setTheme(th.id)} aria-pressed={theme === th.id}
-                className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-oriente text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${theme === th.id ? "bg-brand text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 <span aria-hidden>{th.icon}</span> {t(`theme.${th.id}`)}
               </button>
             ))}
@@ -107,7 +107,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
           <div role="group" aria-labelledby="acct-language" className="grid grid-cols-2 gap-2">
             {LOCALES.map((l) => (
               <button key={l} onClick={() => setLocale(l)} aria-pressed={locale === l}
-                className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-oriente text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
+                className={`h-11 rounded-xl text-base font-semibold ${locale === l ? "bg-brand text-white" : "bg-slate-200/60 dark:bg-slate-800 text-slate-700 dark:text-slate-300 active:bg-slate-300/70 dark:active:bg-slate-700"}`}>
                 {LOCALE_NAMES[l]}
               </button>
             ))}
@@ -124,7 +124,7 @@ export default function AccountSheet({ onClose }: { onClose: () => void }) {
         </div>
 
         <button onClick={() => void clearDeviceData().finally(() => signOut({ callbackUrl: loginUrl() }))}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-bold active:bg-red-500/25">
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-red-500/15 text-red-700 dark:text-red-400 text-lg font-semibold active:bg-red-500/25">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
           </svg>

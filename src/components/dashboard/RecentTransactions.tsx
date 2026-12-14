@@ -26,10 +26,10 @@ function formatDate(iso: string) {
 export default function RecentTransactions({ transactions }: Props) {
   const { t } = useI18n();
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+    <div className="border-t border-slate-200 dark:border-slate-800 pt-5 pb-2">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-          {t("Recent Transactions")}
+        <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
+          {t("Recent transactions")}
         </h2>
         <span className="text-xs text-slate-400">{t("Last 8")}</span>
       </div>
@@ -40,10 +40,10 @@ export default function RecentTransactions({ transactions }: Props) {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left border-b border-slate-100 dark:border-slate-800">
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Date")}</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Description")}</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider pr-4">{t("Category")}</th>
-              <th className="pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider text-right">{t("Amount")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Date")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Description")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 pr-4">{t("Category")}</th>
+              <th className="pb-2 text-xs font-medium text-slate-500 text-right">{t("Amount")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">

@@ -166,7 +166,7 @@ export default function WalletsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{t("Accounts")}</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Accounts")}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t("Manage your accounts and transfers")}</p>
         </div>
         <div className="flex gap-2">
@@ -193,10 +193,10 @@ export default function WalletsPage() {
 
       {/* Total */}
       {!loading && wallets.length > 0 && (
-        <div className="mb-6 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-6 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100 mb-0.5">{t("Total Balance")}</p>
-          <p className="text-3xl font-bold">{fmt(totalBalance)}</p>
-          <p className="text-xs text-emerald-100 mt-1">{t(wallets.length === 1 ? "{n} account" : "{n} accounts", { n: wallets.length })}</p>
+        <div className="mb-6 px-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-0.5">{t("Total balance")}</p>
+          <p className="text-3xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{fmt(totalBalance)}</p>
+          <p className="text-xs text-slate-500 mt-1">{t(wallets.length === 1 ? "{n} account" : "{n} accounts", { n: wallets.length })}</p>
         </div>
       )}
 
@@ -253,7 +253,7 @@ export default function WalletsPage() {
                   )}
                 </div>
               </div>
-              <p className={`text-2xl font-bold ${w.balance >= 0 ? "text-slate-800 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>
+              <p className={`text-2xl font-semibold ${w.balance >= 0 ? "text-slate-800 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>
                 {fmt(w.balance)}
               </p>
               <div className="mt-3 h-1 rounded-full bg-slate-100 dark:bg-slate-800">

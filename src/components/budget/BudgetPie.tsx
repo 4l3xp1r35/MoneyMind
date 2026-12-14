@@ -16,9 +16,9 @@ export interface PieBudgetItem {
   status: "ok" | "warning" | "over" | "unset";
 }
 
-const PALETTE = ["#6366f1", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#a855f7", "#ec4899", "#64748b"];
+const PALETTE = ["#a59bd9", "#cd8e80", "#c99a6e", "#cba765", "#86b89d", "#72b5b9", "#74a9d6", "#b49ad0", "#d093b2", "#9d9ea6"];
 const NO_GROUP = "__none__";
-const NO_GROUP_COLOR = "#94a3b8";
+const NO_GROUP_COLOR = "#75767e";
 const fmt = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
 
 /** Lighter / darker variant of a hex colour, so categories of one group share its hue. */
@@ -96,7 +96,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
         const g = groups.find((x) => x.id === p?.id);
         return [g ? `${t("Budget")}: ${fmt(g.limit)} · ${t("Spent")}: ${fmt(g.spent)}` : "", String(name)];
       }}
-      contentStyle={{ borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px" }}
+      contentStyle={{ borderRadius: "8px", border: "1px solid var(--chart-grid)", fontSize: "12px" }}
     />
   );
 
@@ -149,7 +149,7 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <p className="text-xs text-slate-400">{current ? current.name : t("Budget")}</p>
-            <p className="text-2xl font-bold text-slate-800 dark:text-slate-100 tabular-nums">{fmt(totalLimit)}</p>
+            <p className="text-2xl font-semibold text-slate-800 dark:text-slate-100 tabular-nums">{fmt(totalLimit)}</p>
             <p className={`text-sm tabular-nums ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
           </div>
         </div>

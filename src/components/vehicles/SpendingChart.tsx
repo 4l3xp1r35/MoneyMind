@@ -43,14 +43,14 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
       {total === 0 ? (
         <p className="py-12 text-center text-sm text-slate-400">{t("No costs yet")}</p>
       ) : (
-        <div className="h-64 [--surface:#ffffff] dark:[--surface:#0f172a] [--grid:#e2e8f0] dark:[--grid:#1e293b] [--ink:#64748b] dark:[--ink:#94a3b8]">
+        <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="month" tickFormatter={(k: string) => monthLabel(k, "short")} tick={{ fontSize: 11, fill: "var(--ink)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-              <YAxis tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k €` : `${Math.round(v)} €`)} tick={{ fontSize: 11, fill: "var(--ink)" }} axisLine={false} tickLine={false} width={54} />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+              <XAxis dataKey="month" tickFormatter={(k: string) => monthLabel(k, "short")} tick={{ fontSize: 11, fill: "var(--chart-ink)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+              <YAxis tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k €` : `${Math.round(v)} €`)} tick={{ fontSize: 11, fill: "var(--chart-ink)" }} axisLine={false} tickLine={false} width={54} />
               <Tooltip
-                cursor={{ fill: "var(--grid)", opacity: 0.5 }}
+                cursor={{ fill: "var(--chart-grid)", opacity: 0.5 }}
                 content={({ active, label, payload }) => {
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as MonthSpend;
@@ -70,7 +70,7 @@ export default function SpendingChart({ data }: { data: MonthSpend[] }) {
               />
               {series.map((s, i) => (
                 <Bar key={s.key} dataKey={s.key} stackId="cost" name={t(s.label)}
-                  className={s.cls} fill="var(--c)" stroke="var(--surface)" strokeWidth={2}
+                  className={s.cls} fill="var(--c)" stroke="var(--chart-surface)" strokeWidth={2}
                   radius={i === series.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={36} />
               ))}
             </BarChart>

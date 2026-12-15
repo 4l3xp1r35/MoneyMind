@@ -10,7 +10,7 @@ import TransactionSheet, { type EditableTransaction } from "@/components/mobile/
 import { balanceAfterLink, directionFor, isSettled, nextRole, type CountingRole, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary, type LinkPurpose } from "@/lib/debts";
 import { formatMoney } from "@/lib/money";
 
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { useDoubleTap } from "@/hooks/useDoubleTap";
 import Icon from "@/components/Icon";
@@ -302,6 +302,8 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
   const [editError, setEditError] = useState<string | null>(null);
   /** Entry whose debt amount is being changed, and the typed value */
   const [alloc, setAlloc] = useState<{ id: string; value: string; error?: string } | null>(null);
+  /** The starting amount (typed by hand) being changed from the history, and the typed value */
+  const [startAmt, setStartAmt] = useState<{ value: string; error?: string } | null>(null);
   const l = labels(debt.kind);
   const owe = debt.kind === "I_OWE";
   const total = debt.initialAmount + debt.increased;
@@ -313,6 +315,21 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
   }, [debt.id]);
   useEffect(() => { void load(); }, [load]);
 
+  /** The starting amount is a manual entry: it is edited and removed from the history like the linked transactions. */
+  async function saveStartingAmount() {
+    if (!startAmt) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initialAmount: startAmt.value.trim() || 0 }) });
+    if (!res.ok) { setStartAmt({ ...startAmt, error: t((await res.json().catch(() => ({}))).error ?? "Could not save.") }); return; }
+    setStartAmt(null);
+    await Promise.all([load(), onChanged()]);
+  }
+  async function removeStartingAmount() {
+    if (!(await confirmDialog(t("Remove the starting amount of {amount}? No transaction is deleted.", { amount: eur(debt.initialAmount) })))) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initialAmount: 0 }) });
+    if (!res.ok) { void noticeDialog(t((await res.json().catch(() => ({}))).error ?? "Could not save.")); return; }
+    setStartAmt(null);
+    await Promise.all([load(), onChanged()]);
+  }
   async function saveAllocation(e: DebtEntry) {
     if (!alloc) return;
     const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, amount: alloc.value.trim() || null }) });
@@ -413,7 +430,7 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
                     aria-label={t("Edit transaction")} className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-300/50 dark:active:bg-slate-700/50">
                     <span className="flex-1 min-w-0">
                       <span className="block text-base text-slate-800 dark:text-slate-200 truncate">{e.description || e.category}</span>
-                      <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : e.role === "INCREASE" ? l.increasedLabel : "Proof only")} · {e.category}</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t("Linked transaction")} · {t(e.role === "DECREASE" ? l.decreasedLabel : e.role === "INCREASE" ? l.increasedLabel : "Proof only")} · {e.category}</span>
                     </span>
                     {e.role === "EVIDENCE" ? (
                       <span className="text-right shrink-0">
@@ -447,10 +464,31 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
                 </div>
               ))}
               {debt.initialAmount > 0 && (
-                <div className="flex items-center gap-3 rounded-2xl px-3 py-3 text-slate-500 dark:text-slate-400">
-                  <span className="w-9 text-center">•</span>
-                  <p className="flex-1 text-base">{t("Starting amount")} · {day(debt.createdAt)}</p>
-                  <span className="text-base font-semibold tabular-nums">{eur(debt.initialAmount)}</span>
+                <div className="flex flex-wrap items-center gap-3 bg-slate-200/60 dark:bg-slate-800/60 rounded-2xl pl-2 pr-1 py-2">
+                  <span aria-hidden className="w-11 h-11 rounded-xl flex items-center justify-center text-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">•</span>
+                  {/* Tap to edit the starting amount, like a linked transaction */}
+                  <button onClick={() => setStartAmt(startAmt ? null : { value: String(debt.initialAmount).replace(".", ",") })}
+                    aria-label={t("Edit starting amount")} aria-expanded={!!startAmt}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-300/50 dark:active:bg-slate-700/50">
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-base text-slate-800 dark:text-slate-200 truncate">{t("Starting amount")}</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(debt.createdAt)} · {t("Manual entry")}</span>
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-slate-800 dark:text-slate-200 shrink-0">+{eur(debt.initialAmount)}</span>
+                  </button>
+                  <button onClick={() => void removeStartingAmount()} aria-label={t("Remove starting amount")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0"><Icon name="close" size={16} /></button>
+                  {startAmt && (
+                    <form onSubmit={(ev) => { ev.preventDefault(); void saveStartingAmount(); }} className="basis-full px-1 pb-1 space-y-2">
+                      <label htmlFor={`start-${debt.id}`} className="block text-sm text-slate-500 dark:text-slate-400">{t("Amount owed when you started (€)")}</label>
+                      <input id={`start-${debt.id}`} autoFocus inputMode="decimal" value={startAmt.value} onChange={(ev) => setStartAmt({ value: ev.target.value })}
+                        className="w-full px-4 py-3 text-base rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                      {startAmt.error && <p role="alert" className="text-base text-red-600 dark:text-red-400">{startAmt.error}</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setStartAmt(null)} className="py-3 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-semibold active:bg-slate-100 dark:active:bg-slate-800">{t("Cancel")}</button>
+                        <button type="submit" className="py-3 rounded-xl bg-emerald-700 text-white font-semibold active:bg-emerald-800">{t("Save")}</button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               )}
               {entries.length === 0 && debt.initialAmount === 0 && <p className="text-center text-base text-slate-500 dark:text-slate-400 py-3">{t("No movements yet")}</p>}

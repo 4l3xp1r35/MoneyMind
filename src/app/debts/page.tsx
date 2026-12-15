@@ -306,6 +306,8 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
   const [editTx, setEditTx] = useState<TransactionFormData | null>(null);
   /** Entry whose debt amount is being changed, and the typed value */
   const [alloc, setAlloc] = useState<{ id: string; value: string; error?: string } | null>(null);
+  /** The starting amount (typed by hand) being changed from the history, and the typed value */
+  const [startAmt, setStartAmt] = useState<{ value: string; error?: string } | null>(null);
   const [editName, setEditName] = useState(debt.name);
   const [editInitial, setEditInitial] = useState(String(debt.initialAmount));
   const [editNotes, setEditNotes] = useState(debt.notes ?? "");
@@ -326,6 +328,21 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
   async function unlink(id: string) {
     if (!(await confirmDialog(t("Remove this transaction from the debt? It stays in Transactions.")))) return;
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?transactionId=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await refresh();
+  }
+  /** The starting amount is a manual entry: it is edited and removed from the history like the linked transactions. */
+  async function saveStartingAmount() {
+    if (!startAmt) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initialAmount: startAmt.value.trim() || 0 }) });
+    if (!res.ok) { setStartAmt({ ...startAmt, error: t((await res.json().catch(() => ({}))).error ?? "Could not save.") }); return; }
+    setStartAmt(null);
+    await refresh();
+  }
+  async function removeStartingAmount() {
+    if (!(await confirmDialog(t("Remove the starting amount of {amount}? No transaction is deleted.", { amount: eur(debt.initialAmount) })))) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initialAmount: 0 }) });
+    if (!res.ok) { void noticeDialog(t((await res.json().catch(() => ({}))).error ?? "Could not save.")); return; }
+    setStartAmt(null);
     await refresh();
   }
   async function saveAllocation(e: DebtEntry) {
@@ -449,7 +466,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
                     </button>
                     <div className="flex-1 min-w-0">
                       <p className="text-slate-700 dark:text-slate-200 truncate">{e.description || e.category}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t(roleLabel(labels, e.role))} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t("Linked transaction")} · {t(roleLabel(labels, e.role))} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
                     </div>
                     {e.role === "EVIDENCE" ? (
                       <span className="text-right px-1" title={t("Proof only: doesn't change the balance")}>
@@ -482,11 +499,28 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
                   </li>
                 ))}
                 {debt.initialAmount > 0 && (
-                  <li className="flex items-center gap-3 py-2 text-slate-500 dark:text-slate-400">
-                    <span className="w-9 h-9 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-slate-800 shrink-0">•</span>
-                    <p className="flex-1">{t("Starting amount")} · {day(debt.createdAt)}</p>
-                    <span className="tabular-nums font-semibold">{eur(debt.initialAmount)}</span>
-                    <span className="w-20" />
+                  <li className="flex flex-wrap items-center gap-3 py-2">
+                    <span className="w-9 h-9 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">•</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-700 dark:text-slate-200 truncate">{t("Starting amount")}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(debt.createdAt)} · {t("Manual entry")}</p>
+                    </div>
+                    <span className="px-1 tabular-nums font-semibold text-slate-700 dark:text-slate-200">+{eur(debt.initialAmount)}</span>
+                    <IconButton kind="edit" label={t("Edit starting amount")}
+                      onClick={() => setStartAmt(startAmt ? null : { value: String(debt.initialAmount).replace(".", ",") })} />
+                    <IconButton kind="delete" label={t("Remove starting amount")} onClick={() => void removeStartingAmount()} />
+                    {startAmt && (
+                      <form onSubmit={(ev) => { ev.preventDefault(); void saveStartingAmount(); }} className="basis-full pl-12 flex flex-wrap items-end gap-2">
+                        <div className="flex-1 min-w-48 max-w-sm">
+                          <label htmlFor={`start-${debt.id}`} className={labelCls}>{t("Amount owed when you started (€)")}</label>
+                          <input id={`start-${debt.id}`} autoFocus inputMode="decimal" value={startAmt.value}
+                            onChange={(ev) => setStartAmt({ value: ev.target.value })} className={inputCls} />
+                        </div>
+                        <button type="submit" className={btnCls}>{t("Save")}</button>
+                        <button type="button" onClick={() => setStartAmt(null)} className={ghostCls}>{t("Cancel")}</button>
+                        {startAmt.error && <p role="alert" className="basis-full text-sm text-red-600 dark:text-red-400">{startAmt.error}</p>}
+                      </form>
+                    )}
                   </li>
                 )}
                 {entries.length === 0 && debt.initialAmount === 0 && <li className="py-4 text-center text-slate-500 dark:text-slate-400">{t("No movements yet")}</li>}

@@ -16,7 +16,7 @@ export interface ReviewRow {
   selected: boolean;
   imported?: boolean;        // already imported in a previous batch
   rule?: string;             // pattern of the auto-category rule that matched
-  duplicate?: DuplicateMatch; // an existing transaction with the same day + amount
+  duplicate?: DuplicateMatch; // an existing transaction with the same day + amount, or a recurring occurrence within tolerance
   replace?: boolean;         // import by overwriting `duplicate` instead of adding a new one
   sourceAccount?: string;    // statement section, for statements covering several accounts (e.g. "Conta Pessoal (USD)")
   pairId?: string;           // both legs of an internal movement (currency exchange) → imported as one transfer
@@ -70,7 +70,12 @@ export interface DuplicateMatch {
   categoryName: string;
   direction: "INCOME" | "EXPENSE";
   replaceable: boolean;
+  /** The existing transaction is a predicted recurring occurrence (see /api/transactions/import/check). */
+  recurring?: { status: "probable" | "ambiguous"; score: number; date: string; amount: number; categoryId: string; dayDiff: number };
 }
+
+/** A predicted recurring occurrence this row can reconcile with; "ambiguous" ones wait for the user. */
+export const isRecurringMatch = (r: ReviewRow) => !!r.duplicate?.recurring;
 
 // ── auto-category rules ─────────────────────────────────────────────────────
 

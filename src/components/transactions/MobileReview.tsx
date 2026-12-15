@@ -518,7 +518,9 @@ function FeedRow({ r, t, categories, wallets, walletOf, rows, selecting, picked,
         <span className={`block text-sm truncate ${sub.tone}`}>{sub.text}</span>
         {r.duplicate && !r.imported && (
           <span className="mt-1 inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300">
-            {r.replace ? t("↻ Replaces existing") : t("Already exists")}
+            {r.duplicate.recurring
+              ? (r.replace ? t("↻ Reconciles recurring") : t("Possible recurring match"))
+              : (r.replace ? t("↻ Replaces existing") : t("Already exists"))}
           </span>
         )}
       </span>
@@ -646,14 +648,18 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
         {r.duplicate && !locked && (
           <div className="rounded-2xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 px-4 py-3 space-y-2">
             <p className="text-sm text-orange-900 dark:text-orange-200">
-              {t("Already exists: {desc} · {cat}", { desc: r.duplicate.description || "—", cat: r.duplicate.categoryName })}
+              {r.duplicate.recurring
+                ? t("Expected recurring: {desc} · {cat} · {date}", { desc: r.duplicate.description || "—", cat: r.duplicate.categoryName, date: r.duplicate.recurring.date })
+                : t("Already exists: {desc} · {cat}", { desc: r.duplicate.description || "—", cat: r.duplicate.categoryName })}
             </p>
+            {r.duplicate.recurring && !r.replace && <p className="text-xs text-orange-700 dark:text-orange-300">{t("Is this the same transaction? Confirm to reconcile it without creating a duplicate.")}</p>}
             {r.duplicate.replaceable && !r.pairId ? (
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => patch(i, (x) => ({ ...x, replace: false, selected: false }))}
                   className={`h-11 rounded-xl text-sm font-semibold ${!r.replace ? "bg-orange-500 text-orange-950" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Keep existing")}</button>
-                <button onClick={() => patch(i, (x) => ({ ...x, replace: true, selected: true }))}
-                  className={`h-11 rounded-xl text-sm font-semibold ${r.replace ? "bg-orange-500 text-orange-950" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{t("Replace it")}</button>
+                <button onClick={() => patch(i, (x) => ({ ...x, replace: true, selected: true,
+                  ...(x.duplicate?.recurring && (x.rule || !x.categoryId) ? { categoryId: x.duplicate.recurring.categoryId } : {}) }))}
+                  className={`h-11 rounded-xl text-sm font-semibold ${r.replace ? "bg-orange-500 text-orange-950" : "bg-white dark:bg-slate-900 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-900"}`}>{r.duplicate.recurring ? t("Confirm match") : t("Replace it")}</button>
               </div>
             ) : <p className="text-xs text-orange-700 dark:text-orange-300">{t("Transfers and recurring transactions can't be replaced from an import")}</p>}
           </div>

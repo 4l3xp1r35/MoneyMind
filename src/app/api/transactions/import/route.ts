@@ -173,12 +173,14 @@ export async function POST(request: NextRequest) {
   // Rows marked with replaceId overwrite that existing transaction in place (keeps its wallet/links).
   // Transfers and recurring templates are never overwritten.
   const replaceIds = [...new Set(data.filter((d) => d.replaceId).map((d) => d.replaceId as string))];
-  const replaceable = new Set(
-    (await prisma.transaction.findMany({
-      where: { id: { in: replaceIds }, userId, isTransfer: false, recurrence: null },
-      select: { id: true },
-    })).map((t) => t.id)
-  );
+  const replaceTargets = await prisma.transaction.findMany({
+    where: { id: { in: replaceIds }, userId, isTransfer: false, recurrence: null },
+    select: { id: true, parentId: true },
+  });
+  const replaceable = new Set(replaceTargets.map((t) => t.id));
+  // Recurring occurrences reconciled with a statement row take the statement's account
+  // (older generated copies have none); everything else keeps its own.
+  const reconciled = new Set(replaceTargets.filter((t) => t.parentId).map((t) => t.id));
 
   const toUpdate = data.filter((d) => d.replaceId && replaceable.has(d.replaceId));
   const toCreate = [...data.filter((d) => !d.replaceId || !replaceable.has(d.replaceId)), ...transferData];
@@ -187,8 +189,8 @@ export async function POST(request: NextRequest) {
   const results = await prisma.$transaction([
     ...toUpdate
       .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
-      .map(({ replaceId, userId: _u, walletId: _w, ...fields }) =>
-        prisma.transaction.update({ where: { id: replaceId! }, data: fields })),
+      .map(({ replaceId, userId: _u, walletId, ...fields }) =>
+        prisma.transaction.update({ where: { id: replaceId! }, data: reconciled.has(replaceId!) ? { ...fields, walletId } : fields })),
     // The existing leg keeps its amount, date and description; it only becomes a transfer
     ...linkUpdates.map((u) => prisma.transaction.update({
       where: { id: u.id },

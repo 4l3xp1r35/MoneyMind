@@ -354,6 +354,13 @@ export default function ImportPage() {
         const r = r0.transferTo && r0.transferTo === walletOf(r0, map, targetWallet) ? { ...r0, transferTo: undefined, rule: undefined } : r0;
         const dup = matches[i] ?? undefined;
         if (dup && r.duplicate?.id === dup.id) return { ...r, duplicate: dup, link: undefined, linkOn: false }; // same match as before: keep skip/replace choice
+        // A predicted recurring occurrence: a probable match is reconciled (the bank's row replaces the
+        // prediction, keeping its category); an ambiguous one waits for the user to confirm.
+        if (dup?.recurring && dup.replaceable && !r.pairId) {
+          const reconcileIt = dup.recurring.status === "probable";
+          return { ...r, duplicate: dup, replace: reconcileIt, selected: reconcileIt, link: undefined, linkOn: false, transferTo: undefined,
+            categoryId: reconcileIt && (r.rule || !r.categoryId) ? dup.recurring.categoryId : r.categoryId };
+        }
         if (dup) return { ...r, duplicate: dup, replace: false, selected: false, link: undefined, linkOn: false };
         // The other leg of a transfer already imported in another account
         const link = r.pairId ? undefined : links?.[i] ?? undefined;
@@ -2056,14 +2063,22 @@ export default function ImportPage() {
                               title={t("Existing: {0} · {1}", { 0: r.duplicate.description ?? "(no description)", 1: r.duplicate.categoryName })}
                               className="text-[11px] text-amber-600 dark:text-amber-400 truncate"
                             >
-                              {r.replace ? t("↻ Replaces") : t("Already exists")}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
+                              {r.duplicate.recurring
+                                ? (r.replace ? t("↻ Reconciles recurring") : t("Possible recurring match"))
+                                : (r.replace ? t("↻ Replaces") : t("Already exists"))}: {r.duplicate.description || "—"} · {r.duplicate.categoryName}
+                              {r.duplicate.recurring && r.duplicate.recurring.dayDiff > 0 && ` · ${t("expected {date}", { date: r.duplicate.recurring.date })}`}
                             </span>
                             {r.duplicate.replaceable && !r.pairId ? (
                               <button
-                                onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx === i ? { ...x, replace: !x.replace, selected: !x.replace } : x))}
+                                onClick={() => setReviewRows((rows) => rows.map((x, idx) => idx !== i ? x : {
+                                  ...x, replace: !x.replace, selected: !x.replace,
+                                  ...(!x.replace && x.duplicate?.recurring && (x.rule || !x.categoryId) ? { categoryId: x.duplicate.recurring.categoryId } : {}),
+                                }))}
                                 className="shrink-0 text-[11px] font-medium text-amber-700 dark:text-amber-300 underline"
                               >
-                                {r.replace ? t("Don't replace") : t("Replace")}
+                                {r.duplicate.recurring
+                                  ? (r.replace ? t("Not the same") : t("Confirm match"))
+                                  : (r.replace ? t("Don't replace") : t("Replace"))}
                               </button>
                             ) : (
                               <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400" title={t("Transfers and recurring transactions can't be replaced from an import")}>{t("transfer/recurring")}</span>

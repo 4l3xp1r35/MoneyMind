@@ -10,6 +10,7 @@ import ProfileSettings from "@/components/settings/ProfileSettings";
 import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import CategoryManager from "@/components/settings/CategoryManager";
 import RulesManager from "@/components/settings/RulesManager";
+import MatchToleranceSettings from "@/components/settings/MatchToleranceSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
 import { useI18n } from "@/components/I18nProvider";
 import BackToClose from "@/components/BackToClose";
@@ -170,7 +171,7 @@ function SettingsContent() {
         </div>
       )}
 
-      {tab === "rules" && <RulesManager />}
+      {tab === "rules" && <><RulesManager /><MatchToleranceSettings /></>}
 
       {tab === "integrations" && <IntegrationsSettings />}
 

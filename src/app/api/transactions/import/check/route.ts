@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { reconcile } from "@/lib/recurringMatch";
+import { getMatchTolerance, loadExpectedOccurrences } from "@/lib/recurringCandidates";
 
 interface CheckRow { date: string; amount: number; description?: string; walletId?: string; direction?: "INCOME" | "EXPENSE" }
 
@@ -12,6 +14,11 @@ export interface DuplicateMatch {
   direction: "INCOME" | "EXPENSE";
   /** false for transfers / recurring templates — those can only be skipped */
   replaceable: boolean;
+  /**
+   * Set when the existing transaction is an occurrence predicted by a recurring transaction.
+   * "probable": reconcile it with this row (replace) without asking; "ambiguous": the user confirms.
+   */
+  recurring?: { status: "probable" | "ambiguous"; score: number; date: string; amount: number; categoryId: string; dayDiff: number };
 }
 
 /** An existing transaction in another of the user's accounts that looks like the other leg of a transfer. */
@@ -75,7 +82,7 @@ export async function POST(request: NextRequest) {
       occurredAt: { gte: from, lt: to },
       ...(anyAccount ? {} : { OR: [{ walletId: { in: walletIds } }, ...(defaultWallet && walletIds.includes(defaultWallet.id) ? [{ walletId: null }] : [])] }),
     },
-    select: { id: true, amount: true, occurredAt: true, description: true, direction: true, isTransfer: true, recurrence: true, walletId: true, category: { select: { name: true } } },
+    select: { id: true, amount: true, occurredAt: true, description: true, direction: true, isTransfer: true, recurrence: true, parentId: true, walletId: true, category: { select: { id: true, name: true } } },
   });
 
   // Bucket existing transactions by "account|day|amount" (and "*|day|amount" for rows without an account)
@@ -99,7 +106,14 @@ export async function POST(request: NextRequest) {
     let idx = desc ? list.findIndex((t) => norm(t.description) === desc) : -1;
     if (idx === -1) idx = 0;
     const [t] = list.splice(idx, 1);
-    return { id: t.id, description: t.description, categoryName: t.category.name, direction: t.direction, replaceable: !t.isTransfer && !t.recurrence };
+    const replaceable = !t.isTransfer && !t.recurrence;
+    return {
+      id: t.id, description: t.description, categoryName: t.category.name, direction: t.direction, replaceable,
+      // Same day and amount as a predicted recurring occurrence: the bank's version replaces the prediction
+      ...(replaceable && t.parentId && (!r.direction || r.direction === t.direction)
+        ? { recurring: { status: "probable" as const, score: 1, date: t.occurredAt.toISOString().slice(0, 10), amount: Number(t.amount), categoryId: t.category.id, dayDiff: 0 } }
+        : {}),
+    };
   });
 
   // ── transfer legs already in the row's account, booked up to ±3 days apart ──
@@ -134,6 +148,32 @@ export async function POST(request: NextRequest) {
       taken.add(best.id);
       matches[i] = { id: best.id, description: best.description, categoryName: best.category.name, direction: best.direction, replaceable: false };
     });
+  }
+
+  // ── recurring occurrences booked with some drift (date, amount, bank wording) ──
+  // Within the user's tolerances, a row is the predicted occurrence rather than a new movement.
+  if (matches.some((m) => !m)) {
+    const tol = await getMatchTolerance(session.user.id);
+    const expected = await loadExpectedOccurrences(session.user.id, from, to, tol, {
+      defaultWalletId: defaultWallet?.id,
+      excludeIds: matches.filter((m): m is DuplicateMatch => !!m).map((m) => m.id),
+    });
+    if (expected.length > 0) {
+      const byId = new Map(expected.map((e) => [e.id, e]));
+      const found = reconcile(
+        rows.map((r, i) => (matches[i] || !r.date || !(r.amount > 0) ? null
+          : { date: r.date.slice(0, 10), amount: r.amount, direction: r.direction, description: r.description, walletId: rowWallet(r) })),
+        expected, tol,
+      );
+      found.forEach((f, i) => {
+        if (!f) return;
+        const e = byId.get(f.expectedId)!;
+        matches[i] = {
+          id: e.id, description: e.description ?? null, categoryName: e.categoryName, direction: e.direction, replaceable: true,
+          recurring: { status: f.status, score: f.score, date: e.date, amount: e.amount, categoryId: e.categoryId, dayDiff: f.dayDiff },
+        };
+      });
+    }
   }
 
   // ── transfer legs in other accounts ──

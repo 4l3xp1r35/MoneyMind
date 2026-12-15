@@ -76,6 +76,9 @@ model User {
   updatedAt     DateTime  @updatedAt
   passwordHash  String?
 
+  /// Tolerances for reconciling recurring transactions with real ones (see src/lib/recurringMatch.ts); null = defaults
+  matchTolerance Json?
+
   // Relations
   categories       Category[]
   types            Type[]

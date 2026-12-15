@@ -15,6 +15,7 @@ import MoreMenu from "@/components/MoreMenu";
 import { useDoubleTap } from "@/hooks/useDoubleTap";
 import Icon from "@/components/Icon";
 import LoadError from "@/components/ui/LoadError";
+import DebtAmountInput, { allocationError } from "@/components/debts/DebtAmountInput";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -194,8 +195,12 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
   const [q, setQ] = useState(debt.name);
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [picked, setPicked] = useState<Map<string, DebtRole>>(new Map());
+  /** Part of each picked transaction that goes to the debt; empty = all of it */
+  const [amounts, setAmounts] = useState<Map<string, string>>(new Map());
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const l = labels(debt.kind);
+  const invalid = rows?.some((r) => picked.has(r.id) && allocationError(amounts.get(r.id) ?? "", r.amount)) ?? false;
 
   const search = useCallback(async (text: string) => {
     setRows(null);
@@ -205,12 +210,15 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
   useEffect(() => { void search(debt.name); }, [search, debt.name]);
 
   async function link() {
-    setSaving(true);
+    setSaving(true); setError(null);
     try {
       const byRole = new Map<DebtRole, string[]>();
       picked.forEach((role, id) => byRole.set(role, [...(byRole.get(role) ?? []), id]));
-      for (const [role, transactionIds] of byRole)
-        await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role }) });
+      for (const [role, transactionIds] of byRole) {
+        const partial = Object.fromEntries(transactionIds.filter((id) => amounts.get(id)?.trim()).map((id) => [id, amounts.get(id)]));
+        const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role, amounts: partial }) });
+        if (!res.ok) { setError(t((await res.json().catch(() => ({}))).error ?? "Could not link.")); return; }
+      }
       onLinked();
     } finally { setSaving(false); }
   }
@@ -253,12 +261,19 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                       ))}
                     </div>
                   )}
+                  {role && (
+                    <div className="mx-3 mb-3">
+                      <DebtAmountInput id={`ln-amt-${r.id}`} large total={r.amount} value={amounts.get(r.id) ?? ""}
+                        onChange={(v) => setAmounts((m) => new Map(m).set(r.id, v))} />
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
-        <button onClick={() => void link()} disabled={saving || picked.size === 0} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-40">
+        {error && <p role="alert" className="text-base text-red-600 dark:text-red-400">{error}</p>}
+        <button onClick={() => void link()} disabled={saving || picked.size === 0 || invalid} className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-40">
           {saving ? t("Saving…") : t("Link {n}", { n: picked.size })}
         </button>
       </div>
@@ -276,6 +291,8 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
   const [initial, setInitial] = useState(String(debt.initialAmount).replace(".", ","));
   const [notes, setNotes] = useState(debt.notes ?? "");
   const [editError, setEditError] = useState<string | null>(null);
+  /** Entry whose debt amount is being changed, and the typed value */
+  const [alloc, setAlloc] = useState<{ id: string; value: string; error?: string } | null>(null);
   const l = labels(debt.kind);
   const owe = debt.kind === "I_OWE";
   const total = debt.initialAmount + debt.increased;
@@ -287,6 +304,13 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
   }, [debt.id]);
   useEffect(() => { void load(); }, [load]);
 
+  async function saveAllocation(e: DebtEntry) {
+    if (!alloc) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, amount: alloc.value.trim() || null }) });
+    if (!res.ok) { setAlloc({ ...alloc, error: t((await res.json().catch(() => ({}))).error ?? "Could not save.") }); return; }
+    setAlloc(null);
+    await Promise.all([load(), onChanged()]);
+  }
   async function flip(e: DebtEntry) {
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, role: e.role === "INCREASE" ? "DECREASE" : "INCREASE" }) });
     await Promise.all([load(), onChanged()]);
@@ -370,21 +394,38 @@ function DebtSheet({ debt, onClose, onAction, onChanged }: {
           ) : (
             <div className="space-y-2">
               {entries.map((e) => (
-                <div key={e.id} className="flex items-center gap-3 bg-slate-200/60 dark:bg-slate-800/60 rounded-2xl pl-2 pr-1 py-2">
+                <div key={e.id} className="flex flex-wrap items-center gap-3 bg-slate-200/60 dark:bg-slate-800/60 rounded-2xl pl-2 pr-1 py-2">
                   <button onClick={() => void flip(e)} aria-label={t("Click to switch between increases and pays down")}
                     className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg font-semibold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"}`}>
                     {e.role === "DECREASE" ? "↓" : "↑"}
                   </button>
                   {/* Tap to edit the transaction */}
-                  <button onClick={() => onAction({ type: "tx", id: debt.id, tx: { id: e.id, amount: e.amount, direction: e.direction, description: e.description, occurredAt: e.date, category: { id: e.categoryId }, wallet: e.walletId ? { id: e.walletId } : null } })}
+                  <button onClick={() => onAction({ type: "tx", id: debt.id, tx: { id: e.id, amount: e.transactionAmount, direction: e.direction, description: e.description, occurredAt: e.date, category: { id: e.categoryId }, wallet: e.walletId ? { id: e.walletId } : null } })}
                     aria-label={t("Edit transaction")} className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl py-1 active:bg-slate-300/50 dark:active:bg-slate-700/50">
                     <span className="flex-1 min-w-0">
                       <span className="block text-base text-slate-800 dark:text-slate-200 truncate">{e.description || e.category}</span>
                       <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(e.date)} · {t(e.role === "DECREASE" ? l.decreasedLabel : l.increasedLabel)} · {e.category}</span>
                     </span>
-                    <span className="text-base font-semibold tabular-nums text-slate-800 dark:text-slate-200 shrink-0">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                    <span className="text-right shrink-0">
+                      <span className="block text-base font-semibold tabular-nums text-slate-800 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                      {e.partial && <span className="block text-sm tabular-nums text-slate-500 dark:text-slate-400">{t("of {total}", { total: eur(e.transactionAmount) })}</span>}
+                    </span>
                   </button>
+                  <button onClick={() => setAlloc(alloc?.id === e.id ? null : { id: e.id, value: e.partial ? String(e.amount).replace(".", ",") : "" })}
+                    aria-label={t("Change the amount that counts toward the debt")} aria-expanded={alloc?.id === e.id}
+                    className="w-11 h-11 rounded-xl flex items-center justify-center text-base font-semibold text-slate-500 dark:text-slate-400 active:bg-slate-300/50 dark:active:bg-slate-700/50 shrink-0">€</button>
                   <button onClick={() => void unlink(e)} aria-label={t("Remove from debt")} className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-red-50 dark:active:bg-red-950/50 active:text-red-600 dark:active:text-red-400 shrink-0"><Icon name="close" size={16} /></button>
+                  {alloc?.id === e.id && (
+                    <form onSubmit={(ev) => { ev.preventDefault(); void saveAllocation(e); }} className="basis-full px-1 pb-1 space-y-2">
+                      <DebtAmountInput id={`alloc-${e.id}`} large autoFocus total={e.transactionAmount} value={alloc.value}
+                        onChange={(v) => setAlloc({ id: e.id, value: v })} />
+                      {alloc.error && <p role="alert" className="text-base text-red-600 dark:text-red-400">{alloc.error}</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setAlloc(null)} className="py-3 rounded-xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-semibold active:bg-slate-100 dark:active:bg-slate-800">{t("Cancel")}</button>
+                        <button type="submit" disabled={!!allocationError(alloc.value, e.transactionAmount)} className="py-3 rounded-xl bg-emerald-700 text-white font-semibold active:bg-emerald-800 disabled:opacity-40">{t("Save")}</button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ))}
               {debt.initialAmount > 0 && (

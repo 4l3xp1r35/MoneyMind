@@ -335,6 +335,9 @@ model Transaction {
   debtId   String?
   debt     Debt?     @relation(fields: [debtId], references: [id], onDelete: SetNull)
   debtRole DebtRole?
+  /// Part of `amount` that counts toward the debt (e.g. 30 € of a 31,87 € grocery run). Null = the full amount.
+  /// Never above `amount`; the transaction's own amount is never changed by it.
+  debtAmount Decimal? @db.Decimal(19, 4)
 
   /// Files kept in the user's own cloud (e.g. the invoice PDF in Google Drive)
   attachments Attachment[]

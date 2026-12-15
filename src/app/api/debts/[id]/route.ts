@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import type { DebtEntry } from "@/lib/debts";
+import { debtShare, type DebtEntry } from "@/lib/debts";
 
 /** Debt history: the transactions linked to it, newest first. */
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     include: { category: { select: { name: true } }, wallet: { select: { name: true, icon: true } } },
   });
   const entries: DebtEntry[] = rows.map((r) => ({
-    id: r.id, date: r.occurredAt.toISOString(), description: r.description, amount: Number(r.amount),
+    id: r.id, date: r.occurredAt.toISOString(), description: r.description,
+    amount: debtShare(Number(r.amount), r.debtAmount === null ? null : Number(r.debtAmount)),
+    transactionAmount: Number(r.amount), partial: r.debtAmount !== null,
     direction: r.direction, role: r.debtRole ?? "DECREASE", category: r.category.name, wallet: r.wallet,
     categoryId: r.categoryId, typeId: r.typeId, walletId: r.walletId,
   }));
@@ -61,7 +63,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   const debt = await prisma.debt.findFirst({ where: { id, userId }, select: { id: true } });
   if (!debt) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await prisma.$transaction([
-    prisma.transaction.updateMany({ where: { userId, debtId: id }, data: { debtId: null, debtRole: null } }),
+    prisma.transaction.updateMany({ where: { userId, debtId: id }, data: { debtId: null, debtRole: null, debtAmount: null } }),
     prisma.debt.delete({ where: { id } }),
   ]);
   return NextResponse.json({ ok: true });

@@ -1449,4 +1449,14 @@ export const ptPhrases: Record<string, string> = {
   "Below this confidence, you're asked to confirm.": "Abaixo desta confiança, é-te pedida confirmação.",
   "Restore defaults": "Repor predefinições",
   "Could not save": "Não foi possível guardar",
+  // Partial debt allocation (F02)
+  "Amount for the debt": "Valor associado à dívida",
+  "Debt {debt} · personal {personal} · the transaction stays {total}": "Dívida {debt} · pessoal {personal} · a transação mantém {total}",
+  "The whole transaction counts toward the debt": "A transação conta toda para a dívida",
+  "The debt amount can't be more than the transaction.": "O valor da dívida não pode ser maior que o da transação.",
+  "Change the amount that counts toward the debt": "Alterar o valor que conta para a dívida",
+  "of {total}": "de {total}",
+  "Could not link.": "Não foi possível associar.",
+  "Could not save.": "Não foi possível guardar.",
+  "The amount can't be less than the part allocated to the debt. Change the debt amount first.": "O valor não pode ser menor que a parte associada à dívida. Altera primeiro o valor da dívida.",
 };

@@ -13,12 +13,19 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const userId = session.user.id;
 
-  const [debts, sums, last] = await Promise.all([
+  // A transaction counts toward its debt by its allocated part (debtAmount) or, when none was set, in full
+  const [debts, fullSums, partSums, last] = await Promise.all([
     prisma.debt.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: MAX_DEBTS }),
     prisma.transaction.groupBy({
       by: ["debtId", "debtRole"],
-      where: { userId, debtId: { not: null } },
+      where: { userId, debtId: { not: null }, debtAmount: null },
       _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ["debtId", "debtRole"],
+      where: { userId, debtId: { not: null }, debtAmount: { not: null } },
+      _sum: { debtAmount: true },
       _count: { _all: true },
     }),
     prisma.transaction.groupBy({
@@ -29,15 +36,22 @@ export async function GET() {
   ]);
 
   const out: DebtSummary[] = debts.map((d) => {
-    const inc = sums.find((s) => s.debtId === d.id && s.debtRole === "INCREASE");
-    const dec = sums.find((s) => s.debtId === d.id && s.debtRole === "DECREASE");
-    const increased = Number(inc?._sum.amount ?? 0);
-    const decreased = Number(dec?._sum.amount ?? 0);
+    const total = (role: "INCREASE" | "DECREASE") => {
+      const full = fullSums.find((s) => s.debtId === d.id && s.debtRole === role);
+      const part = partSums.find((s) => s.debtId === d.id && s.debtRole === role);
+      return {
+        sum: Number(full?._sum.amount ?? 0) + Number(part?._sum.debtAmount ?? 0),
+        count: (full?._count._all ?? 0) + (part?._count._all ?? 0),
+      };
+    };
+    const inc = total("INCREASE"), dec = total("DECREASE");
+    const increased = Math.round(inc.sum * 100) / 100;
+    const decreased = Math.round(dec.sum * 100) / 100;
     const initialAmount = Number(d.initialAmount);
     return {
       id: d.id, name: d.name, kind: d.kind, initialAmount, notes: d.notes,
       increased, decreased, remaining: Math.round((initialAmount + increased - decreased) * 100) / 100,
-      entries: (inc?._count._all ?? 0) + (dec?._count._all ?? 0),
+      entries: inc.count + dec.count,
       lastActivity: last.find((l) => l.debtId === d.id)?._max.occurredAt?.toISOString() ?? null,
       createdAt: d.createdAt.toISOString(),
     };
@@ -85,7 +99,7 @@ export async function DELETE(request: NextRequest) {
   const owned = (await prisma.debt.findMany({ where: { userId, id: { in: ids } }, select: { id: true } })).map((d) => d.id);
   if (!owned.length) return NextResponse.json({ deleted: 0 });
   await prisma.$transaction([
-    prisma.transaction.updateMany({ where: { userId, debtId: { in: owned } }, data: { debtId: null, debtRole: null } }),
+    prisma.transaction.updateMany({ where: { userId, debtId: { in: owned } }, data: { debtId: null, debtRole: null, debtAmount: null } }),
     prisma.debt.deleteMany({ where: { userId, id: { in: owned } } }),
   ]);
   return NextResponse.json({ deleted: owned.length });

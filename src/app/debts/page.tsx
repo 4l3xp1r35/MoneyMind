@@ -13,6 +13,7 @@ import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { noDoubleClickSelect, useDoubleTap } from "@/hooks/useDoubleTap";
 import Icon from "@/components/Icon";
+import DebtAmountInput, { allocationError } from "@/components/debts/DebtAmountInput";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -185,8 +186,12 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
   const [to, setTo] = useState("");
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [picked, setPicked] = useState<Map<string, DebtRole>>(new Map());
+  /** Part of each picked transaction that goes to the debt; empty = all of it */
+  const [amounts, setAmounts] = useState<Map<string, string>>(new Map());
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const labels = actionLabels(debt.kind);
+  const invalid = rows?.some((r) => picked.has(r.id) && allocationError(amounts.get(r.id) ?? "", r.amount)) ?? false;
 
   const search = useCallback(async () => {
     const sp = new URLSearchParams({ q, ...(from ? { from } : {}), ...(to ? { to } : {}) });
@@ -197,13 +202,16 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
   useEffect(() => { void search(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function link() {
-    setSaving(true);
+    setSaving(true); setError(null);
     try {
       // Group by role so each request carries one role
       const byRole = new Map<DebtRole, string[]>();
       picked.forEach((role, id) => byRole.set(role, [...(byRole.get(role) ?? []), id]));
-      for (const [role, transactionIds] of byRole)
-        await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role }) });
+      for (const [role, transactionIds] of byRole) {
+        const partial = Object.fromEntries(transactionIds.filter((id) => amounts.get(id)?.trim()).map((id) => [id, amounts.get(id)]));
+        const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role, amounts: partial }) });
+        if (!res.ok) { setError(t((await res.json().catch(() => ({}))).error ?? "Could not link.")); return; }
+      }
       onDone();
     } finally { setSaving(false); }
   }
@@ -233,7 +241,7 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
           {rows.map((r) => {
             const role = picked.get(r.id);
             return (
-              <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <input type="checkbox" checked={!!role} className="w-5 h-5 accent-emerald-500 shrink-0"
                   onChange={(e) => setPicked((m) => { const n = new Map(m); if (e.target.checked) n.set(r.id, r.suggestedRole); else n.delete(r.id); return n; })} />
                 <div className="flex-1 min-w-0">
@@ -249,13 +257,20 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
                 <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"}`}>
                   {r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}
                 </span>
+                {role && (
+                  <div className="basis-full pl-8 sm:max-w-sm">
+                    <DebtAmountInput id={`ln-amt-${r.id}`} total={r.amount} value={amounts.get(r.id) ?? ""}
+                      onChange={(v) => setAmounts((m) => new Map(m).set(r.id, v))} />
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
-        <button onClick={() => void link()} disabled={saving || picked.size === 0} className={btnCls}>{saving ? t("Saving…") : t("Link {n}", { n: picked.size })}</button>
+        <button onClick={() => void link()} disabled={saving || picked.size === 0 || invalid} className={btnCls}>{saving ? t("Saving…") : t("Link {n}", { n: picked.size })}</button>
         <button onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>
       </div>
     </div>
@@ -272,6 +287,8 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
   const [entries, setEntries] = useState<DebtEntry[] | null>(null);
   const [panel, setPanel] = useState<null | DebtRole | "link" | "edit">(null);
   const [editTx, setEditTx] = useState<TransactionFormData | null>(null);
+  /** Entry whose debt amount is being changed, and the typed value */
+  const [alloc, setAlloc] = useState<{ id: string; value: string; error?: string } | null>(null);
   const [editName, setEditName] = useState(debt.name);
   const [editInitial, setEditInitial] = useState(String(debt.initialAmount));
   const [editNotes, setEditNotes] = useState(debt.notes ?? "");
@@ -292,6 +309,13 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
   async function unlink(id: string) {
     if (!(await confirmDialog(t("Remove this transaction from the debt? It stays in Transactions.")))) return;
     await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link?transactionId=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await refresh();
+  }
+  async function saveAllocation(e: DebtEntry) {
+    if (!alloc) return;
+    const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, amount: alloc.value.trim() || null }) });
+    if (!res.ok) { setAlloc({ ...alloc, error: t((await res.json().catch(() => ({}))).error ?? "Could not save.") }); return; }
+    setAlloc(null);
     await refresh();
   }
   async function flip(e: DebtEntry) {
@@ -401,7 +425,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
             {entries === null ? <p className="text-xs text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {entries.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 py-2">
+                  <li key={e.id} className="flex flex-wrap items-center gap-3 py-2">
                     <button onClick={() => void flip(e)} title={t("Click to switch between increases and pays down")}
                       className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-semibold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
                       {e.role === "DECREASE" ? "↓" : "↑"}
@@ -410,12 +434,27 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
                       <p className="text-slate-700 dark:text-slate-200 truncate">{e.description || e.category}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? labels.decreasedLabel : labels.increasedLabel)} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
                     </div>
-                    <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                    <button type="button" onClick={() => setAlloc(alloc?.id === e.id ? null : { id: e.id, value: e.partial ? String(e.amount).replace(".", ",") : "" })}
+                      title={t("Change the amount that counts toward the debt")} className="text-right rounded-md px-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+                      <span className="block tabular-nums font-semibold text-slate-700 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
+                      {e.partial && <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">{t("of {total}", { total: eur(e.transactionAmount) })}</span>}
+                    </button>
                     <IconButton kind="edit" label={t("Edit transaction")} onClick={() => setEditTx({
-                      id: e.id, direction: e.direction, amount: String(e.amount), categoryId: e.categoryId, typeId: e.typeId ?? "",
+                      id: e.id, direction: e.direction, amount: String(e.transactionAmount), categoryId: e.categoryId, typeId: e.typeId ?? "",
                       description: e.description ?? "", occurredAt: e.date.slice(0, 10), recurrence: "", walletId: e.walletId ?? "",
                     })} />
                     <IconButton kind="delete" label={t("Remove from debt")} onClick={() => void unlink(e.id)} />
+                    {alloc?.id === e.id && (
+                      <form onSubmit={(ev) => { ev.preventDefault(); void saveAllocation(e); }} className="basis-full pl-12 flex flex-wrap items-end gap-2">
+                        <div className="flex-1 min-w-48 max-w-sm">
+                          <DebtAmountInput id={`alloc-${e.id}`} autoFocus total={e.transactionAmount} value={alloc.value}
+                            onChange={(v) => setAlloc({ id: e.id, value: v })} />
+                        </div>
+                        <button type="submit" disabled={!!allocationError(alloc.value, e.transactionAmount)} className={btnCls}>{t("Save")}</button>
+                        <button type="button" onClick={() => setAlloc(null)} className={ghostCls}>{t("Cancel")}</button>
+                        {alloc.error && <p role="alert" className="basis-full text-sm text-red-600 dark:text-red-400">{alloc.error}</p>}
+                      </form>
+                    )}
                   </li>
                 ))}
                 {debt.initialAmount > 0 && (

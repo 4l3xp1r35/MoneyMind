@@ -27,6 +27,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId, direction ?? existing.direction);
   if (ownershipError) return ownershipError;
 
+  // Part of it allocated to a debt: the transaction can't become smaller than that part
+  if (amount !== undefined && existing.debtAmount !== null && Number(amount) < Number(existing.debtAmount))
+    return NextResponse.json({ error: "The amount can't be less than the part allocated to the debt. Change the debt amount first." }, { status: 400 });
+
   // Optional account change: the wallet must be the user's; transfer legs keep their account
   let walletData: { walletId: string } | Record<string, never> = {};
   if (walletId !== undefined && walletId !== existing.walletId) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isDebtRole, roleFor } from "@/lib/debts";
+import { isDebtRole, parseDebtAmount, roleFor } from "@/lib/debts";
 
 async function ownedDebt(id: string, userId: string) {
   return prisma.debt.findFirst({ where: { id, userId } });
@@ -45,7 +45,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   })));
 }
 
-/** Body: { transactionIds: string[], role?: "INCREASE" | "DECREASE" } — without role, each one gets the default for its direction. */
+/**
+ * Body: { transactionIds: string[], role?: "INCREASE" | "DECREASE", amounts?: { [transactionId]: number | string } }
+ * Without role, each one gets the default for its direction. `amounts` allocates only part of a transaction
+ * to the debt (missing/empty = the full amount); the transaction's own amount is never changed.
+ */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,16 +58,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const debt = await ownedDebt(id, userId);
   if (!debt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const body = (await request.json().catch(() => null)) as { transactionIds?: unknown; role?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { transactionIds?: unknown; role?: unknown; amounts?: unknown } | null;
   const ids = Array.isArray(body?.transactionIds) ? [...new Set(body!.transactionIds.filter((x): x is string => typeof x === "string"))].slice(0, 500) : [];
   if (ids.length === 0) return NextResponse.json({ error: "transactionIds required" }, { status: 400 });
   if (body?.role !== undefined && !isDebtRole(body.role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
 
   // Only the user's own, non-transfer transactions
-  const txs = await prisma.transaction.findMany({ where: { id: { in: ids }, userId, isTransfer: false }, select: { id: true, direction: true } });
+  const amounts = body?.amounts && typeof body.amounts === "object" && !Array.isArray(body.amounts) ? body.amounts as Record<string, unknown> : {};
+  const txs = await prisma.transaction.findMany({ where: { id: { in: ids }, userId, isTransfer: false }, select: { id: true, direction: true, amount: true } });
+
+  // Validate every allocation before writing any, so a bad one links nothing
+  const allocations = new Map<string, number | null>();
+  for (const t of txs) {
+    const parsed = parseDebtAmount(Object.hasOwn(amounts, t.id) ? amounts[t.id] : undefined, Number(t.amount));
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error, transactionId: t.id }, { status: 400 });
+    allocations.set(t.id, parsed.value);
+  }
+
   await prisma.$transaction(txs.map((t) => prisma.transaction.update({
     where: { id: t.id },
-    data: { debtId: debt.id, debtRole: (body?.role as "INCREASE" | "DECREASE" | undefined) ?? roleFor(debt.kind, t.direction) },
+    data: {
+      debtId: debt.id,
+      debtRole: (body?.role as "INCREASE" | "DECREASE" | undefined) ?? roleFor(debt.kind, t.direction),
+      debtAmount: allocations.get(t.id) ?? null,
+    },
   })));
   return NextResponse.json({ linked: txs.length });
 }
@@ -74,17 +92,33 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const transactionId = new URL(request.url).searchParams.get("transactionId") ?? "";
-  const res = await prisma.transaction.updateMany({ where: { id: transactionId, userId: session.user.id, debtId: id }, data: { debtId: null, debtRole: null } });
+  const res = await prisma.transaction.updateMany({ where: { id: transactionId, userId: session.user.id, debtId: id }, data: { debtId: null, debtRole: null, debtAmount: null } });
   return res.count ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }
 
-/** Changes the effect of a linked transaction. Body: { transactionId, role } */
+/**
+ * Changes a linked transaction's effect and/or the part of it allocated to the debt.
+ * Body: { transactionId, role?, amount? } — amount null/"" = the full transaction amount.
+ */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const body = (await request.json().catch(() => null)) as { transactionId?: unknown; role?: unknown } | null;
-  if (typeof body?.transactionId !== "string" || !isDebtRole(body.role)) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
-  const res = await prisma.transaction.updateMany({ where: { id: body.transactionId, userId: session.user.id, debtId: id }, data: { debtRole: body.role } });
-  return res.count ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+  const body = (await request.json().catch(() => null)) as { transactionId?: unknown; role?: unknown; amount?: unknown } | null;
+  if (typeof body?.transactionId !== "string") return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  const hasRole = body.role !== undefined, hasAmount = Object.hasOwn(body, "amount");
+  if ((!hasRole && !hasAmount) || (hasRole && !isDebtRole(body.role))) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+
+  const tx = await prisma.transaction.findFirst({ where: { id: body.transactionId, userId: session.user.id, debtId: id }, select: { id: true, amount: true } });
+  if (!tx) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const data: { debtRole?: "INCREASE" | "DECREASE"; debtAmount?: number | null } = {};
+  if (hasRole) data.debtRole = body.role as "INCREASE" | "DECREASE";
+  if (hasAmount) {
+    const parsed = parseDebtAmount(body.amount, Number(tx.amount));
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    data.debtAmount = parsed.value;
+  }
+  await prisma.transaction.update({ where: { id: tx.id }, data });
+  return NextResponse.json({ ok: true });
 }

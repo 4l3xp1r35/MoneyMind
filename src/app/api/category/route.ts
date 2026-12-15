@@ -4,12 +4,21 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isCategoryScope } from "@/lib/categories";
 
-export async function GET() {
+/**
+ * GET /api/category — the categories that can be used (archived ones left out).
+ *   ?archived=include → also the archived ones (filters, editing an old transaction)
+ *   ?archived=only    → only the archived ones (Settings)
+ */
+export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const archived = new URL(request.url).searchParams.get("archived");
   const categories = await prisma.category.findMany({
-    where: { userId: session.user.id },
+    where: {
+      userId: session.user.id,
+      ...(archived === "include" ? {} : archived === "only" ? { archivedAt: { not: null } } : { archivedAt: null }),
+    },
     orderBy: [{ direction: "asc" }, { name: "asc" }],
   });
   return NextResponse.json(categories);
@@ -34,7 +43,8 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(category, { status: 201 });
   } catch {
-    return NextResponse.json({ error: "Category already exists" }, { status: 409 });
+    const archived = await prisma.category.findFirst({ where: { userId: session.user.id, name: { equals: name.trim(), mode: "insensitive" }, archivedAt: { not: null } }, select: { id: true } });
+    return NextResponse.json({ error: archived ? "A category with this name is archived — restore it in Settings → Categories." : "Category already exists" }, { status: 409 });
   }
 }
 
@@ -90,6 +100,7 @@ export async function DELETE(request: NextRequest) {
     await prisma.category.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json({ error: "Cannot delete — category is used by transactions" }, { status: 409 });
+    // Used categories go through /api/category/remove (move, uncategorize or archive)
+    return NextResponse.json({ error: "Category is used by transactions — move, uncategorize or archive it." }, { status: 409 });
   }
 }

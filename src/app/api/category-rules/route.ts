@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
     if (!category || category.userId !== userId) {
       return NextResponse.json({ error: "Category not found" }, { status: 404 });
     }
+    if (category.archivedAt) return NextResponse.json({ error: "This category is archived." }, { status: 409 });
     target = { categoryId, transferWalletId: null };
   }
 
@@ -103,7 +104,7 @@ export async function PATCH(request: NextRequest) {
     data.categoryId = direction === "INCOME" ? income.id : expense.id;
     data.transferWalletId = wallet.id;
   } else if (categoryId) {
-    const category = await prisma.category.findFirst({ where: { id: String(categoryId), userId }, select: { id: true } });
+    const category = await prisma.category.findFirst({ where: { id: String(categoryId), userId, archivedAt: null }, select: { id: true } });
     if (!category) return NextResponse.json({ error: "Category not found" }, { status: 404 });
     data.categoryId = category.id;
     data.transferWalletId = null;

@@ -46,8 +46,9 @@ export async function POST(request: NextRequest) {
   const { categoryId } = body;
   if (typeof categoryId !== "string" || !categoryId)
     return NextResponse.json({ error: "categoryId is required" }, { status: 400 });
-  const category = await prisma.category.findFirst({ where: { id: categoryId, userId }, select: { id: true, direction: true } });
+  const category = await prisma.category.findFirst({ where: { id: categoryId, userId }, select: { id: true, direction: true, archivedAt: true } });
   if (!category) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+  if (category.archivedAt) return NextResponse.json({ error: "This category is archived." }, { status: 409 });
 
   let where: Prisma.TransactionWhereInput;
   if (body.scope === "filtered") {

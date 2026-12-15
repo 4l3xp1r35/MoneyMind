@@ -17,6 +17,7 @@ interface Category {
   id: string;
   name: string;
   direction: "INCOME" | "EXPENSE" | "BOTH";
+  archivedAt?: string | null;
 }
 
 interface Wallet {
@@ -52,7 +53,8 @@ export default function TransactionsPage() {
 
   // Fetch categories, wallets + trigger recurring processor once on mount
   useEffect(() => {
-    fetch("/api/category").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
+    // Archived categories stay filterable (their transactions keep them)
+    fetch("/api/category?archived=include").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
     fetch("/api/wallets").then((r) => r.json()).then((d) => setWallets(d.wallets ?? [])).catch(() => {});
     fetch("/api/transactions/process-recurring", { method: "POST" }).catch(() => {});
   }, []);

@@ -11,6 +11,7 @@ interface Category {
   id: string;
   name: string;
   direction: "INCOME" | "EXPENSE" | "BOTH";
+  archivedAt?: string | null;
 }
 
 interface TxType {
@@ -70,7 +71,8 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   const [showNewCat, setShowNewCat] = useState(false);
   const [wallets, setWallets] = useState<Wallet[]>([]);
 
-  const reloadCategories = () => fetch("/api/category").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
+  // Archived ones too, so editing an old transaction still shows its category (it isn't offered otherwise)
+  const reloadCategories = () => fetch("/api/category?archived=include").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
 
   useEffect(() => {
     if (!open) return;
@@ -111,7 +113,8 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setAddingCat(false);
   }
 
-  const filteredCategories = categories.filter((c) => categoryFits(c, form.direction) && c.name !== "Transfer");
+  const filteredCategories = categories.filter((c) => categoryFits(c, form.direction) && c.name !== "Transfer"
+    && (!c.archivedAt || (c.id === form.categoryId && c.id === initial?.categoryId)));
   const filteredTypes = types.filter(
     (t) => t.appliesTo === "BOTH" || t.appliesTo === form.direction
   );
@@ -246,7 +249,7 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
             >
               <option value="">{t("Select category…")}</option>
               {filteredCategories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.archivedAt ? `${c.name} (${t("archived")})` : c.name}</option>
               ))}
             </select>
             <button

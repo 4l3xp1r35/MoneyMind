@@ -7,6 +7,8 @@ import MoreMenu from "@/components/MoreMenu";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
+  /** Archived category still shown for its history */
+  archived?: boolean;
   budgetId: string | null;
   limit: number | null;
   spent: number;
@@ -50,7 +52,7 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
       >
         {/* Long names keep at least 8rem; when the amounts don't fit beside them they drop to the next line */}
         <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="flex-1 basis-32 min-w-0 text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">{item.categoryName}</span>
+          <span className="flex-1 basis-32 min-w-0 text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">{item.categoryName}{item.archived && <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">· {t("archived")}</span>}</span>
           <span className="text-[15px] tabular-nums shrink-0 ml-auto">
             <span className={`font-semibold ${s.text}`}>{fmt(item.spent)}</span>
             {item.limit !== null && <span className="text-slate-600 dark:text-slate-400"> / {fmt(item.limit)}</span>}

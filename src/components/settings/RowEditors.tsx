@@ -12,6 +12,7 @@ export function EditableRow({
   onSave,
   onDelete,
   deleteError,
+  deleteOpensDialog = false,
 }: {
   label: string;
   badge?: string;
@@ -21,6 +22,8 @@ export function EditableRow({
   onSave: (name: string) => Promise<string | null>;
   onDelete: () => Promise<void>;
   deleteError?: string;
+  /** The delete button opens its own dialog: skip the inline "Delete? Yes / No" */
+  deleteOpensDialog?: boolean;
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
@@ -92,7 +95,7 @@ export function EditableRow({
                 </button>
               </div>
             ) : (
-              <button onClick={() => setConfirmDelete(true)} className="p-2 rounded-md text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors" title={t("Delete")} aria-label={t("Delete")}>
+              <button onClick={() => (deleteOpensDialog ? void onDelete() : setConfirmDelete(true))} className="p-2 rounded-md text-slate-500 dark:text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors" title={t("Delete")} aria-label={t("Delete")}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
                 </svg>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { categoryFits, isTransferCategoryName } from "@/lib/categories";
+import { categoryFits, isTransferCategoryName, UNCATEGORIZED_CATEGORY_NAMES } from "@/lib/categories";
 import Papa from "papaparse";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,7 +16,7 @@ import {
 import MobileReview from "@/components/transactions/MobileReview";
 
 /** Names of the default category in any language, plus the older "To categorize". */
-const DEFAULT_CATEGORY_NAMES = ["Unknown", "Desconhecido", "To categorize", "Por categorizar"];
+const DEFAULT_CATEGORY_NAMES = UNCATEGORIZED_CATEGORY_NAMES;
 import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
 import CategoryManager from "@/components/settings/CategoryManager";
 import { formatMoney } from "@/lib/money";

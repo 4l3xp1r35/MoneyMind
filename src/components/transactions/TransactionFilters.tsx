@@ -8,6 +8,7 @@ interface Category {
   id: string;
   name: string;
   direction: "INCOME" | "EXPENSE" | "BOTH";
+  archivedAt?: string | null;
 }
 
 export type Period = "month" | "30d" | "3m" | "12m" | "ytd" | "lastYear" | "custom" | "all";
@@ -191,7 +192,7 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
       >
         <option value="">{t("All categories")}</option>
         {visibleCategories.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
+          <option key={c.id} value={c.id}>{c.archivedAt ? `${c.name} (${t("archived")})` : c.name}</option>
         ))}
       </select>
 

@@ -31,6 +31,7 @@ interface CategoryOption {
   id: string;
   name: string;
   direction: "INCOME" | "EXPENSE" | "BOTH";
+  archivedAt?: string | null;
 }
 
 interface BulkResult {
@@ -228,6 +229,7 @@ export default function TransactionList({ transactions, loading, categories = []
   // Categories usable by the checked rows (all of them when every matching row is picked: the server skips misfits)
   const pickDirs = new Set(pick.map((tx) => tx.direction));
   const bulkCategories = [...categories]
+    .filter((c) => !c.archivedAt)
     .filter((c) => allMatching || c.direction === "BOTH" || [...pickDirs].every((d) => d === c.direction))
     .sort((a, b) => a.name.localeCompare(b.name));
 

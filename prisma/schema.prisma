@@ -186,6 +186,9 @@ model Category {
   groupId String?
   group   CategoryGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
+  /// Archived: kept on its existing transactions and in reports, but can't be picked for new ones
+  archivedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

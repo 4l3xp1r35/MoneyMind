@@ -15,3 +15,8 @@ export const categoryFits = (c: { direction: string }, direction: FlowDirection)
 export const TRANSFER_CATEGORY_NAMES = ["Transfer", "Transfers", "Transferência", "Transferências", "Transferencia", "Transferencias"];
 export const isTransferCategoryName = (name: string) =>
   TRANSFER_CATEGORY_NAMES.some((n) => n.toLowerCase() === name.trim().toLowerCase());
+
+/** Names of the "not categorized yet" bucket (UNKNOWN is created at onboarding, the others by the import). */
+export const UNCATEGORIZED_CATEGORY_NAMES = ["UNKNOWN", "Unknown", "Desconhecido", "To categorize", "Por categorizar"];
+export const isUncategorizedName = (name: string) =>
+  UNCATEGORIZED_CATEGORY_NAMES.some((n) => n.toLowerCase() === name.trim().toLowerCase());

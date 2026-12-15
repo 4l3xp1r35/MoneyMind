@@ -13,6 +13,7 @@ import LoadError from "@/components/ui/LoadError";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
+  archived?: boolean;
   groupId: string | null;
   groupName: string | null;
   groupColor: string | null;

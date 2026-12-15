@@ -6,6 +6,7 @@ import { AddRow, EditableRow } from "@/components/settings/RowEditors";
 import type { CategoryScope } from "@/lib/categories";
 
 import { confirmDialog, promptDialog } from "@/components/ConfirmDialog";
+import CategoryRemoveDialog from "@/components/settings/CategoryRemoveDialog";
 export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null }
 export interface CategoryGroup { id: string; name: string; color: string; categoryIds: string[] }
 
@@ -40,6 +41,16 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
   const [groupError, setGroupError] = useState<string | null>(null);
   const [groupCatName, setGroupCatName] = useState("");
   const [groupCatScope, setGroupCatScope] = useState<CategoryScope>("EXPENSE");
+  const [removing, setRemoving] = useState<ManagedCategory | null>(null);
+  const [notice, setNotice] = useState("");
+  const [archived, setArchived] = useState<ManagedCategory[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
+
+  const loadArchived = useCallback(async () => {
+    const res = await fetch("/api/category?archived=only");
+    if (res.ok) setArchived(await res.json());
+  }, []);
+  useEffect(() => { void loadArchived(); }, [loadArchived]);
 
   const loadGroups = useCallback(async () => {
     const res = await fetch("/api/category-groups");
@@ -140,10 +151,21 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
     const res = await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, direction }) });
     if (!res.ok) { flashError(c.id, (await res.json().catch(() => ({}))).error ?? "Failed"); await reload(); }
   }
+  /** Deleting goes through the dialog: move, uncategorize or archive when transactions use it. */
   async function remove(c: ManagedCategory) {
-    const res = await fetch(`/api/category?id=${encodeURIComponent(c.id)}`, { method: "DELETE" });
-    if (!res.ok) flashError(c.id, (await res.json().catch(() => ({}))).error ?? "Failed to delete");
-    else await reload();
+    setNotice("");
+    setRemoving(c);
+  }
+  async function removed(summary: string) {
+    setRemoving(null);
+    setNotice(summary);
+    await Promise.all([reload(), loadGroups(), loadArchived()]);
+  }
+  async function restore(c: ManagedCategory) {
+    const res = await fetch("/api/category/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, action: "restore" }) });
+    if (!res.ok) { setNotice(t((await res.json().catch(() => ({}))).error ?? "Failed")); return; }
+    setNotice(t("“{name}” restored.", { name: c.name }));
+    await Promise.all([reload(), loadArchived()]);
   }
 
   const SCOPES: { id: CategoryScope; label: string; on: string }[] = [
@@ -303,6 +325,7 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
             }
             onSave={(name) => rename(c, name)}
             onDelete={() => remove(c)}
+            deleteOpensDialog
             deleteError={rowErrors[c.id]}
           />
         ))}
@@ -317,6 +340,40 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
         {scopeSwitch(newScope, setNewScope, t("New category for:"))}
       </div>
       <AddRow onAdd={add} placeholder={t("New category…")} />
+
+      {/* Archived: kept on old transactions and in reports, hidden everywhere a category is picked */}
+      {archived.length > 0 && (
+        <section className="pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onClick={() => setShowArchived((v) => !v)} aria-expanded={showArchived}
+            className="text-sm font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+            {showArchived ? "▾" : "▸"} {t("Archived categories ({n})", { n: archived.length })}
+          </button>
+          {showArchived && (
+            <ul className="mt-2 divide-y divide-slate-50 dark:divide-slate-800">
+              {archived.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 py-2 px-3">
+                  <span className="flex-1 min-w-0 text-sm text-slate-500 dark:text-slate-400 truncate">{c.name}</span>
+                  <button type="button" onClick={() => void restore(c)}
+                    className="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    {t("Restore")}
+                  </button>
+                  <button type="button" onClick={() => void remove(c)} title={t("Delete")} aria-label={t("Delete {name}", { name: c.name })}
+                    className="px-2.5 py-1 text-xs font-medium rounded-lg text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30">
+                    {t("Delete")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {notice && <p role="status" className="text-sm text-emerald-800 dark:text-emerald-300">{notice}</p>}
+
+      {removing && (
+        <CategoryRemoveDialog category={removing} onClose={() => setRemoving(null)} onDone={(s) => void removed(s)}
+          categories={categories.filter((c) => !hideNames.includes(c.name))} />
+      )}
     </div>
   );
 }

@@ -24,7 +24,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Invalid direction" }, { status: 400 });
 
   // Category / type must belong to this user
-  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId, direction ?? existing.direction);
+  const ownershipError = await checkCategoryAndType(session.user.id, categoryId, typeId, direction ?? existing.direction, existing.categoryId);
   if (ownershipError) return ownershipError;
 
   // Part of it allocated to a debt: the transaction can't become smaller than that part

@@ -49,7 +49,8 @@ export async function GET(request: NextRequest) {
     spending.map((s) => [s.categoryId, Number(s._sum.amount ?? 0)])
   );
 
-  const result = categories.map((cat) => {
+  // Archived categories only show up for months they have a budget or spending in (history)
+  const result = categories.filter((cat) => !cat.archivedAt || budgetMap[cat.id] || spendMap[cat.id]).map((cat) => {
     const budget = budgetMap[cat.id];
     const spent = spendMap[cat.id] ?? 0;
     const limit = budget ? Number(budget.amount) : null;
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
     return {
       categoryId: cat.id,
       categoryName: cat.name,
+      archived: !!cat.archivedAt,
       groupId: cat.group?.id ?? null,
       groupName: cat.group?.name ?? null,
       groupColor: cat.group?.color ?? null,

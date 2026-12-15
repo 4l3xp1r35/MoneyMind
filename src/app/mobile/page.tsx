@@ -182,8 +182,30 @@ export default function MobilePage() {
     return () => clearTimeout(id);
   }, [search]);
   const swipe = useMonthSwipe(month, changeMonth);
+  // Bulk categorization: pick rows (or everything in the current view), then a category
+  const [selecting, setSelecting]       = useState(false);
+  const [picked, setPicked]             = useState<Set<string>>(new Set());
+  const [allMatching, setAllMatching]   = useState(false);
+  const [bulkSheet, setBulkSheet]       = useState(false);
+  const [bulkBusy, setBulkBusy]         = useState(false);
+
+  function stopSelecting() {
+    setSelecting(false);
+    setPicked(new Set());
+    setAllMatching(false);
+    setBulkSheet(false);
+  }
+
+  // A new search is a new view: "everything in this view" meant the old one
+  useEffect(() => { setAllMatching(false); }, [query]);
+
+  function togglePick(id: string) {
+    setAllMatching(false);
+    setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
 
   function chooseWallet(id: string) {
+    stopSelecting();
     setWalletFilter(id);
     setAccountSheet(false);
     setDeleteId(null);
@@ -259,6 +281,7 @@ export default function MobilePage() {
   }
 
   function changeMonth(m: string) {
+    stopSelecting();
     setDeleteId(null);
     setMonth(m);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -303,6 +326,54 @@ export default function MobilePage() {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     setNotice({ text, action });
     noticeTimer.current = ms === null ? null : setTimeout(() => setNotice(null), ms);
+  }
+
+  /** The list's current scope as filter params, for "everything in this view". */
+  const viewQuery = () => {
+    const q = new URLSearchParams(query ? { search: query } : { month });
+    if (walletFilter) q.set("walletId", walletFilter);
+    return q.toString();
+  };
+
+  async function applyBulkCategory(cat: Category) {
+    setBulkBusy(true);
+    try {
+      const res = await fetch("/api/transactions/bulk-category", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(allMatching
+          ? { categoryId: cat.id, scope: "filtered", query: viewQuery() }
+          : { categoryId: cat.id, ids: [...picked] }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { showNotice(t(d.error ?? "Couldn't change the category"), undefined, 6000); return; }
+      stopSelecting();
+      load();
+      const previous: { id: string; categoryId: string }[] = d.previous ?? [];
+      const skipped = (d.skippedTransfers ?? 0) + (d.skippedDirection ?? 0);
+      const text = t(d.updated === 1 ? "{n} transaction moved to {category}" : "{n} transactions moved to {category}", { n: d.updated, category: cat.name })
+        + (skipped ? ` · ${t("{n} skipped (transfers or a different direction)", { n: skipped })}` : "");
+      showNotice(text, previous.length ? { label: t("Undo"), run: () => void undoBulk(previous) } : undefined, 10_000);
+    } catch {
+      showNotice(t("Couldn't change the category"), undefined, 6000);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function undoBulk(previous: { id: string; categoryId: string }[]) {
+    setNotice(null);
+    try {
+      const res = await fetch("/api/transactions/bulk-category", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restore: previous }),
+      });
+      if (!res.ok) throw new Error();
+      load();
+    } catch {
+      showNotice(t("Couldn't undo the change"), undefined, 6000);
+    }
   }
 
   /** Confirms a save in words (amount, category, and the day when it is outside this month) and shows the row. */
@@ -564,6 +635,8 @@ export default function MobilePage() {
           {[
             { label: t("Search"), pressed: searchOpen, onClick: () => { if (searchOpen) { setSearch(""); setQuery(""); } setSearchOpen((v) => !v); },
               icon: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></> },
+            { label: t("Select transactions"), pressed: selecting, onClick: () => (selecting ? stopSelecting() : setSelecting(true)),
+              icon: <><polyline points="3 6 5 8 9 4" /><polyline points="3 14 5 16 9 12" /><line x1="13" y1="6" x2="21" y2="6" /><line x1="13" y1="14" x2="21" y2="14" /></> },
             { label: t("Manage categories"), dialog: true, onClick: () => setCatSheet(true),
               icon: <><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></> },
           ].map((b) => (
@@ -632,6 +705,24 @@ export default function MobilePage() {
 
       {/* ── Transaction List ── */}
       <div className="flex-1 px-4 pt-2">
+        {selecting && (
+          <div className="sticky z-20 -mx-4 mb-2 px-4 py-2 flex items-center gap-2 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800"
+            style={{ top: "env(safe-area-inset-top)" }}>
+            <p role="status" className="flex-1 min-w-0 text-[15px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {(() => { const n = allMatching ? resultCount : picked.size; return n === 0 ? t("Tap transactions to select") : t(n === 1 ? "{n} transaction selected" : "{n} transactions selected", { n }); })()}
+            </p>
+            {resultCount > 0 && (
+              <button type="button" onClick={() => { if (allMatching) { setAllMatching(false); setPicked(new Set()); } else setAllMatching(true); }}
+                className="shrink-0 min-h-11 px-3 rounded-xl text-[15px] font-semibold text-brand dark:text-brand-lit active:bg-slate-200/70 dark:active:bg-slate-800">
+                {allMatching ? t("Deselect all") : t("Select all {n}", { n: resultCount })}
+              </button>
+            )}
+            <button type="button" onClick={stopSelecting}
+              className="shrink-0 min-h-11 px-3 rounded-xl text-[15px] font-semibold text-slate-600 dark:text-slate-300 active:bg-slate-200/70 dark:active:bg-slate-800">
+              {t("Cancel")}
+            </button>
+          </div>
+        )}
         {outbox.length > 0 && !query && (
           <section aria-labelledby="outbox-title" className="mb-5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 px-4 py-3">
             <h2 id="outbox-title" className="text-sm font-semibold text-amber-900 dark:text-amber-200">
@@ -723,25 +814,28 @@ export default function MobilePage() {
                     })();
                     return (
                       <li key={tx.id} className={highlightId === tx.id ? "mm-row-in" : undefined}>
-                        <SwipeRow open={swipeId === tx.id} removes={!tx.isTransfer} onOpenChange={(o) => setSwipeId(o ? tx.id : swipeId === tx.id ? null : swipeId)}
-                          actionLabel={t("Delete")} actionAria={t("Delete “{name}”", { name })}
-                          onAction={(viaKeyboard) => {
-                            setSwipeId(null);
-                            setDeleteError("");
-                            // Plain entries go at once (with Undo); transfers, which can't be undone, ask first
-                            if (tx.isTransfer) setDeleteId(tx.id);
-                            else { setDeleteId(tx.id); void handleDelete(tx.id, viaKeyboard); }
-                          }}>
+                        {(() => {
+                          const isPicked = allMatching ? !tx.isTransfer : picked.has(tx.id);
+                          const row = (
                           <button type="button" id={`tx-${tx.id}`}
+                            aria-pressed={selecting ? isPicked : undefined}
+                            disabled={selecting && !!tx.isTransfer}
                             className={`w-full flex items-center gap-3 pl-4 text-left active:bg-slate-200/50 dark:active:bg-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand transition-shadow duration-500 motion-reduce:transition-none ${highlightId === tx.id ? "shadow-[inset_0_0_0_2px_var(--color-brand)]" : ""}`}
                             onClick={() => {
+                              if (selecting) { togglePick(tx.id); return; }
                               if (deleteId === tx.id) setDeleteId(null);
                               else if (tx.isTransfer) { if (tx.transferId) setTransferId(tx.transferId); }
                               else setSheet({ type: "edit", tx });
                             }}>
-                            <span aria-hidden className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                            {selecting && !tx.isTransfer ? (
+                              <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border-2 ${isPicked ? "bg-brand border-brand text-white" : "border-slate-300 dark:border-slate-600"}`}>
+                                {isPicked && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}
+                              </span>
+                            ) : (
+                            <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 ${selecting ? "opacity-40" : ""}`}>
                               <CategoryGlyph name={tx.category.name} transfer={!!tx.isTransfer} />
                             </span>
+                            )}
                             {/* Text and amount share the hairline, inset past the icon */}
                             <span className={`flex-1 min-w-0 flex items-center gap-3 pr-4 py-2 min-h-[52px] ${i > 0 ? "border-t border-slate-200/80 dark:border-slate-800/80" : ""}`}>
                               <span className="flex-1 min-w-0">
@@ -758,7 +852,21 @@ export default function MobilePage() {
                               </span>
                             </span>
                           </button>
+                          );
+                          return selecting ? row : (
+                        <SwipeRow open={swipeId === tx.id} removes={!tx.isTransfer} onOpenChange={(o) => setSwipeId(o ? tx.id : swipeId === tx.id ? null : swipeId)}
+                          actionLabel={t("Delete")} actionAria={t("Delete “{name}”", { name })}
+                          onAction={(viaKeyboard) => {
+                            setSwipeId(null);
+                            setDeleteError("");
+                            // Plain entries go at once (with Undo); transfers, which can't be undone, ask first
+                            if (tx.isTransfer) setDeleteId(tx.id);
+                            else { setDeleteId(tx.id); void handleDelete(tx.id, viaKeyboard); }
+                          }}>
+                          {row}
                         </SwipeRow>
+                          );
+                        })()}
 
                         {deleteId === tx.id && deleteError && (
                           <p role="alert" className="px-4 pb-2 text-sm text-red-700 dark:text-red-400">{deleteError}</p>
@@ -814,6 +922,12 @@ export default function MobilePage() {
 
       {/* ── Bottom bar: the switcher, then one quiet split control to log an entry ── */}
       <MobileNav>
+        {selecting ? (
+          <button type="button" onClick={() => setBulkSheet(true)} disabled={bulkBusy || (!allMatching && picked.size === 0)} aria-haspopup="dialog"
+            className="flex-1 h-12 rounded-xl bg-brand text-white text-[16px] font-semibold active:opacity-90 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            {bulkBusy ? t("Applying…") : t("Change category")}
+          </button>
+        ) : (
         <div role="group" aria-label={t("Add")} className="flex-1 flex h-12 rounded-xl bg-white dark:bg-slate-900 overflow-hidden">
           {([
             { dir: "EXPENSE" as const, label: t("Expense"), aria: t("Add Expense"), tone: "bg-red-600", path: "M6 12h12" },
@@ -828,7 +942,33 @@ export default function MobilePage() {
             </button>
           ))}
         </div>
+        )}
       </MobileNav>
+
+      {/* ── Bulk: pick the new category ── */}
+      {bulkSheet && (() => {
+        const dirs = new Set(transactions.filter((x) => picked.has(x.id)).map((x) => x.direction));
+        const options = categories
+          .filter((c) => allMatching || c.direction === "BOTH" || [...dirs].every((d) => d === c.direction))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return (
+          <Sheet onClose={() => setBulkSheet(false)} title={t("Change category to")}>
+            <ul className="-mx-4">
+              {options.map((c) => (
+                <li key={c.id}>
+                  <button type="button" disabled={bulkBusy} onClick={() => { setBulkSheet(false); void applyBulkCategory(c); }}
+                    className="w-full flex items-center gap-3 px-4 min-h-12 text-left text-base text-slate-900 dark:text-slate-100 active:bg-slate-100 dark:active:bg-slate-800 disabled:opacity-50">
+                    <span aria-hidden className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-slate-200/70 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                      <CategoryGlyph name={c.name} />
+                    </span>
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Sheet>
+        );
+      })()}
 
       {catSheet && (
         <CategoryManagerSheet categories={categories} onChange={(list) => setCategories(list as Category[])} onClose={() => setCatSheet(false)} />

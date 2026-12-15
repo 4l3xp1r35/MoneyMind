@@ -183,6 +183,9 @@ export default function TransactionsPage() {
         <TransactionList
           transactions={data?.transactions ?? []}
           loading={loading}
+          categories={categories}
+          total={data?.total ?? 0}
+          filterQuery={filterParams().toString()}
           onEdit={openEdit}
           onDeleted={fetchTransactions}
         />

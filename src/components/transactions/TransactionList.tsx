@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TransactionFormData } from "./TransactionModal";
 import { TransferModal } from "./TransferEditor";
 
@@ -27,9 +27,27 @@ export interface Transaction {
   _count?: { attachments: number };
 }
 
+interface CategoryOption {
+  id: string;
+  name: string;
+  direction: "INCOME" | "EXPENSE" | "BOTH";
+}
+
+interface BulkResult {
+  updated: number;
+  categoryName: string;
+  skipped: number;
+  previous: { id: string; categoryId: string }[];
+}
+
 interface Props {
   transactions: Transaction[];
   loading: boolean;
+  /** For the bulk "change category" action */
+  categories?: CategoryOption[];
+  /** Rows matching the current filters (all pages) and their query, for "select all matching" */
+  total?: number;
+  filterQuery?: string;
   onEdit: (form: TransactionFormData) => void;
   onDeleted: () => void;
 }
@@ -42,7 +60,7 @@ function formatDate(iso: string) {
   });
 }
 
-export default function TransactionList({ transactions, loading, onEdit, onDeleted }: Props) {
+export default function TransactionList({ transactions, loading, categories = [], total = 0, filterQuery = "", onEdit, onDeleted }: Props) {
   const { t } = useI18n();
   const [selected,   setSelected]   = useState<Set<string>>(new Set());
   const [confirmId,  setConfirmId]  = useState<string | null>(null);
@@ -51,13 +69,35 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
   const [bulkBusy,   setBulkBusy]   = useState(false);
   const [linking,    setLinking]    = useState(false);
   const [transferId, setTransferId] = useState<string | null>(null); // transfer open for view/edit
+  const [allMatching, setAllMatching] = useState(false); // every row matching the filters, not just the checked ones
+  const [bulkCat,    setBulkCat]    = useState("");
+  const [catBusy,    setCatBusy]    = useState(false);
+  const [lastBulk,   setLastBulk]   = useState<BulkResult | null>(null); // for undo
+  const [undoing,    setUndoing]    = useState(false);
+
+  // New filters: "all matching" meant the old ones
+  useEffect(() => { setAllMatching(false); }, [filterQuery]);
+
+  // The undo offer fades after a while
+  useEffect(() => {
+    if (!lastBulk) return;
+    const id = setTimeout(() => setLastBulk(null), 30000);
+    return () => clearTimeout(id);
+  }, [lastBulk]);
 
   const allIds    = transactions.map((t) => t.id);
   const hasTypes = transactions.some((tx) => tx.type);
   const allChecked = allIds.length > 0 && allIds.every((id) => selected.has(id));
   const someChecked = !allChecked && allIds.some((id) => selected.has(id));
 
+  function clearSelection() {
+    setSelected(new Set());
+    setAllMatching(false);
+    setBulkDel(false);
+  }
+
   function toggleOne(id: string) {
+    setAllMatching(false);
     setSelected((prev) => {
       const next = new Set(prev);
       next.has(id) ? next.delete(id) : next.add(id);
@@ -68,6 +108,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
 
   function toggleAll() {
     setSelected(allChecked ? new Set() : new Set(allIds));
+    setAllMatching(false);
     setConfirmId(null);
   }
 
@@ -112,21 +153,114 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
     }
   }
 
+  const selCount = allMatching ? total : selected.size;
+
   async function handleBulkDelete() {
     setBulkBusy(true);
     try {
       await fetch("/api/transactions/bulk-delete", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: [...selected] }),
+        body: JSON.stringify(allMatching
+          ? { scope: "filtered", query: filterQuery, confirm: "DELETE" }
+          : { ids: [...selected] }),
       });
-      setSelected(new Set());
-      setBulkDel(false);
+      clearSelection();
+      setLastBulk(null); // the rows it would restore may be gone
       onDeleted();
     } finally {
       setBulkBusy(false);
     }
   }
+
+  async function handleBulkCategory() {
+    const cat = categories.find((c) => c.id === bulkCat);
+    if (!cat) return;
+    setCatBusy(true);
+    try {
+      const res = await fetch("/api/transactions/bulk-category", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(allMatching
+          ? { categoryId: cat.id, scope: "filtered", query: filterQuery }
+          : { categoryId: cat.id, ids: [...selected] }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        void noticeDialog(t(d.error ?? "Couldn't change the category"));
+        return;
+      }
+      setLastBulk({
+        updated: d.updated,
+        categoryName: cat.name,
+        skipped: (d.skippedTransfers ?? 0) + (d.skippedDirection ?? 0),
+        previous: d.previous ?? [],
+      });
+      clearSelection();
+      setBulkCat("");
+      onDeleted();
+    } finally {
+      setCatBusy(false);
+    }
+  }
+
+  async function handleUndo() {
+    if (!lastBulk?.previous.length) return;
+    setUndoing(true);
+    try {
+      const res = await fetch("/api/transactions/bulk-category", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restore: lastBulk.previous }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        void noticeDialog(t(d.error ?? "Couldn't undo the change"));
+        return;
+      }
+      setLastBulk(null);
+      onDeleted();
+    } finally {
+      setUndoing(false);
+    }
+  }
+
+  // Categories usable by the checked rows (all of them when every matching row is picked: the server skips misfits)
+  const pickDirs = new Set(pick.map((tx) => tx.direction));
+  const bulkCategories = [...categories]
+    .filter((c) => allMatching || c.direction === "BOTH" || [...pickDirs].every((d) => d === c.direction))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const undoBar = lastBulk && (
+    <div role="status" className="flex items-center justify-between gap-3 mb-3 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-sm">
+      <span className="text-emerald-900 dark:text-emerald-200 text-xs">
+        {t(lastBulk.updated === 1 ? "{n} transaction moved to {category}" : "{n} transactions moved to {category}", { n: lastBulk.updated, category: lastBulk.categoryName })}
+        {lastBulk.skipped > 0 && (
+          <span className="text-emerald-800/80 dark:text-emerald-300/80">
+            {" · "}{t("{n} skipped (transfers or a different direction)", { n: lastBulk.skipped })}
+          </span>
+        )}
+      </span>
+      <div className="flex items-center gap-2 shrink-0">
+        {lastBulk.previous.length > 0 && (
+          <button
+            onClick={handleUndo}
+            disabled={undoing}
+            className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50 transition-colors"
+          >
+            {undoing ? t("Undoing…") : t("Undo")}
+          </button>
+        )}
+        <button
+          onClick={() => setLastBulk(null)}
+          aria-label={t("Close")}
+          className="p-1 rounded-md text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -140,29 +274,55 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
 
   if (transactions.length === 0) {
     return (
+      <>
+      {undoBar}
       <div className="py-16 text-center">
         <p className="text-sm text-slate-500 dark:text-slate-400">{t("No transactions found")}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t("Try changing the filters or add a new one")}</p>
       </div>
+      </>
     );
   }
 
   return (
     <>
+      {undoBar}
+
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex items-center justify-between mb-3 px-3 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-sm">
+        <div className="mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-sm">
           <span className="text-slate-300 text-xs font-medium">
-            {t(selected.size === 1 ? "{n} transaction selected" : "{n} transactions selected", { n: selected.size })}
+            {t(selCount === 1 ? "{n} transaction selected" : "{n} transactions selected", { n: selCount })}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setSelected(new Set())}
+              onClick={clearSelection}
               className="text-xs text-slate-500 dark:text-slate-400 hover:text-white transition-colors"
             >
               {t("Deselect all")}
             </button>
-            {linkProblem !== null && !bulkDel && (
+            {!bulkDel && bulkCategories.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label={t("Change category to")}
+                  value={bulkCat}
+                  onChange={(e) => setBulkCat(e.target.value)}
+                  className="max-w-44 px-2 py-1 text-xs rounded-lg bg-slate-700 dark:bg-slate-600 border border-slate-600 dark:border-slate-500 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                >
+                  <option value="">{t("Change category to…")}</option>
+                  {bulkCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <button
+                  onClick={handleBulkCategory}
+                  disabled={!bulkCat || catBusy}
+                  className="px-3 py-1 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {catBusy ? t("Applying…") : t("Apply to {n}", { n: selCount })}
+                </button>
+              </div>
+            )}
+            {linkProblem !== null && !bulkDel && !allMatching && (
               <button
                 onClick={handleLink}
                 disabled={linking || linkProblem !== ""}
@@ -174,7 +334,7 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
             )}
             {bulkDel ? (
               <>
-                <span className="text-xs text-slate-300">{t("Delete")}{" "}{selected.size}?</span>
+                <span className="text-xs text-slate-300">{t("Delete")}{" "}{selCount}?</span>
                 <button
                   onClick={handleBulkDelete}
                   disabled={bulkBusy}
@@ -201,6 +361,26 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
               </button>
             )}
           </div>
+        </div>
+        {allChecked && total > transactions.length && (
+          <p className="mt-1.5 text-xs text-center text-slate-600 dark:text-slate-400">
+            {allMatching ? (
+              <>
+                {t("All {n} transactions matching the filters are selected.", { n: total })}{" "}
+                <button onClick={() => setAllMatching(false)} className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+                  {t("Only this page")}
+                </button>
+              </>
+            ) : (
+              <>
+                {t("The {n} transactions on this page are selected.", { n: transactions.length })}{" "}
+                <button onClick={() => setAllMatching(true)} className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+                  {t("Select all {n} matching the filters", { n: total })}
+                </button>
+              </>
+            )}
+          </p>
+        )}
         </div>
       )}
 

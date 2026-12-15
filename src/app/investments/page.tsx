@@ -11,6 +11,7 @@ import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
 import BarAction from "@/components/mobile/BarAction";
 import MoreMenu from "@/components/MoreMenu";
+import LoadError from "@/components/ui/LoadError";
 type AssetClass = "CRYPTO" | "STOCK" | "ETF" | "BOND" | "COMMODITY" | "CASH" | "OTHER";
 
 interface Holding {
@@ -403,15 +404,19 @@ export default function InvestmentsPage() {
 
   const fetchHoldings = useCallback(async () => {
     const res = await fetch("/api/holdings");
-    if (res.ok) return (await res.json()) as Holding[];
-    return [];
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as Holding[];
   }, []);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     try {
       const hs = await fetchHoldings();
       setHoldings(hs);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -546,7 +551,9 @@ export default function InvestmentsPage() {
 
         {tab === "trades" && <div className="mm-page"><TradesTab /></div>}
 
-        {tab === "portfolio" && rows.length === 0 ? (
+        {tab === "portfolio" && failed && rows.length === 0 ? (
+          <LoadError title={t("Couldn't load your holdings")} onRetry={() => void load()} />
+        ) : tab === "portfolio" && rows.length === 0 ? (
           <div className="py-24 text-center">
             <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("No holdings yet")}</p>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">{t("Add your first asset to start tracking your portfolio")}</p>

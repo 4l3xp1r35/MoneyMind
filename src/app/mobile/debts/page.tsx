@@ -14,6 +14,7 @@ import { confirmDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { useDoubleTap } from "@/hooks/useDoubleTap";
 import Icon from "@/components/Icon";
+import LoadError from "@/components/ui/LoadError";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -417,9 +418,16 @@ export default function MobileDebtsPage() {
   const tap = useDoubleTap();
   const selecting = selected.size > 0;
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const res = await fetch("/api/debts");
-    if (res.ok) setDebts(await res.json());
+    try {
+      const res = await fetch("/api/debts");
+      if (!res.ok) throw new Error(String(res.status));
+      setDebts(await res.json());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, []);
   useEffect(() => {
     void load();
@@ -511,7 +519,9 @@ export default function MobileDebtsPage() {
             </button>
           </div>
         )}
-        {debts === null ? (
+        {debts === null && failed ? (
+          <LoadError title={t("Couldn't load your debts")} onRetry={() => void load()} />
+        ) : debts === null ? (
           <div className="space-y-2">{Array.from({ length: 3 }).map((_, k) => <div key={k} className="h-20 rounded-2xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : debts.length === 0 ? (
           <div className="text-center py-16">

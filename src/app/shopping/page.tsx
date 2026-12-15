@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/money";
 import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import InlineName from "@/components/shopping/InlineName";
 import Icon from "@/components/Icon";
+import LoadError from "@/components/ui/LoadError";
 const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
@@ -286,7 +287,7 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
 
 export default function ListsPage() {
   const { t } = useI18n();
-  const { lists, create, rename, remove, removeMany, reload } = useShoppingLists();
+  const { lists, failed, create, rename, remove, removeMany, reload } = useShoppingLists();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -348,7 +349,9 @@ export default function ListsPage() {
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
       </div>
 
-      {lists === null ? (
+      {lists === null && failed ? (
+        <LoadError title={t("Couldn't load your lists")} onRetry={() => void reload()} />
+      ) : lists === null ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p>
       ) : lists.length === 0 ? (
         <div className={`${cardCls} p-8 max-w-xl mx-auto text-center space-y-4`}>

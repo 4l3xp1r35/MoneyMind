@@ -17,6 +17,11 @@ const trendIcons = {
   down: <polyline points="6 9 12 15 18 9" />,
 };
 
+/** Lets a long figure wrap only between digit groups ("€185,000,|000.55"), never inside one. */
+function breakable(value: string) {
+  return value.split(/(?<=[,.\u00a0\u202f ])(?=\d{3}(?:\D|$))/).map((part, i) => <span key={i}>{i > 0 && <wbr />}{part}</span>);
+}
+
 export default function Figure({ label, value, note, trend, tone = "neutral" }: {
   label: string;
   value: string;
@@ -28,7 +33,7 @@ export default function Figure({ label, value, note, trend, tone = "neutral" }: 
     <div className="@container px-5 first:pl-0 lg:[&:nth-child(3)]:pl-5 [&:nth-child(3)]:pl-0 py-1 min-w-0">
       <p className="text-sm text-slate-600 dark:text-slate-400 truncate">{label}</p>
       {/* Sized to its column, never cut: an amount with its last digits hidden would read as a different amount */}
-      <p className={`mt-1.5 text-[clamp(1rem,11cqi,1.5rem)] leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] ${valueTone[tone]}`}>{value}</p>
+      <p className={`mt-1.5 text-[clamp(1rem,11cqi,1.5rem)] leading-tight font-semibold tracking-tight tabular-nums ${valueTone[tone]}`}>{breakable(value)}</p>
       {note && (
         <div className="mt-1 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
           {trend && (

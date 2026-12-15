@@ -8,6 +8,7 @@ import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
 import BarAction from "@/components/mobile/BarAction";
 import MoreMenu from "@/components/MoreMenu";
+import LoadError from "@/components/ui/LoadError";
 interface Goal {
   id: string;
   name: string;
@@ -170,10 +171,18 @@ export default function GoalsPage() {
   const [modal,   setModal]   = useState(false);
   const [editing, setEditing] = useState<Goal | null>(null);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const res = await fetch("/api/goals");
-    if (res.ok) setGoals(await res.json());
-    setLoading(false);
+    try {
+      const res = await fetch("/api/goals");
+      if (!res.ok) throw new Error(String(res.status));
+      setGoals(await res.json());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -231,6 +240,8 @@ export default function GoalsPage() {
         <div className="max-w-2xl space-y-3">
           {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />)}
         </div>
+      ) : failed ? (
+        <LoadError title={t("Couldn't load your goals")} onRetry={() => { setLoading(true); void load(); }} />
       ) : goals.length === 0 ? (
         <div className="py-24 text-center">
           <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("No goals yet")}</p>

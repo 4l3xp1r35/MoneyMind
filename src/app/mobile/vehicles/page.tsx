@@ -22,6 +22,7 @@ import {
 
 import { confirmDialog } from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
+import LoadError from "@/components/ui/LoadError";
 const ENERGY_ORDER = Object.keys(ENERGY_META) as Energy[];
 
 interface Posted { month: string; transactionId: string; amount: number; categoryId: string; walletId: string | null; occurredAt: string }
@@ -395,9 +396,19 @@ export default function MobileVehiclesPage() {
   const active = vehicles?.find((v) => v.id === activeId) ?? null;
   const meta = active ? ENERGY_META[active.energy] : null;
 
+  const [failed, setFailed] = useState(false);
   const loadVehicles = useCallback(async () => {
-    const res = await fetch("/api/vehicles");
-    const list: Vehicle[] = res.ok ? await res.json() : [];
+    let list: Vehicle[];
+    try {
+      const res = await fetch("/api/vehicles");
+      if (!res.ok) throw new Error(String(res.status));
+      list = await res.json();
+      setFailed(false);
+    } catch {
+      // Not "no vehicles": keep what was shown and say the load failed
+      setFailed(true);
+      return;
+    }
     setVehicles(list);
     // Keep the open vehicle; otherwise the one in the address; none → the list of vehicles
     setActiveId((cur) => {
@@ -576,7 +587,9 @@ export default function MobileVehiclesPage() {
           {sorted.length > 0 && <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{t(sorted.length === 1 ? "{n} vehicle" : "{n} vehicles", { n: sorted.length })}</p>}
         </div>
         <div className="flex-1 px-4 pt-2 space-y-5">
-          {vehicles === null ? (
+          {vehicles === null && failed ? (
+            <LoadError title={t("Couldn't load your vehicles")} onRetry={() => void loadVehicles()} />
+          ) : vehicles === null ? (
             Array.from({ length: 2 }).map((_, k) => <div key={k} className="h-14 rounded-lg bg-slate-200/60 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />)
           ) : sorted.length === 0 ? (
             <div className="text-center py-16 space-y-2">

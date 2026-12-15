@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/money";
 import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import InlineName from "@/components/shopping/InlineName";
 import Icon from "@/components/Icon";
+import LoadError from "@/components/ui/LoadError";
 const eur = (n: number) => formatMoney(n);
 
 const listFromUrl = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("list"));
@@ -294,7 +295,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
 
 export default function MobileListsPage() {
   const { t } = useI18n();
-  const { lists, create, rename, remove, removeMany, reload } = useShoppingLists();
+  const { lists, failed, create, rename, remove, removeMany, reload } = useShoppingLists();
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "new" | ShoppingList>(null);
   const [selecting, setSelecting] = useState(false);
@@ -418,7 +419,9 @@ export default function MobileListsPage() {
       </div>
 
       <div className="flex-1 px-4 pt-4">
-        {lists === null ? (
+        {lists === null && failed ? (
+          <LoadError title={t("Couldn't load your lists")} onRetry={() => void reload()} />
+        ) : lists === null ? (
           <div className="space-y-2">{Array.from({ length: 4 }).map((_, k) => <div key={k} className="h-16 rounded-xl bg-slate-200/60 dark:bg-slate-800 animate-pulse" />)}</div>
         ) : lists.length === 0 ? (
           <div className="text-center py-16">

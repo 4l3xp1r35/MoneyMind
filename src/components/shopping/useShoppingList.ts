@@ -9,10 +9,17 @@ const errOf = (data: unknown) => (data as { error?: string }).error ?? "Unknown 
 /** The user's lists (shared by the desktop page and the mobile screen). */
 export function useShoppingLists() {
   const [lists, setLists] = useState<ShoppingList[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/shopping/lists");
-    if (res.ok) setLists(await res.json());
+    try {
+      const res = await fetch("/api/shopping/lists");
+      if (!res.ok) throw new Error(String(res.status));
+      setLists(await res.json());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -49,7 +56,7 @@ export function useShoppingLists() {
     return failed;
   }
 
-  return { lists, create, rename, remove, removeMany, reload: load };
+  return { lists, failed, create, rename, remove, removeMany, reload: load };
 }
 
 /** Items of one list. `onChange` runs after every change, so list counters can refresh. */

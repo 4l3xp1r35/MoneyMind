@@ -150,8 +150,8 @@ export default function BudgetPie({ items, onEditCategory }: { items: PieBudgetI
           {/* Inside the hole: long amounts step down a size so they never cross the ring */}
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
             <p className="max-w-[7.5rem] truncate text-xs text-slate-500 dark:text-slate-400">{current ? current.name : t("Budget")}</p>
-            <p className={`font-semibold text-slate-800 dark:text-slate-100 tabular-nums ${fmt(totalLimit).length > 12 ? "text-sm" : fmt(totalLimit).length > 9 ? "text-lg" : "text-2xl"}`}>{fmt(totalLimit)}</p>
-            <p className={`tabular-nums ${fmt(totalSpent).length > 9 ? "text-[11px]" : "text-sm"} ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-600 dark:text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
+            <p className={`font-semibold text-slate-800 dark:text-slate-100 tabular-nums ${fmt(totalLimit).length > 12 ? "text-xs" : fmt(totalLimit).length > 8 ? "text-sm sm:text-lg" : "text-2xl"}`}>{fmt(totalLimit)}</p>
+            <p className={`tabular-nums ${fmt(totalSpent).length > 8 ? "text-[10px] sm:text-xs" : "text-sm"} ${totalLimit && totalSpent > totalLimit ? "text-red-700 dark:text-red-400 font-semibold" : "text-slate-600 dark:text-slate-400"}`}>{t("Spent")} {fmt(totalSpent)}</p>
           </div>
         </div>
 

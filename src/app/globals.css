@@ -247,7 +247,7 @@ body {
 .mobile-shell table.m-cards td.m-actions:empty { display: none; }
 .mobile-shell table.m-cards td.m-hide { display: none; }
 /* A value that ends the row (an amount): right-aligned beside the title */
-.mobile-shell table.m-cards td.m-end { text-align: right !important; align-self: center; }
+.mobile-shell table.m-cards td.m-end { text-align: right !important; align-self: center; white-space: nowrap; }
 /* Row menu (⋯) pinned top-right instead of taking its own line */
 .mobile-shell table.m-cards td.m-corner { position: absolute; top: 0.5rem; right: -0.5rem; margin: 0; grid-column: auto; }
 .mobile-shell table.m-cards tbody > tr:has(> td.m-corner) { padding-right: 2.75rem; }

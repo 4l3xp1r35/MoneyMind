@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isDebtRole, parseDebtAmount, roleFor } from "@/lib/debts";
+import { isDebtRole, isLinkPurpose, parseDebtAmount, roleFor, roleForPurpose, type DebtRole, type LinkPurpose } from "@/lib/debts";
 
 async function ownedDebt(id: string, userId: string) {
   return prisma.debt.findFirst({ where: { id, userId } });
@@ -46,9 +46,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 /**
- * Body: { transactionIds: string[], role?: "INCREASE" | "DECREASE", amounts?: { [transactionId]: number | string } }
- * Without role, each one gets the default for its direction. `amounts` allocates only part of a transaction
- * to the debt (missing/empty = the full amount); the transaction's own amount is never changed.
+ * Body: { transactionIds: string[], purposes: { [transactionId]: LinkPurpose }, amounts?: { [transactionId]: number | string } }
+ * Every transaction needs an explicit purpose, so linking never changes the balance on its own:
+ * EVIDENCE links it as proof only, REPLACE makes it replace the debt's starting amount, INCREASE/DECREASE count it.
+ * `amounts` allocates only part of a transaction to the debt (missing/empty = the full amount); the transaction's
+ * own amount is never changed.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -58,32 +60,39 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const debt = await ownedDebt(id, userId);
   if (!debt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const body = (await request.json().catch(() => null)) as { transactionIds?: unknown; role?: unknown; amounts?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { transactionIds?: unknown; purposes?: unknown; amounts?: unknown } | null;
   const ids = Array.isArray(body?.transactionIds) ? [...new Set(body!.transactionIds.filter((x): x is string => typeof x === "string"))].slice(0, 500) : [];
   if (ids.length === 0) return NextResponse.json({ error: "transactionIds required" }, { status: 400 });
-  if (body?.role !== undefined && !isDebtRole(body.role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+  const asMap = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {});
+  const purposes = asMap(body?.purposes), amounts = asMap(body?.amounts);
 
   // Only the user's own, non-transfer transactions
-  const amounts = body?.amounts && typeof body.amounts === "object" && !Array.isArray(body.amounts) ? body.amounts as Record<string, unknown> : {};
-  const txs = await prisma.transaction.findMany({ where: { id: { in: ids }, userId, isTransfer: false }, select: { id: true, direction: true, amount: true } });
+  const txs = await prisma.transaction.findMany({ where: { id: { in: ids }, userId, isTransfer: false }, select: { id: true, amount: true } });
 
-  // Validate every allocation before writing any, so a bad one links nothing
-  const allocations = new Map<string, number | null>();
+  // Validate every link before writing any, so a bad one links nothing
+  const links: { id: string; purpose: LinkPurpose; debtAmount: number | null }[] = [];
   for (const t of txs) {
-    const parsed = parseDebtAmount(Object.hasOwn(amounts, t.id) ? amounts[t.id] : undefined, Number(t.amount));
+    const purpose = Object.hasOwn(purposes, t.id) ? purposes[t.id] : undefined;
+    if (!isLinkPurpose(purpose))
+      return NextResponse.json({ error: "Choose what each transaction does to the debt.", transactionId: t.id }, { status: 400 });
+    if (purpose === "REPLACE" && Number(debt.initialAmount) <= 0)
+      return NextResponse.json({ error: "This debt has no starting amount to replace.", transactionId: t.id }, { status: 400 });
+    // A proof counts for nothing, so it never carries an allocation
+    const parsed = purpose === "EVIDENCE" ? { ok: true as const, value: null }
+      : parseDebtAmount(Object.hasOwn(amounts, t.id) ? amounts[t.id] : undefined, Number(t.amount));
     if (!parsed.ok) return NextResponse.json({ error: parsed.error, transactionId: t.id }, { status: 400 });
-    allocations.set(t.id, parsed.value);
+    links.push({ id: t.id, purpose, debtAmount: parsed.value });
   }
 
-  await prisma.$transaction(txs.map((t) => prisma.transaction.update({
-    where: { id: t.id },
-    data: {
-      debtId: debt.id,
-      debtRole: (body?.role as "INCREASE" | "DECREASE" | undefined) ?? roleFor(debt.kind, t.direction),
-      debtAmount: allocations.get(t.id) ?? null,
-    },
-  })));
-  return NextResponse.json({ linked: txs.length });
+  await prisma.$transaction([
+    ...links.map((l) => prisma.transaction.update({
+      where: { id: l.id },
+      data: { debtId: debt.id, debtRole: roleForPurpose(l.purpose), debtAmount: l.debtAmount },
+    })),
+    // The linked transaction now stands for what was typed by hand as the starting amount
+    ...(links.some((l) => l.purpose === "REPLACE") ? [prisma.debt.update({ where: { id: debt.id }, data: { initialAmount: 0 } })] : []),
+  ]);
+  return NextResponse.json({ linked: links.length });
 }
 
 /** ?transactionId=… unlinks one transaction (it stays in Transactions). */
@@ -97,8 +106,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 }
 
 /**
- * Changes a linked transaction's effect and/or the part of it allocated to the debt.
- * Body: { transactionId, role?, amount? } — amount null/"" = the full transaction amount.
+ * Changes a linked transaction's effect (INCREASE, DECREASE or EVIDENCE = proof only) and/or the part of it
+ * allocated to the debt. Body: { transactionId, role?, amount? } — amount null/"" = the full transaction amount.
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -112,8 +121,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const tx = await prisma.transaction.findFirst({ where: { id: body.transactionId, userId: session.user.id, debtId: id }, select: { id: true, amount: true } });
   if (!tx) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const data: { debtRole?: "INCREASE" | "DECREASE"; debtAmount?: number | null } = {};
-  if (hasRole) data.debtRole = body.role as "INCREASE" | "DECREASE";
+  const data: { debtRole?: DebtRole; debtAmount?: number | null } = {};
+  if (hasRole) data.debtRole = body.role as DebtRole;
   if (hasAmount) {
     const parsed = parseDebtAmount(body.amount, Number(tx.amount));
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });

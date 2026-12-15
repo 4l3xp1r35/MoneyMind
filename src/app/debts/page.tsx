@@ -6,14 +6,15 @@ import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { IconButton } from "@/components/vehicles/shared";
 import TransactionModal, { type TransactionFormData } from "@/components/transactions/TransactionModal";
-import { directionFor, isSettled, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
+import { balanceAfterLink, directionFor, isSettled, nextRole, type CountingRole, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary, type LinkPurpose } from "@/lib/debts";
 import { formatMoney } from "@/lib/money";
 
 import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
 import { noDoubleClickSelect, useDoubleTap } from "@/hooks/useDoubleTap";
 import Icon from "@/components/Icon";
-import DebtAmountInput, { allocationError } from "@/components/debts/DebtAmountInput";
+import DebtAmountInput, { allocationError, typedAmount } from "@/components/debts/DebtAmountInput";
+import LinkPurposePicker from "@/components/debts/LinkPurposePicker";
 interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
 interface Candidate {
@@ -38,6 +39,13 @@ function actionLabels(kind: DebtKind) {
     ? { DECREASE: "I paid", INCREASE: "I borrowed more", decreasedLabel: "Paid", increasedLabel: "Borrowed" }
     : { DECREASE: "I received", INCREASE: "I lent more", decreasedLabel: "Received", increasedLabel: "Lent" };
 }
+
+/** Icon, colours and label of a linked transaction's role in the history */
+const roleIcon = (r: DebtRole) => (r === "DECREASE" ? "↓" : r === "INCREASE" ? "↑" : "📎");
+const roleTone = (r: DebtRole) => r === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40"
+  : r === "INCREASE" ? "bg-amber-50 text-amber-600 dark:bg-amber-950/40" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400";
+const roleLabel = (l: { decreasedLabel: string; increasedLabel: string }, r: DebtRole) =>
+  r === "DECREASE" ? l.decreasedLabel : r === "INCREASE" ? l.increasedLabel : "Proof only";
 
 // ── new debt ────────────────────────────────────────────────────────────────
 
@@ -100,7 +108,7 @@ function NewDebtForm({ onCreated, onCancel }: { onCreated: () => void; onCancel?
 // ── record a movement (creates the transaction) ─────────────────────────────
 
 function EntryForm({ debt, role, categories, wallets, onCategoryCreated, onDone, onCancel }: {
-  debt: DebtSummary; role: DebtRole; categories: Category[]; wallets: Wallet[];
+  debt: DebtSummary; role: CountingRole; categories: Category[]; wallets: Wallet[];
   onCategoryCreated: (c: Category) => void; onDone: () => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
@@ -185,13 +193,19 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [rows, setRows] = useState<Candidate[] | null>(null);
-  const [picked, setPicked] = useState<Map<string, DebtRole>>(new Map());
+  /** Picked transactions and what each one does to the debt — null until the user chooses (never preselected) */
+  const [picked, setPicked] = useState<Map<string, LinkPurpose | null>>(new Map());
   /** Part of each picked transaction that goes to the debt; empty = all of it */
   const [amounts, setAmounts] = useState<Map<string, string>>(new Map());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const labels = actionLabels(debt.kind);
-  const invalid = rows?.some((r) => picked.has(r.id) && allocationError(amounts.get(r.id) ?? "", r.amount)) ?? false;
+  const invalid = rows?.some((r) => picked.get(r.id) !== "EVIDENCE" && picked.has(r.id) && allocationError(amounts.get(r.id) ?? "", r.amount)) ?? false;
+  const undecided = [...picked.values()].some((p) => p === null);
+  /** Part of a candidate that would count toward the debt */
+  const share = (r: Candidate) => { const v = typedAmount(amounts.get(r.id) ?? ""); return v === null || Number.isNaN(v) ? r.amount : v; };
+  const after = !undecided && picked.size > 0 && rows
+    ? balanceAfterLink(debt, rows.filter((r) => picked.has(r.id)).map((r) => ({ purpose: picked.get(r.id)!, amount: share(r) })))
+    : null;
 
   const search = useCallback(async () => {
     const sp = new URLSearchParams({ q, ...(from ? { from } : {}), ...(to ? { to } : {}) });
@@ -204,14 +218,12 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
   async function link() {
     setSaving(true); setError(null);
     try {
-      // Group by role so each request carries one role
-      const byRole = new Map<DebtRole, string[]>();
-      picked.forEach((role, id) => byRole.set(role, [...(byRole.get(role) ?? []), id]));
-      for (const [role, transactionIds] of byRole) {
-        const partial = Object.fromEntries(transactionIds.filter((id) => amounts.get(id)?.trim()).map((id) => [id, amounts.get(id)]));
-        const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, role, amounts: partial }) });
-        if (!res.ok) { setError(t((await res.json().catch(() => ({}))).error ?? "Could not link.")); return; }
-      }
+      // One request: every link is checked before any is written
+      const transactionIds = [...picked.keys()];
+      const purposes = Object.fromEntries(picked);
+      const partial = Object.fromEntries(transactionIds.filter((id) => picked.get(id) !== "EVIDENCE" && amounts.get(id)?.trim()).map((id) => [id, amounts.get(id)]));
+      const res = await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionIds, purposes, amounts: partial }) });
+      if (!res.ok) { setError(t((await res.json().catch(() => ({}))).error ?? "Could not link.")); return; }
       onDone();
     } finally { setSaving(false); }
   }
@@ -239,28 +251,27 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
       ) : (
         <ul className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           {rows.map((r) => {
-            const role = picked.get(r.id);
+            const isPicked = picked.has(r.id);
+            const purpose = picked.get(r.id) ?? null;
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                <input type="checkbox" checked={!!role} className="w-5 h-5 accent-emerald-500 shrink-0"
-                  onChange={(e) => setPicked((m) => { const n = new Map(m); if (e.target.checked) n.set(r.id, r.suggestedRole); else n.delete(r.id); return n; })} />
+                <input type="checkbox" checked={isPicked} aria-label={r.description || r.category} className="w-5 h-5 accent-emerald-500 shrink-0"
+                  onChange={(e) => setPicked((m) => { const n = new Map(m); if (e.target.checked) n.set(r.id, null); else n.delete(r.id); return n; })} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{r.description || r.category}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(r.date)} · {r.category}{r.wallet ? ` · ${r.wallet.icon} ${r.wallet.name}` : ""}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</p>
                 </div>
-                {role && (
-                  <select value={role} onChange={(e) => setPicked((m) => new Map(m).set(r.id, e.target.value as DebtRole))} className="text-xs px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                    <option value="DECREASE">↓ {t(labels.decreasedLabel)}</option>
-                    <option value="INCREASE">↑ {t(labels.increasedLabel)}</option>
-                  </select>
-                )}
                 <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"}`}>
                   {r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}
                 </span>
-                {role && (
-                  <div className="basis-full pl-8 sm:max-w-sm">
-                    <DebtAmountInput id={`ln-amt-${r.id}`} total={r.amount} value={amounts.get(r.id) ?? ""}
-                      onChange={(v) => setAmounts((m) => new Map(m).set(r.id, v))} />
+                {isPicked && (
+                  <div className="basis-full pl-8 grid gap-3 sm:grid-cols-[3fr_2fr] items-start">
+                    <LinkPurposePicker id={`ln-p-${r.id}`} debt={debt} amount={share(r)} value={purpose}
+                      onChange={(p) => setPicked((m) => new Map(m).set(r.id, p))} />
+                    {purpose && purpose !== "EVIDENCE" && (
+                      <DebtAmountInput id={`ln-amt-${r.id}`} total={r.amount} value={amounts.get(r.id) ?? ""}
+                        onChange={(v) => setAmounts((m) => new Map(m).set(r.id, v))} />
+                    )}
                   </div>
                 )}
               </li>
@@ -268,9 +279,15 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
           })}
         </ul>
       )}
+      {after !== null && (
+        <p className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
+          {t("Balance after linking: {before} → {after}", { before: eur(debt.remaining), after: eur(after) })}
+        </p>
+      )}
+      {undecided && <p className="text-sm text-amber-700 dark:text-amber-400">{t("Choose what each transaction does to the debt.")}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex gap-2">
-        <button onClick={() => void link()} disabled={saving || picked.size === 0 || invalid} className={btnCls}>{saving ? t("Saving…") : t("Link {n}", { n: picked.size })}</button>
+        <button onClick={() => void link()} disabled={saving || picked.size === 0 || invalid || undecided} className={btnCls}>{saving ? t("Saving…") : t("Link {n}", { n: picked.size })}</button>
         <button onClick={onCancel} className={ghostCls}>{t("Cancel")}</button>
       </div>
     </div>
@@ -285,7 +302,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
 }) {
   const { t } = useI18n();
   const [entries, setEntries] = useState<DebtEntry[] | null>(null);
-  const [panel, setPanel] = useState<null | DebtRole | "link" | "edit">(null);
+  const [panel, setPanel] = useState<null | CountingRole | "link" | "edit">(null);
   const [editTx, setEditTx] = useState<TransactionFormData | null>(null);
   /** Entry whose debt amount is being changed, and the typed value */
   const [alloc, setAlloc] = useState<{ id: string; value: string; error?: string } | null>(null);
@@ -319,7 +336,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
     await refresh();
   }
   async function flip(e: DebtEntry) {
-    await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, role: e.role === "INCREASE" ? "DECREASE" : "INCREASE" }) });
+    await fetch(`/api/debts/${encodeURIComponent(debt.id)}/link`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionId: e.id, role: nextRole(e.role) }) });
     await refresh();
   }
   async function saveEdit(ev: React.FormEvent) {
@@ -426,19 +443,26 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {entries.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-center gap-3 py-2">
-                    <button onClick={() => void flip(e)} title={t("Click to switch between increases and pays down")}
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-semibold shrink-0 ${e.role === "DECREASE" ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/40" : "bg-amber-50 text-amber-600 dark:bg-amber-950/40"}`}>
-                      {e.role === "DECREASE" ? "↓" : "↑"}
+                    <button onClick={() => void flip(e)} title={t("Click to change: pays down, increases or proof only")}
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center text-base font-semibold shrink-0 ${roleTone(e.role)}`}>
+                      {roleIcon(e.role)}
                     </button>
                     <div className="flex-1 min-w-0">
                       <p className="text-slate-700 dark:text-slate-200 truncate">{e.description || e.category}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t(e.role === "DECREASE" ? labels.decreasedLabel : labels.increasedLabel)} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(e.date)} · {t(roleLabel(labels, e.role))} · {e.category}{e.wallet ? ` · ${e.wallet.icon} ${e.wallet.name}` : ""}</p>
                     </div>
+                    {e.role === "EVIDENCE" ? (
+                      <span className="text-right px-1" title={t("Proof only: doesn't change the balance")}>
+                        <span className="block tabular-nums text-slate-400 dark:text-slate-500 line-through decoration-slate-300 dark:decoration-slate-600">{eur(e.transactionAmount)}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{t("not counted")}</span>
+                      </span>
+                    ) : (
                     <button type="button" onClick={() => setAlloc(alloc?.id === e.id ? null : { id: e.id, value: e.partial ? String(e.amount).replace(".", ",") : "" })}
                       title={t("Change the amount that counts toward the debt")} className="text-right rounded-md px-1 hover:bg-slate-100 dark:hover:bg-slate-800">
                       <span className="block tabular-nums font-semibold text-slate-700 dark:text-slate-200">{e.role === "DECREASE" ? "−" : "+"}{eur(e.amount)}</span>
                       {e.partial && <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">{t("of {total}", { total: eur(e.transactionAmount) })}</span>}
                     </button>
+                    )}
                     <IconButton kind="edit" label={t("Edit transaction")} onClick={() => setEditTx({
                       id: e.id, direction: e.direction, amount: String(e.transactionAmount), categoryId: e.categoryId, typeId: e.typeId ?? "",
                       description: e.description ?? "", occurredAt: e.date.slice(0, 10), recurrence: "", walletId: e.walletId ?? "",

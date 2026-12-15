@@ -51,7 +51,7 @@ interface Transaction {
   /** Other account of a transfer */
   transferPeer?: WalletRef | null;
   debt?: { id: string; name: string } | null;
-  debtRole?: "INCREASE" | "DECREASE" | null;
+  debtRole?: "INCREASE" | "DECREASE" | "EVIDENCE" | null;
   _count?: { attachments: number };
 }
 
@@ -717,7 +717,7 @@ export default function MobilePage() {
                       // (with one account selected the account is obvious and left out)
                       return [
                         tx.category.name,
-                        tx.debt ? (tx.debtRole === "INCREASE" ? t("increases {name}", { name: tx.debt.name }) : t("reduces {name}", { name: tx.debt.name })) : null,
+                        tx.debt ? (tx.debtRole === "INCREASE" ? t("increases {name}", { name: tx.debt.name }) : tx.debtRole === "EVIDENCE" ? t("proof for {name}", { name: tx.debt.name }) : t("reduces {name}", { name: tx.debt.name })) : null,
                         !walletFilter && own && wallets.length > 1 ? own.name : null,
                       ].filter(Boolean).join(" · ");
                     })();

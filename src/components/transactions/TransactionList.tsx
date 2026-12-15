@@ -23,7 +23,7 @@ export interface Transaction {
   transferId?: string | null;
   /** Debt this transaction is linked to, and whether it increases or pays it down */
   debt?: { id: string; name: string } | null;
-  debtRole?: "INCREASE" | "DECREASE" | null;
+  debtRole?: "INCREASE" | "DECREASE" | "EVIDENCE" | null;
   _count?: { attachments: number };
 }
 
@@ -274,9 +274,9 @@ export default function TransactionList({ transactions, loading, onEdit, onDelet
                   <td className="py-3 pr-4">
                     <span className="text-sm text-slate-600 dark:text-slate-400">{tx.category.name}</span>
                     {tx.debt && (
-                      <a href="/debts" title={t(tx.debtRole === "INCREASE" ? "Increases the debt with {name}" : "Pays down the debt with {name}", { name: tx.debt.name })}
+                      <a href="/debts" title={t(tx.debtRole === "INCREASE" ? "Increases the debt with {name}" : tx.debtRole === "EVIDENCE" ? "Proof for the debt with {name}" : "Pays down the debt with {name}", { name: tx.debt.name })}
                         className="ml-2 inline-flex items-center gap-0.5 max-w-36 text-xs text-amber-700 dark:text-amber-300 hover:underline align-middle">
-                        <span>{tx.debtRole === "INCREASE" ? "↑" : "↓"}</span><span className="truncate">{tx.debt.name}</span>
+                        <span>{tx.debtRole === "INCREASE" ? "↑" : tx.debtRole === "EVIDENCE" ? "📎" : "↓"}</span><span className="truncate">{tx.debt.name}</span>
                       </a>
                     )}
                   </td>

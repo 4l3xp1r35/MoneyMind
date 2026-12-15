@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
-import { isDebtKind, type DebtSummary } from "@/lib/debts";
+import { isDebtKind, type DebtRole, type DebtSummary } from "@/lib/debts";
 
 const MAX_DEBTS = 200;
 
@@ -36,7 +36,7 @@ export async function GET() {
   ]);
 
   const out: DebtSummary[] = debts.map((d) => {
-    const total = (role: "INCREASE" | "DECREASE") => {
+    const total = (role: DebtRole) => {
       const full = fullSums.find((s) => s.debtId === d.id && s.debtRole === role);
       const part = partSums.find((s) => s.debtId === d.id && s.debtRole === role);
       return {
@@ -44,14 +44,15 @@ export async function GET() {
         count: (full?._count._all ?? 0) + (part?._count._all ?? 0),
       };
     };
-    const inc = total("INCREASE"), dec = total("DECREASE");
+    // Proofs (EVIDENCE) are listed but never change the balance
+    const inc = total("INCREASE"), dec = total("DECREASE"), proofs = total("EVIDENCE");
     const increased = Math.round(inc.sum * 100) / 100;
     const decreased = Math.round(dec.sum * 100) / 100;
     const initialAmount = Number(d.initialAmount);
     return {
       id: d.id, name: d.name, kind: d.kind, initialAmount, notes: d.notes,
       increased, decreased, remaining: Math.round((initialAmount + increased - decreased) * 100) / 100,
-      entries: inc.count + dec.count,
+      entries: inc.count + dec.count + proofs.count,
       lastActivity: last.find((l) => l.debtId === d.id)?._max.occurredAt?.toISOString() ?? null,
       createdAt: d.createdAt.toISOString(),
     };

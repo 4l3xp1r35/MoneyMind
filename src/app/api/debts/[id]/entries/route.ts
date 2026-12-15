@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
-import { directionFor, isDebtRole } from "@/lib/debts";
+import { directionFor } from "@/lib/debts";
 import { categoryFits } from "@/lib/categories";
 
 /**
@@ -24,7 +24,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!debt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!isDebtRole(body?.role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+  // A new movement always counts: proofs are only for linking transactions that already exist
+  if (body?.role !== "INCREASE" && body?.role !== "DECREASE") return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   const role = body!.role as "INCREASE" | "DECREASE";
   const amount = Number(String(body?.amount ?? "").replace(",", "."));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) return NextResponse.json({ error: "Enter a valid amount." }, { status: 400 });

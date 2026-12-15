@@ -56,10 +56,11 @@ enum DebtKind {
   OWED_TO_ME
 }
 
-/// What a linked transaction does to the debt balance
+/// What a linked transaction does to the debt balance. EVIDENCE: linked as proof only, the balance is unchanged.
 enum DebtRole {
   INCREASE
   DECREASE
+  EVIDENCE
 }
 
 enum TradeDirection {
@@ -671,7 +672,7 @@ model ShoppingItem {
   @@map("shopping_items")
 }
 
-/// A debt with an entity (person, bank, store). Balance = initialAmount + INCREASE − DECREASE of linked transactions.
+/// A debt with an entity (person, bank, store). Balance = initialAmount + INCREASE − DECREASE of linked transactions (EVIDENCE ones don't count).
 model Debt {
   id     String @id @default(cuid())
   userId String

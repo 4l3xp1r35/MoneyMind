@@ -64,7 +64,7 @@ function PlanModal({ initial, groups, onClose, onSave }: {
           <div>
             <label htmlFor="plan-name" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Name")}</label>
             <input id="plan-name" autoFocus value={name} maxLength={PLAN_LIMITS.name} onChange={(e) => setName(e.target.value)}
-              placeholder={t("House, Gym, Indian dish…")} className={input} />
+              placeholder={t("House, Gym, Car…")} className={input} />
           </div>
           {!initial && groups.length > 0 && (
             <div>
@@ -241,7 +241,7 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
         <div className="py-16 text-center max-w-md mx-auto">
           <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">{t("Plan anything as a wheel")}</p>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">
-            {t("A house (insurance, IMI, water, electricity…), the gym, or even a recipe. Each slice is a note, with an amount if you want one. Share it as an image or on WhatsApp.")}
+            {t("A house (insurance, IMI, water, electricity…) or the gym. Each slice is a note, with an amount if you want one. Share it as an image or on WhatsApp.")}
           </p>
           <button onClick={() => setPlanModal("new")} className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg">
             {t("Create your first plan")}

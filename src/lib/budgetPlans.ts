@@ -1,5 +1,5 @@
 /**
- * Budget plans: free-form "wheels" (House: insurance, IMI, water…; Indian dish: rice, peas…).
+ * Budget plans: free-form "wheels" (e.g. House: insurance, IMI, water…).
  * Pure helpers — validation, wheel geometry and the shareable SVG/text — with no app imports,
  * so they run in the browser, in API routes and under `node --test`.
  */

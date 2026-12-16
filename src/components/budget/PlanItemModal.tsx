@@ -54,7 +54,7 @@ export default function PlanItemModal({ initial, onClose, onSave, onDelete }: {
           <div>
             <label htmlFor="plan-item-name" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Name")}</label>
             <input id="plan-item-name" ref={nameRef} value={name} maxLength={PLAN_LIMITS.name} onChange={(e) => setName(e.target.value)}
-              placeholder={t("Insurance, IMI, basmati rice…")} className={input} />
+              placeholder={t("Insurance, IMI, water…")} className={input} />
           </div>
           <div>
             <label htmlFor="plan-item-amount" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Amount (€, optional)")}</label>
@@ -66,7 +66,7 @@ export default function PlanItemModal({ initial, onClose, onSave, onDelete }: {
           <div>
             <label htmlFor="plan-item-note" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{t("Note (optional)")}</label>
             <textarea id="plan-item-note" value={note} maxLength={PLAN_LIMITS.itemNote} rows={2} onChange={(e) => setNote(e.target.value)}
-              placeholder={t("Paid yearly, 200 g, ask for a quote…")} className={`${input} resize-none`} />
+              placeholder={t("Paid yearly, ask for a quote…")} className={`${input} resize-none`} />
           </div>
 
           {error && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{error}</p>}

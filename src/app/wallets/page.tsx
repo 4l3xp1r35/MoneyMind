@@ -291,22 +291,9 @@ export default function WalletsPage() {
                 <p className={`relative mt-4 text-[26px] font-semibold tracking-tight tabular-nums pointer-events-none ${amount < 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
                   {fmt(amount)}
                 </p>
-                {isMain && main && (
-                  <p className="relative text-xs text-slate-600 dark:text-slate-400 tabular-nums pointer-events-none">
-                    {t("Income {income} − taxes {tax} − fixed {fixed} − savings {savings}", {
-                      income: fmt(main.income), tax: fmt(main.tax), fixed: fmt(main.fixed), savings: fmt(main.savings),
-                    })}
-                    {w.balance !== 0 && <> · {t("account balance {amount}", { amount: fmt(w.balance) })}</>}
-                  </p>
-                )}
                 <span className="relative block h-1 mt-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden pointer-events-none">
                   <span className="block h-full rounded-full mm-progress" style={{ width: `${bar * 100}%`, backgroundColor: isMain ? "var(--chart-in)" : w.color }} />
                 </span>
-                {isMain && main && !main.configured && (
-                  <a href="/settings?tab=categories" className="relative z-10 inline-block mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
-                    {t("Mark categories as Tax, Fixed expense or Savings in Settings →")}
-                  </a>
-                )}
               </li>
             );
           })}

@@ -447,8 +447,8 @@ model Budget {
   @@index([userId, month])
 }
 
-/// A free-form budget "wheel" the user plans by hand (e.g. "House": insurance, IMI, water…,
-/// or "Indian dish": basmati rice, carrots, chickpeas…). Independent from the monthly
+/// A free-form budget "wheel" the user plans by hand (e.g. "House": insurance, IMI, water…).
+/// Independent from the monthly
 /// per-category Budget; items are notes with an optional amount.
 model BudgetPlan {
   id     String @id @default(cuid())

@@ -94,6 +94,7 @@ model User {
   holdings         Holding[]
   trades           Trade[]
   budgets          Budget[]
+  budgetPlans      BudgetPlan[]
   goals            Goal[]
   platforms        Platform[]
   accounts         Account[]
@@ -420,6 +421,44 @@ model Budget {
 
   @@unique([userId, categoryId, month])
   @@index([userId, month])
+}
+
+/// A free-form budget "wheel" the user plans by hand (e.g. "House": insurance, IMI, water…,
+/// or "Indian dish": basmati rice, carrots, chickpeas…). Independent from the monthly
+/// per-category Budget; items are notes with an optional amount.
+model BudgetPlan {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name  String
+  /// The user's own notes / objectives for this plan
+  note  String?
+  color String @default("#86b89d")
+
+  items BudgetPlanItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("budget_plans")
+}
+
+/// One slice of a BudgetPlan's wheel.
+model BudgetPlanItem {
+  id     String     @id @default(cuid())
+  planId String
+  plan   BudgetPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  name     String
+  /// Optional: without amounts every slice gets the same size
+  amount   Decimal? @db.Decimal(19, 4)
+  note     String?
+  position Int      @default(0)
+
+  @@index([planId, position])
+  @@map("budget_plan_items")
 }
 
 model Goal {

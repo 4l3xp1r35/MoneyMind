@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import BudgetCard from "@/components/budget/BudgetCard";
 import BudgetModal from "@/components/budget/BudgetModal";
 import BudgetPie from "@/components/budget/BudgetPie";
+import BudgetPlans, { type PlanSourceGroup } from "@/components/budget/BudgetPlans";
 
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
@@ -44,6 +45,7 @@ export default function BudgetPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [modalItem, setModalItem] = useState<BudgetItem | null>(null);
+  const [view, setView] = useState<"monthly" | "plans">("monthly");
 
   const fetchBudgets = useCallback(async () => {
     setLoading(true);
@@ -77,6 +79,17 @@ export default function BudgetPage() {
   const overCount = items.filter((i) => i.status === "over").length;
   const warningCount = items.filter((i) => i.status === "warning").length;
 
+  // Category groups, offered as a starting point for a new plan
+  const planGroups = useMemo<PlanSourceGroup[]>(() => {
+    const map = new Map<string, PlanSourceGroup>();
+    for (const i of items) {
+      if (!i.groupId || i.archived) continue;
+      if (!map.has(i.groupId)) map.set(i.groupId, { id: i.groupId, name: i.groupName ?? "", categories: [] });
+      map.get(i.groupId)!.categories.push({ name: i.categoryName, limit: i.limit });
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [items]);
+
   const sorted = [...items].sort((a, b) => {
     const order = { over: 0, warning: 1, ok: 2, unset: 3 };
     return order[a.status] - order[b.status];
@@ -89,8 +102,20 @@ export default function BudgetPage() {
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Budget")}</h1>
         </div>
-        <MonthSwitcher month={month} onChange={setMonth} />
+        {view === "monthly" && <MonthSwitcher month={month} onChange={setMonth} />}
       </div>
+
+      {/* Monthly limits per category, or free-form plans (wheels) */}
+      <div role="tablist" aria-label={t("Budget view")} className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 mb-6 text-sm font-medium">
+        {([["monthly", t("Monthly")], ["plans", t("Plans")]] as const).map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+            className={`px-4 py-1.5 rounded-md transition-colors ${view === v ? "bg-emerald-700 text-white" : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "plans" ? <BudgetPlans groups={planGroups} /> : <>
 
       {/* Summary strip */}
       {!loading && budgeted.length > 0 && (
@@ -152,6 +177,8 @@ export default function BudgetPage() {
           ))}
         </ul>
       )}
+
+      </>}
 
       <BudgetModal
         open={!!modalItem}

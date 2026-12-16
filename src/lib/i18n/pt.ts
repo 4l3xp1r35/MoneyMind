@@ -1548,4 +1548,15 @@ export const ptPhrases: Record<string, string> = {
   "A category with this name is archived — restore it in Settings → Categories.": "Existe uma categoria arquivada com este nome — restaura-a em Definições → Categorias.",
   "Target category not found": "Categoria de destino não encontrada",
   "Invalid action": "Ação inválida",
+  // F07 — import without categorizing
+  "Categorize now": "Categorizar agora",
+  "Back to the month": "Voltar ao mês",
+  "Nothing left to categorize": "Nada por categorizar",
+  "{n} transaction still to categorize": "{n} transação por categorizar",
+  "{n} transactions still to categorize": "{n} transações por categorizar",
+  "No valid rows selected. Each selected row needs a date and an amount.": "Nenhuma linha válida selecionada. Cada linha selecionada precisa de data e valor.",
+  "{n} without a category is imported into “{name}” — categorize it later in Transactions.": "{n} sem categoria é importada em “{name}” — categoriza-a depois em Transações.",
+  "{n} without a category are imported into “{name}” — categorize them later in Transactions.": "{n} sem categoria são importadas em “{name}” — categoriza-as depois em Transações.",
+  "{n} transaction is in “{name}”. It already counts in your balances; categorize it whenever you like.": "{n} transação está em “{name}”. Já conta nos saldos; categoriza-a quando quiseres.",
+  "{n} transactions are in “{name}”. They already count in your balances; categorize them whenever you like.": "{n} transações estão em “{name}”. Já contam nos saldos; categoriza-as quando quiseres.",
 };

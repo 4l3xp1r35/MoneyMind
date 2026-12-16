@@ -5,6 +5,7 @@ import Link from "next/link";
 import TransactionModal, { TransactionFormData } from "@/components/transactions/TransactionModal";
 import TransactionFilters, {
   defaultFilters,
+  UNCATEGORIZED_FILTER,
   Filters,
   periodLabel,
   periodParams,
@@ -33,6 +34,8 @@ interface ApiResponse {
   page: number;
   totalPages: number;
   summary: { income: number; expenses: number };
+  /** Transactions still in the "Unknown" bucket (all time, every account) */
+  uncategorizedCount?: number;
 }
 
 function fmt(n: number) {
@@ -64,7 +67,8 @@ export default function TransactionsPage() {
     const params = new URLSearchParams();
     if (filters.search) params.set("search", filters.search);
     if (filters.direction) params.set("direction", filters.direction);
-    if (filters.categoryId) params.set("categoryId", filters.categoryId);
+    if (filters.categoryId === UNCATEGORIZED_FILTER) params.set("uncategorized", "true");
+    else if (filters.categoryId) params.set("categoryId", filters.categoryId);
     for (const [k, v] of Object.entries(periodParams(filters))) params.set(k, v);
     if (walletFilter) params.set("walletId", walletFilter);
     return params;
@@ -89,6 +93,17 @@ export default function TransactionsPage() {
     const id = setTimeout(fetchTransactions, filters.search ? 300 : 0);
     return () => clearTimeout(id);
   }, [fetchTransactions, filters.search]);
+
+  /** The transactions still in "Unknown" (e.g. left there by an import), all time. */
+  function showUncategorized() {
+    setFilters({ ...defaultFilters(), categoryId: UNCATEGORIZED_FILTER, period: "all" });
+    setPage(1);
+  }
+
+  // /transactions?uncategorized=1 (from the end of an import) opens that list
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("uncategorized")) showUncategorized();
+  }, []);
 
   function handleFiltersChange(f: Filters) {
     setFilters(f);
@@ -168,6 +183,18 @@ export default function TransactionsPage() {
             <dd className={`text-2xl font-semibold tabular-nums mt-0.5 ${savings >= 0 ? "text-slate-900 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{fmt(savings)}</dd>
           </div>
         </dl>
+      )}
+
+      {/* Imported but not categorized yet: they already count above; sorting them out is optional */}
+      {!!data?.uncategorizedCount && filters.categoryId !== UNCATEGORIZED_FILTER && (
+        <div className="mb-4 flex items-center justify-between gap-3 flex-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-4 py-2.5 text-sm">
+          <span className="text-slate-600 dark:text-slate-300">
+            {t(data.uncategorizedCount === 1 ? "{n} transaction still to categorize" : "{n} transactions still to categorize", { n: data.uncategorizedCount })}
+          </span>
+          <button onClick={showUncategorized} className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+            {t("Categorize now")} →
+          </button>
+        </div>
       )}
 
       {/* Filters */}

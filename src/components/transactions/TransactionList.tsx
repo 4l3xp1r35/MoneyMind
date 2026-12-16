@@ -472,7 +472,7 @@ export default function TransactionList({ transactions, loading, categories = []
                       ? "text-slate-500 dark:text-slate-400"
                       : tx.direction === "INCOME"
                       ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-slate-900 dark:text-slate-100"
+                      : "text-red-700 dark:text-red-400"
                   }`}>
                     {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                   </td>

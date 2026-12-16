@@ -177,6 +177,12 @@ export default function MobilePage() {
   const [search, setSearch]             = useState("");
   const [query, setQuery]               = useState("");
   const [resultCount, setResultCount]   = useState(0);
+  // "To categorize": every month's transactions still in "Unknown" (e.g. left there by an import)
+  const [toCategorize, setToCategorize] = useState(false);
+  const [uncategorizedCount, setUncategorizedCount] = useState(0);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("uncategorized")) setToCategorize(true);
+  }, []);
   useEffect(() => {
     const id = setTimeout(() => setQuery(search.trim().slice(0, 100)), 350);
     return () => clearTimeout(id);
@@ -217,11 +223,11 @@ export default function MobilePage() {
   // Searching looks through every month; otherwise the list shows the selected month
   const fetchPage = useCallback(async (m: string, p: number) => {
     const wq = walletFilter ? `&walletId=${encodeURIComponent(walletFilter)}` : "";
-    const scope = query ? `search=${encodeURIComponent(query)}` : `month=${m}`;
+    const scope = query ? `search=${encodeURIComponent(query)}` : toCategorize ? "uncategorized=true" : `month=${m}`;
     const res = await fetch(`/api/transactions?${scope}&limit=${PAGE_SIZE}&page=${p}${wq}`);
     if (!res.ok) throw new Error(`transactions ${res.status}`);
-    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number } }>;
-  }, [walletFilter, query]);
+    return res.json() as Promise<{ transactions: Transaction[]; total: number; totalPages: number; summary: { income: number; expenses: number }; uncategorizedCount?: number }>;
+  }, [walletFilter, query, toCategorize]);
 
   /** Accounts (with balances) and categories: needed to add entries, so a failure here is a load failure. */
   const fetchMeta = useCallback(async () => {
@@ -248,6 +254,7 @@ export default function MobilePage() {
       setSummary(data.summary ?? { income: 0, expenses: 0 });
       setTotalPages(data.totalPages || 1);
       setResultCount(data.total ?? 0);
+      setUncategorizedCount(data.uncategorizedCount ?? 0);
       setPage(1);
       setLoadError(null);
       setLoadMoreFailed(false);
@@ -330,7 +337,7 @@ export default function MobilePage() {
 
   /** The list's current scope as filter params, for "everything in this view". */
   const viewQuery = () => {
-    const q = new URLSearchParams(query ? { search: query } : { month });
+    const q = new URLSearchParams(query ? { search: query } : toCategorize ? { uncategorized: "true" } : { month });
     if (walletFilter) q.set("walletId", walletFilter);
     return q.toString();
   };
@@ -617,7 +624,7 @@ export default function MobilePage() {
         className="px-4 pb-4"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
       >
-        <h1 className="sr-only">{query ? t("Search results") : t("Transactions, {month}", { month: formatMonth(month) })}</h1>
+        <h1 className="sr-only">{query ? t("Search results") : toCategorize ? t("To categorize") : t("Transactions, {month}", { month: formatMonth(month) })}</h1>
         {!online && (
           <p role="status" className="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-sm font-medium text-amber-800 dark:text-amber-300">
             {t("You're offline. New entries are kept on this phone and sent when you reconnect.")}
@@ -665,7 +672,21 @@ export default function MobilePage() {
           </div>
         )}
 
-        {!query && (<>
+        {/* Imported without a category: already counted above; sorting them out is optional */}
+        {!query && (toCategorize || uncategorizedCount > 0) && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white dark:bg-slate-900 px-4 py-2.5 text-sm">
+            <span className="text-slate-600 dark:text-slate-300">
+              {toCategorize ? t("To categorize") + ` · ${resultCount}`
+                : t(uncategorizedCount === 1 ? "{n} transaction still to categorize" : "{n} transactions still to categorize", { n: uncategorizedCount })}
+            </span>
+            <button type="button" onClick={() => { stopSelecting(); setToCategorize((v) => !v); }}
+              className="shrink-0 min-h-11 -my-2 font-semibold text-emerald-700 dark:text-emerald-400">
+              {toCategorize ? t("Back to the month") : `${t("Categorize now")} →`}
+            </button>
+          </div>
+        )}
+
+        {!query && !toCategorize && (<>
           {/* The balance: the one number this screen is about */}
           <div className="mt-3">
             <p className="text-[13px] text-slate-600 dark:text-slate-400">{t("Balance")}</p>
@@ -772,10 +793,10 @@ export default function MobilePage() {
         ) : visibleTransactions.length === 0 && outbox.length === 0 ? (
           <div className="text-center py-20">
                         <p className="text-slate-600 dark:text-slate-400 text-base">
-              {query ? t("No transactions match “{q}”", { q: query }) : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
+              {query ? t("No transactions match “{q}”", { q: query }) : toCategorize ? t("Nothing left to categorize") : isCurrentMonth ? t("No transactions yet") : t("No transactions in {month}", { month: formatMonth(month) })}
             </p>
             {activeWallet && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{activeWallet.icon} {activeWallet.name}</p>}
-            {!query && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with Expense or Income below.")}</p>}
+            {!query && !toCategorize && <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">{t("Add one with Expense or Income below.")}</p>}
           </div>
         ) : (
           <div className="-mx-4">
@@ -846,7 +867,7 @@ export default function MobilePage() {
                                 <span className="block text-[13px] leading-[18px] text-slate-500 dark:text-slate-400 truncate">{meta}</span>
                               </span>
                               <span className={`shrink-0 text-[15px] font-medium tabular-nums text-right ${
-                                tx.isTransfer ? "text-slate-500 dark:text-slate-400" : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100"
+                                tx.isTransfer ? "text-slate-500 dark:text-slate-400" : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
                               }`}>
                                 {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: tx.direction === "INCOME" ? "always" : "auto" })}
                               </span>

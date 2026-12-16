@@ -45,9 +45,8 @@ export interface MobileReviewProps {
   saveTransferRule: (pattern: string, walletId: string, direction: Dir) => Promise<unknown> | void;
   onDuplicateAction: (action: "skip" | "replace" | "remove") => void;
   importing: boolean;
+  /** Imports every selected row; those without a category go to the default ("Unknown") category, for later */
   onImport: () => void;
-  /** Import now; rows without a category go to the default ("Unknown") category for later */
-  onImportLater: () => void;
   /** Name of that default category */
   defaultCategoryName: string;
   /** Banner on top of the feed (e.g. "you have no categories yet") */
@@ -170,8 +169,11 @@ export default function MobileReview(p: MobileReviewProps) {
   const rowCount = rows.length;
   useEffect(() => { setPicked(new Set()); }, [rowCount]);
 
+  // Categorizing is optional: rows still without a category are imported too (into "Unknown")
+  const toImport = counts.ready + counts.todo;
   const readySum = useMemo(() => rows.reduce((s, r) => {
-    if (statusOf(r) !== "ready") return s;
+    const st = statusOf(r);
+    if (st !== "ready" && st !== "todo") return s;
     return s + (r.direction === "EXPENSE" ? -num(r.amount) : num(r.amount));
   }, 0), [rows]);
 
@@ -386,17 +388,13 @@ export default function MobileReview(p: MobileReviewProps) {
           </div>
         ) : (
           <div className="space-y-2">
-            {counts.todo > 0 && counts.ready > 0 && (
-              <p className="text-xs text-center text-amber-600 dark:text-amber-400">{t(counts.todo === 1 ? "{n} without a category stays out until you pick one" : "{n} without a category stay out until you pick one", { n: counts.todo })}</p>
-            )}
             {counts.todo > 0 && (
-              <div className="text-center">
-                <button onClick={p.onImportLater} disabled={p.importing}
-                  className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 active:bg-slate-200 dark:active:bg-slate-700 disabled:opacity-50">
-                  ⏭ {t("Import all now, categorize later ({n})", { n: counts.todo + counts.ready })}
-                </button>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 px-2">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: p.defaultCategoryName })}</p>
-              </div>
+              <p className="text-xs text-center text-slate-500 dark:text-slate-400 px-2">
+                {t(counts.todo === 1
+                  ? "{n} without a category is imported into “{name}” — categorize it later in Transactions."
+                  : "{n} without a category are imported into “{name}” — categorize them later in Transactions.",
+                  { n: counts.todo, name: p.defaultCategoryName })}
+              </p>
             )}
             <div className="flex gap-2">
               {p.totalImported > 0 && (
@@ -404,11 +402,11 @@ export default function MobileReview(p: MobileReviewProps) {
                   {p.finishLabel}
                 </button>
               )}
-              <button onClick={p.onImport} disabled={p.importing || counts.ready === 0}
+              <button onClick={p.onImport} disabled={p.importing || toImport === 0}
                 className="flex-1 h-14 rounded-2xl bg-emerald-700 text-white font-semibold text-lg active:bg-emerald-800 disabled:opacity-40 flex items-center justify-center gap-2">
-                {p.importing ? t("Importing…") : counts.ready === 0 ? t("Nothing ready to import") : (
+                {p.importing ? t("Importing…") : toImport === 0 ? t("Nothing ready to import") : (
                   <>
-                    {t(counts.ready === 1 ? "Import {n} transaction" : "Import {n} transactions", { n: counts.ready })}
+                    {t(toImport === 1 ? "Import {n} transaction" : "Import {n} transactions", { n: toImport })}
                     <span className="text-sm font-semibold text-white/80">· {readySum >= 0 ? "+" : "−"}{money(Math.abs(readySum))}</span>
                   </>
                 )}

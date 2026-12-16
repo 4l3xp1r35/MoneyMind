@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { uncategorizedWhere } from "@/lib/uncategorized";
 import { getOrCreateDefaultWallet } from "@/lib/wallet";
 import { buildTransactionWhere } from "@/lib/transactionFilters";
 import { checkCategoryAndType, isValidDirection, isValidRecurrence } from "@/lib/ownership";
@@ -58,8 +59,8 @@ export async function GET(request: NextRequest) {
       })
     : [];
 
-  // Summary totals for the current filter (exclude transfers)
-  const [incomeAgg, expenseAgg] = await Promise.all([
+  // Summary totals for the current filter (exclude transfers), and how many wait for a category
+  const [incomeAgg, expenseAgg, uncategorizedCount] = await Promise.all([
     prisma.transaction.aggregate({
       where: { ...statsWhere, direction: "INCOME" },
       _sum: { amount: true },
@@ -68,6 +69,7 @@ export async function GET(request: NextRequest) {
       where: { ...statsWhere, direction: "EXPENSE" },
       _sum: { amount: true },
     }),
+    prisma.transaction.count({ where: { userId: session.user.id, isTransfer: false, ...uncategorizedWhere } }),
   ]);
 
   return NextResponse.json({
@@ -85,6 +87,7 @@ export async function GET(request: NextRequest) {
     total,
     page,
     totalPages: Math.ceil(total / limit),
+    uncategorizedCount,
     summary: {
       income: Number(incomeAgg._sum.amount ?? 0),
       expenses: Number(expenseAgg._sum.amount ?? 0),

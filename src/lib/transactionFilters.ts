@@ -1,10 +1,10 @@
 import { Prisma } from "@prisma/client";
-import { TRANSFER_CATEGORY_NAMES } from "@/lib/categories";
+import { TRANSFER_CATEGORY_NAMES, UNCATEGORIZED_CATEGORY_NAMES } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 
 /**
  * Builds the Prisma `where` for the transaction list filters
- * (direction, categoryId, search, month | from/to, walletId, excludeTransfers).
+ * (direction, categoryId, uncategorized, search, month | from/to, walletId, excludeTransfers).
  * Shared by the list endpoint and "delete all matching", so both always see the same rows.
  */
 export async function buildTransactionWhere(
@@ -19,6 +19,8 @@ export async function buildTransactionWhere(
   const to = searchParams.get("to");       // "2025-03-31" (inclusive)
   const walletId = searchParams.get("walletId");
   const excludeTransfers = searchParams.get("excludeTransfers") === "true";
+  // Still to categorize: in the "Unknown" bucket (e.g. left there by an import)
+  const uncategorized = searchParams.get("uncategorized") === "true";
 
   if (direction && direction !== "INCOME" && direction !== "EXPENSE")
     return { error: "Invalid direction" };
@@ -64,6 +66,7 @@ export async function buildTransactionWhere(
       userId,
       ...(direction ? { direction: direction as "INCOME" | "EXPENSE" } : {}),
       ...(categoryId ? { categoryId } : {}),
+      ...(uncategorized ? { category: { name: { in: UNCATEGORIZED_CATEGORY_NAMES, mode: "insensitive" as const } } } : {}),
       ...(search ? { description: { contains: search, mode: "insensitive" as const } } : {}),
       ...(dateFilter ? { occurredAt: dateFilter } : {}),
       ...walletWhere,

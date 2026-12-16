@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/I18nProvider";
-import { categoryFits } from "@/lib/categories";
+import { categoryFits, isUncategorizedName } from "@/lib/categories";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { tr } from "@/lib/i18n/dictionaries";
 interface Category {
@@ -12,6 +12,9 @@ interface Category {
 }
 
 export type Period = "month" | "30d" | "3m" | "12m" | "ytd" | "lastYear" | "custom" | "all";
+
+/** categoryId value for "still to categorize" (the "Unknown" bucket): sent as `uncategorized=true`. */
+export const UNCATEGORIZED_FILTER = "__uncategorized";
 
 export interface Filters {
   search: string;
@@ -191,7 +194,8 @@ export default function TransactionFilters({ filters, categories, onChange, onRe
         className="py-2 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
       >
         <option value="">{t("All categories")}</option>
-        {visibleCategories.map((c) => (
+        <option value={UNCATEGORIZED_FILTER}>{t("To categorize")}</option>
+        {visibleCategories.filter((c) => !isUncategorizedName(c.name)).map((c) => (
           <option key={c.id} value={c.id}>{c.archivedAt ? `${c.name} (${t("archived")})` : c.name}</option>
         ))}
       </select>

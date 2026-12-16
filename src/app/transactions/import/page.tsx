@@ -141,6 +141,8 @@ export default function ImportPage() {
   // when rendered under /mobile/import, links go back to the mobile view
   const isMobile = usePathname()?.startsWith("/mobile") ?? false;
   const backHref = isMobile ? "/mobile" : "/transactions";
+  /** The list of transactions still in "Unknown", for categorizing later. */
+  const categorizeHref = `${backHref}?uncategorized=1`;
 
   // navigation
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -209,6 +211,7 @@ export default function ImportPage() {
   const [importing,      setImporting]      = useState(false);
   const [lastBatch,      setLastBatch]      = useState<number | null>(null); // rows imported in last batch
   const [totalImported,  setTotalImported]  = useState(0);
+  const [totalUncategorized, setTotalUncategorized] = useState(0); // imported into "Unknown" this session, to categorize later
   const [done,           setDone]           = useState(false); // user clicked "Finish"
 
   // statements queue (several files, each with its own account)
@@ -711,15 +714,21 @@ export default function ImportPage() {
 
   // ── import ────────────────────────────────────────────────────────────────
 
+  /**
+   * Imports every selected row. Categorizing is optional: rows without a category go to the
+   * "Unknown" bucket (on the server), still count in balances and totals, and can be sorted
+   * out later in Transactions.
+   */
   async function handleImport(source: ReviewRow[] = reviewRows): Promise<boolean> {
-    const validSelected = source.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
-    if (validSelected.length === 0) { void noticeDialog(t("No valid rows selected. Make sure each selected row has a category.")); return false; }
+    const importable = (r: ReviewRow) => r.selected && !r.imported && !!r.amount && parseFloat(r.amount) > 0 && !!r.date;
+    const validSelected = source.filter(importable);
+    if (validSelected.length === 0) { void noticeDialog(t("No valid rows selected. Each selected row needs a date and an amount.")); return false; }
 
     // track which original indices are being imported
     const importingIndices = new Set(
       source
         .map((r, i) => ({ r, i }))
-        .filter(({ r }) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r))
+        .filter(({ r }) => importable(r))
         .map(({ i }) => i)
     );
 
@@ -733,7 +742,7 @@ export default function ImportPage() {
             date:        new Date(r.date).toISOString(),
             amount:      parseFloat(r.amount),
             description: r.description,
-            categoryId:  r.categoryId,
+            categoryId:  r.categoryId || undefined,
             direction:   r.direction,
             walletId:    walletOf(r) || undefined,
             ...(r.pairId ? { pairId: r.pairId } : {}),
@@ -742,6 +751,7 @@ export default function ImportPage() {
             ...(r.duplicate && r.replace && !r.pairId ? { replaceId: r.duplicate.id } : {}),
           })),
           walletId: walletId || undefined,
+          uncategorizedName: t("Unknown"),
         }),
       });
       const data = await res.json();
@@ -755,6 +765,12 @@ export default function ImportPage() {
       const n = (data.inserted ?? 0) - (data.mirrored ?? 0) + (data.replaced ?? 0);
       setLastBatch(n);
       setTotalImported((t) => t + n);
+      setTotalUncategorized((u) => u + (data.uncategorized ?? 0));
+      if (data.uncategorizedCategory) {
+        const bucket: Category = { ...data.uncategorizedCategory, direction: "BOTH" };
+        defaultCatRef.current = bucket;
+        setCategories((prev) => (prev.some((c) => c.id === bucket.id) ? prev : [...prev, bucket]));
+      }
       setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
       return true;
     } finally { setImporting(false); }
@@ -801,22 +817,6 @@ export default function ImportPage() {
     if (k && !categories.some((c) => c.id === k.id)) defaultCatRef.current = null;
   }, [categories]);
 
-  /** Puts the default category on every row still without one. Returns the updated rows (or null on failure). */
-  async function fillDefaultCategory(rows: ReviewRow[], onlySelected: boolean): Promise<ReviewRow[] | null> {
-    const needs = (r: ReviewRow) => !r.imported && !hasCategory(r) && (!onlySelected || r.selected);
-    if (!rows.some(needs)) return rows;
-    const cat = await ensureDefaultCategory();
-    if (!cat) { void noticeDialog(t("Failed to create category — name may already exist.")); return null; }
-    return rows.map((r) => (needs(r) ? { ...r, categoryId: cat.id, rule: undefined } : r));
-  }
-
-  /** "Import without editing": selected rows the rules didn't categorize go to "Unknown", to sort out later. */
-  async function importWithoutEditing(): Promise<boolean> {
-    const rows = await fillDefaultCategory(reviewRows, true);
-    if (!rows) return false;
-    if (rows !== reviewRows) setReviewRows(rows);
-    return handleImport(rows);
-  }
 
   // The user has no categories of their own yet → warn, and every row gets "Unknown"
   const userCategories = categories.filter((c) => !isTransferCategoryName(c.name) && !isDefaultCatName(c.name));
@@ -838,7 +838,7 @@ export default function ImportPage() {
       date:        new Date(r.date).toISOString(),
       amount:      parseFloat(r.amount),
       description: r.description,
-      categoryId:  r.categoryId,
+      categoryId:  r.categoryId || undefined,
       direction:   r.direction,
       walletId:    walletOf(r, map, wallet) || undefined,
       ...(r.pairId ? { pairId: r.pairId } : {}),
@@ -872,17 +872,15 @@ export default function ImportPage() {
     if (items.length === 0) return;
     setFast({ running: true, items: items.map((q) => ({ id: q.id, path: q.path, walletId: q.walletId, status: "waiting", imported: 0, duplicates: 0, skipped: 0 })) });
     const upd = (id: string, patch: Partial<FastItem>) => setFast((f) => f && { ...f, items: f.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
-    const cat = await ensureDefaultCategory();
     for (const [k, q] of items.entries()) {
       upd(q.id, { status: "reading" });
       try {
-        if (!cat) throw new Error(t("Failed to create category — name may already exist."));
         if (!q.walletId) throw new Error(t("Choose an account for this statement."));
         const read = k === 0 && first ? first : await readStatement(q.file, q.walletId);
         if (read.rows.length === 0) throw new Error(t("No transactions found in this file."));
-        let rows = await markDuplicates(applyRules(read.rows, rules, true), q.walletId, read.map);
-        rows = rows.map((r) => (r.selected && !r.imported && !hasCategory(r) ? { ...r, categoryId: cat.id, rule: undefined } : r));
-        const valid = rows.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date && hasCategory(r));
+        const rows = await markDuplicates(applyRules(read.rows, rules, true), q.walletId, read.map);
+        // Rows the rules didn't categorize go to "Unknown" on the server
+        const valid = rows.filter((r) => r.selected && !r.imported && r.amount && parseFloat(r.amount) > 0 && r.date);
         const duplicates = rows.filter((r) => !r.imported && r.duplicate && !r.selected).length;
         const skipped = rows.filter((r) => !r.imported && !r.duplicate).length - valid.length;
         upd(q.id, { status: "importing", duplicates, skipped });
@@ -890,11 +888,12 @@ export default function ImportPage() {
         if (valid.length) {
           const res = await fetch("/api/transactions/import", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rows: valid.map((r) => importRow(r, read.map, q.walletId)), walletId: q.walletId }),
+            body: JSON.stringify({ rows: valid.map((r) => importRow(r, read.map, q.walletId)), walletId: q.walletId, uncategorizedName: t("Unknown") }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(t("Import failed: {0}", { 0: data.error ?? res.status }));
           n = (data.inserted ?? 0) - (data.mirrored ?? 0) + (data.replaced ?? 0);
+          setTotalUncategorized((u) => u + (data.uncategorized ?? 0));
         }
         upd(q.id, { status: "done", imported: n });
         setQueue((qq) => qq.map((x) => (x.id === q.id ? { ...x, status: "done", imported: x.imported + n } : x)));
@@ -1048,7 +1047,7 @@ export default function ImportPage() {
   function reset() {
     setStep(1); setMaxStep(1); setAccountMap({}); setReviewKey(""); setIsPdf(false); setPdfMeta(null); setFileError(null);
     setCsvRaw([]); setColumns([]); setReviewRows([]); setSearch(""); setFilterCat("all"); setDateFrom(""); setDateTo("");
-    setLastBatch(null); setTotalImported(0); setDone(false); setQueue([]);
+    setLastBatch(null); setTotalImported(0); setTotalUncategorized(0); setDone(false); setQueue([]);
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -1100,6 +1099,19 @@ export default function ImportPage() {
     </div>
   );
 
+  /** End of an import: what was left without a category, and where to sort it out (optional). */
+  const categorizeLater = (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-left flex items-center justify-between gap-3 flex-wrap">
+      <span className="text-slate-600 dark:text-slate-300">
+        {t(totalUncategorized === 1
+          ? "{n} transaction is in “{name}”. It already counts in your balances; categorize it whenever you like."
+          : "{n} transactions are in “{name}”. They already count in your balances; categorize them whenever you like.",
+          { n: totalUncategorized, name: defaultCatName })}
+      </span>
+      <Link href={categorizeHref} className="shrink-0 font-medium text-emerald-700 dark:text-emerald-400 hover:underline">{t("Categorize now")} →</Link>
+    </div>
+  );
+
   // On phones the review step is a full-screen feed (MobileReview) instead of the table
   const mobileReview = isMobile && step === 3 && !done;
   const mainWallet = wallets.find((w) => w.id === walletId);
@@ -1138,9 +1150,7 @@ export default function ImportPage() {
             {skipped > 0 && <p>ℹ️ {t("{n} rows were left out (moves between your own accounts, or without a date or amount).", { n: skipped })}</p>}
           </div>
         )}
-        {!fast.running && imported > 0 && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 text-center">{t("Transactions without a category are in “{name}” — sort them out in Transactions when you have time.", { name: defaultCatName })}</p>
-        )}
+        {!fast.running && totalUncategorized > 0 && categorizeLater}
 
         <ul className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
           {fast.items.map((x) => {
@@ -1578,7 +1588,6 @@ export default function ImportPage() {
           onDuplicateAction={setDuplicateAction}
           importing={importing}
           onImport={() => void handleImport()}
-          onImportLater={() => void importWithoutEditing()}
           defaultCategoryName={defaultCatName}
           notice={noCategoriesNotice}
           lastBatch={lastBatch}
@@ -2219,24 +2228,19 @@ export default function ImportPage() {
             </div>
             <button
               onClick={() => void handleImport()}
-              disabled={importing || !selectedRows.some(hasCategory)}
+              disabled={importing || selectedRows.length === 0}
               className="px-6 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {importing ? t("Importing…") : t("Import {0} Selected", { 0: selectedRows.length })}
             </button>
           </div>
-          {selectedRows.length > 0 && (
-            <div className="flex items-center justify-end gap-2 flex-wrap text-right">
-              <span className="text-xs text-slate-500 dark:text-slate-400 max-w-md">{t("Rows without a category go to “{name}”. You can sort them out later in Transactions and create rules in Settings, when you have more time.", { name: defaultCatName })}</span>
-              <button onClick={() => void importWithoutEditing()} disabled={importing}
-                className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
-                ⏭ {t("Import without editing ({n})", { n: selectedRows.filter((r) => r.amount && parseFloat(r.amount) > 0 && r.date).length })}
-              </button>
-            </div>
-          )}
+          {/* Categorizing is optional: the rest is imported too, and counts in the totals right away */}
           {selectedRows.some((r) => !hasCategory(r)) && (
-            <p className="text-xs text-amber-600 dark:text-amber-400 text-right">
-              {t(selectedRows.filter((r) => !hasCategory(r)).length === 1 ? "{n} selected row still needs a category" : "{n} selected rows still need a category", { n: selectedRows.filter((r) => !hasCategory(r)).length })}
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-right">
+              {t(selectedRows.filter((r) => !hasCategory(r)).length === 1
+                ? "{n} without a category is imported into “{name}” — categorize it later in Transactions."
+                : "{n} without a category are imported into “{name}” — categorize them later in Transactions.",
+                { n: selectedRows.filter((r) => !hasCategory(r)).length, name: defaultCatName })}
             </p>
           )}
         </div>
@@ -2276,6 +2280,7 @@ export default function ImportPage() {
               ? <>{t("{n} transactions imported from {done} of {total} statements.", { n: queue.reduce((n, q) => n + q.imported, 0), done: queue.filter((q) => q.status !== "pending").length, total: queue.length })}</>
               : <>{t(totalImported === 1 ? "{n} transaction imported successfully." : "{n} transactions imported successfully.", { n: totalImported })}</>}
           </p>
+          {totalUncategorized > 0 && <div className="max-w-md mx-auto mb-8">{categorizeLater}</div>}
           {queue.length > 1 && (
             <ul className="max-w-md mx-auto mb-8 text-left text-sm divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900">
               {queue.map((q) => {

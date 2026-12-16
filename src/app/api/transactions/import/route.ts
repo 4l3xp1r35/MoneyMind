@@ -4,6 +4,9 @@ import { randomUUID } from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateDefaultWallet, getOrCreateTransferCategories } from "@/lib/wallet";
+import { getOrCreateUncategorizedCategory } from "@/lib/uncategorized";
+import { planImportCategory } from "@/lib/importCategories";
+import type { CategoryScope } from "@/lib/categories";
 
 interface ImportRow {
   date?: string;
@@ -27,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const userId = session.user.id;
 
-  const { rows, walletId } = (await request.json()) as { rows?: ImportRow[]; walletId?: string };
+  const { rows, walletId, uncategorizedName } = (await request.json()) as { rows?: ImportRow[]; walletId?: string; uncategorizedName?: string };
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return NextResponse.json({ error: "rows array is required" }, { status: 400 });
@@ -79,7 +82,6 @@ export async function POST(request: NextRequest) {
     linked.set(r, t);
   }
 
-  // ── regular rows: need a category of this user ──
   // ── manual transfers: the row's account ↔ another account, both legs created here ──
   const manual = rows.filter((r) =>
     !pairedRows.has(r) && !linked.has(r) && valid(r) &&
@@ -87,31 +89,34 @@ export async function POST(request: NextRequest) {
     (r.direction === "INCOME" || r.direction === "EXPENSE"));
   const manualRows = new Set(manual);
 
-  const regular = rows.filter((r) => !pairedRows.has(r) && !linked.has(r) && !manualRows.has(r));
-  const categoryIds = [...new Set(regular.map((r) => r.categoryId).filter((c): c is string => !!c))];
-  if (categoryIds.length === 0 && pairs.length === 0 && linked.size === 0 && manual.length === 0) {
-    return NextResponse.json({ error: "Each row must have a categoryId" }, { status: 400 });
+  // ── regular rows: categorizing is optional (F07) ──
+  // A row without a category of this user goes to the "Unknown" bucket instead of being left
+  // out, so importing never waits for categorization and every movement counts in the totals.
+  const regular = rows.filter((r) => !pairedRows.has(r) && !linked.has(r) && !manualRows.has(r) && valid(r));
+  const categoryIds = [...new Set(regular.map((r) => r.categoryId).filter((c): c is string => typeof c === "string" && !!c))];
+  const validCategories = categoryIds.length
+    ? await prisma.category.findMany({ where: { id: { in: categoryIds }, userId }, select: { id: true, direction: true } })
+    : [];
+  const validCatMap = new Map<string, CategoryScope>(validCategories.map((c) => [c.id, c.direction]));
+
+  const plans = regular.map((r) => planImportCategory(r, validCatMap));
+  const bucket = plans.some((p) => !p.categoryId) ? await getOrCreateUncategorizedCategory(userId, uncategorizedName) : null;
+
+  const data = regular.map((r, i) => ({
+    replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
+    userId,
+    categoryId:  plans[i].categoryId ?? bucket!.id,
+    direction:   plans[i].direction,
+    amount:      r.amount as number,
+    description: r.description?.slice(0, 500) || null,
+    occurredAt:  new Date(r.date as string),
+    walletId:    walletOf(r),
+    // Overwriting an existing transaction without a category of its own keeps the existing one
+    keepCategory: !plans[i].categoryId,
+  }));
+  if (data.length === 0 && pairs.length === 0 && linked.size === 0 && manual.length === 0) {
+    return NextResponse.json({ error: "No valid rows (each needs a date and a positive amount)" }, { status: 400 });
   }
-
-  const validCategories = await prisma.category.findMany({
-    where: { id: { in: categoryIds }, userId },
-    select: { id: true, direction: true },
-  });
-  const validCatMap = new Map(validCategories.map((c) => [c.id, c.direction]));
-
-  const data = regular
-    .filter((r) => valid(r) && r.categoryId && validCatMap.has(r.categoryId))
-    .map((r) => ({
-      replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
-      userId,
-      categoryId:  r.categoryId as string,
-      // An income/expense-only category decides the direction; a "both" category keeps the row's own
-      direction:   (() => { const scope = validCatMap.get(r.categoryId as string); return scope && scope !== "BOTH" ? scope : r.direction === "INCOME" ? "INCOME" : "EXPENSE"; })() as "INCOME" | "EXPENSE",
-      amount:      r.amount as number,
-      description: r.description?.slice(0, 500) || null,
-      occurredAt:  new Date(r.date as string),
-      walletId:    walletOf(r),
-    }));
 
   // Each leg keeps its own amount: for a currency exchange they differ by the spread,
   // so both account balances end up exact. Transfers are excluded from income/expense stats.
@@ -131,6 +136,7 @@ export async function POST(request: NextRequest) {
         description: r.description?.slice(0, 500) || null,
         occurredAt:  new Date(r.date as string),
         walletId:    wallet,
+        keepCategory: false,
         ...{ isTransfer: true, transferId },
       });
       transferData.push(leg(dir, walletOf(r)), leg(dir === "EXPENSE" ? "INCOME" : "EXPENSE", r.transferWalletId as string));
@@ -147,6 +153,7 @@ export async function POST(request: NextRequest) {
         description: r.description?.slice(0, 500) || null,
         occurredAt:  new Date(r.date as string),
         walletId:    walletOf(r),
+        keepCategory: false,
         ...{ isTransfer: true, transferId },
       });
       linkUpdates.push({ id: t.id, categoryId: t.direction === "EXPENSE" ? expCat.id : incCat.id, transferId });
@@ -164,6 +171,7 @@ export async function POST(request: NextRequest) {
           description: l.description?.slice(0, 500) || null,
           occurredAt:  new Date(l.date as string),
           walletId:    walletOf(l),
+          keepCategory: false,
           ...{ isTransfer: true, transferId },
         });
       }
@@ -184,19 +192,22 @@ export async function POST(request: NextRequest) {
 
   const toUpdate = data.filter((d) => d.replaceId && replaceable.has(d.replaceId));
   const toCreate = [...data.filter((d) => !d.replaceId || !replaceable.has(d.replaceId)), ...transferData];
+  const uncategorized = toCreate.filter((d) => d.keepCategory).length;
   const seen = new Set<string>();
 
   const results = await prisma.$transaction([
     ...toUpdate
       .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
-      .map(({ replaceId, userId: _u, walletId, ...fields }) =>
-        prisma.transaction.update({ where: { id: replaceId! }, data: reconciled.has(replaceId!) ? { ...fields, walletId } : fields })),
+      .map(({ replaceId, userId: _u, walletId, keepCategory, categoryId, ...rest }) => {
+        const fields = keepCategory ? rest : { ...rest, categoryId };
+        return prisma.transaction.update({ where: { id: replaceId! }, data: reconciled.has(replaceId!) ? { ...fields, walletId } : fields });
+      }),
     // The existing leg keeps its amount, date and description; it only becomes a transfer
     ...linkUpdates.map((u) => prisma.transaction.update({
       where: { id: u.id },
       data: { isTransfer: true, transferId: u.transferId, categoryId: u.categoryId, typeId: null },
     })),
-    prisma.transaction.createMany({ data: toCreate.map(({ replaceId: _r, ...d }) => d) }),
+    prisma.transaction.createMany({ data: toCreate.map(({ replaceId: _r, keepCategory: _k, ...d }) => d) }),
   ]);
 
   const created = results[results.length - 1] as { count: number };
@@ -206,5 +217,7 @@ export async function POST(request: NextRequest) {
     transfers: pairs.length + linkUpdates.length + manual.length,
     linked: linkUpdates.length,
     mirrored: manual.length, // legs created in the other account, not rows of this statement
+    uncategorized,           // rows put in the "Unknown" bucket, to categorize later
+    uncategorizedCategory: bucket ? { id: bucket.id, name: bucket.name } : null,
   });
 }

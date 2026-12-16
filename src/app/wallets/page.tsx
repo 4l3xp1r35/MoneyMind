@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import DeleteTransactionsDialog from "@/components/wallets/DeleteTransactionsDialog";
+import MonthlyBudget from "@/components/budget/MonthlyBudget";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { amountTone } from "@/lib/amountTone";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
 import BarAction from "@/components/mobile/BarAction";
@@ -300,6 +302,14 @@ export default function WalletsPage() {
         </ul>
       )}
 
+      {/* The month's budget, counting only this account's spending */}
+      {selectedWallet && (
+        <section className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+          <MonthlyBudget key={selectedWallet.id} walletId={selectedWallet.id}
+            title={t("{name} — Budget", { name: selectedWallet.name })} />
+        </section>
+      )}
+
       {/* Transactions of selected account */}
       {selectedWallet && (
         <section className="mt-8">
@@ -321,9 +331,7 @@ export default function WalletsPage() {
             <ul className="border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
               {txs.map(tx => {
                 const isOut = tx.direction === "EXPENSE";
-                const amountColor = tx.isTransfer
-                  ? "text-slate-500 dark:text-slate-400"
-                  : tx.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100";
+                const amountColor = amountTone(tx.direction, tx.isTransfer);
                 const title = tx.isTransfer && tx.transferPeer
                   ? `${isOut ? "→" : "←"} ${tx.transferPeer.name}`
                   : tx.description || tx.category.name;

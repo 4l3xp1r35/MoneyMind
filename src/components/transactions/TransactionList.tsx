@@ -7,6 +7,7 @@ import { TransferModal } from "./TransferEditor";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { amountTone } from "@/lib/amountTone";
 import { noticeDialog } from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
 import CategoryGlyph from "@/components/CategoryGlyph";
@@ -467,13 +468,7 @@ export default function TransactionList({ transactions, loading, categories = []
                       {tx.type?.name ?? <span className="text-slate-400">—</span>}
                     </td>
                   )}
-                  <td className={`py-3 pr-2 text-right font-semibold tabular-nums whitespace-nowrap ${
-                    isTransfer
-                      ? "text-slate-500 dark:text-slate-400"
-                      : tx.direction === "INCOME"
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-red-700 dark:text-red-400"
-                  }`}>
+                  <td className={`py-3 pr-2 text-right font-semibold tabular-nums whitespace-nowrap ${amountTone(tx.direction, isTransfer)}`}>
                     {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                   </td>
                   <td className="py-3 pl-6 pr-4 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">

@@ -1,5 +1,6 @@
 "use client";
 
+import { amountTone } from "@/lib/amountTone";
 import { haptic } from "@/lib/haptics";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
@@ -522,7 +523,7 @@ function FeedRow({ r, t, categories, wallets, walletOf, rows, selecting, picked,
           </span>
         )}
       </span>
-      <span className={`shrink-0 text-base font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
+      <span className={`shrink-0 text-base font-semibold tabular-nums ${amountTone(r.direction, isTransferRow(r))}`}>
         {r.direction === "EXPENSE" ? "−" : "+"}{money(amount)}
       </span>
     </button>
@@ -622,7 +623,7 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
             <p className="text-xs text-slate-500 dark:text-slate-400">{r.date}</p>
             <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 leading-snug line-clamp-2">{r.description || t("(no description)")}</p>
           </div>
-          <p className={`shrink-0 text-2xl font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-800 dark:text-slate-100" : "text-emerald-700 dark:text-emerald-400"}`}>
+          <p className={`shrink-0 text-2xl font-semibold tabular-nums ${amountTone(r.direction, isTransferRow(r))}`}>
             {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
           </p>
         </div>
@@ -870,7 +871,7 @@ function Triage({ queue, rows, t, p, onClose, onDone, assignCategory, assignTran
                 {r.date ? new Date(`${r.date}T12:00:00`).toLocaleDateString(intlLocale(), { weekday: "long", day: "numeric", month: "long" }) : ""}
               </p>
               <p className="mt-2 text-xl font-semibold text-slate-800 dark:text-slate-100 break-words">{r.description || t("(no description)")}</p>
-              <p className={`mt-4 text-4xl font-semibold tabular-nums ${r.direction === "EXPENSE" ? "text-slate-900 dark:text-white" : "text-emerald-700 dark:text-emerald-400"}`}>
+              <p className={`mt-4 text-4xl font-semibold tabular-nums ${amountTone(r.direction, isTransferRow(r))}`}>
                 {r.direction === "EXPENSE" ? "−" : "+"}{money(num(r.amount))}
               </p>
               <button onClick={() => p.toggleDirection(current!)} className="mt-3 h-10 px-4 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-slate-300">

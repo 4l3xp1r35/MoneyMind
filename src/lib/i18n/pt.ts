@@ -1665,4 +1665,6 @@ export const ptPhrases: Record<string, string> = {
   "Rename account": "Mudar nome da conta",
   "An account with this name already exists": "Já existe uma conta com este nome",
   "Invalid name": "Nome inválido",
+  "{name} — Budget": "{name} — Orçamento",
+  "Account not found": "Conta não encontrada",
 };

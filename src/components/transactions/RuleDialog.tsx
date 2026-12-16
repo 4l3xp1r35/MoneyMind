@@ -9,6 +9,7 @@ import {
   type Category, type CategoryRule, type ReviewRow, type Wallet,
 } from "@/lib/importReview";
 import { previewRuleApply, type ApplyMode, type ApplyPreview, type RuleApply } from "@/lib/ruleApplyClient";
+import { amountTone } from "@/lib/amountTone";
 
 export type RuleTarget = { categoryId: string } | { transferWalletId: string; direction: "INCOME" | "EXPENSE" };
 
@@ -215,7 +216,7 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
                       <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto">
                         {preview.data.sample.map((r) => (
                           <li key={r.id} className="text-xs truncate text-slate-600 dark:text-slate-300">
-                            <span className="tabular-nums text-slate-500 dark:text-slate-400">{r.occurredAt.slice(0, 10)}</span> · {r.direction === "EXPENSE" ? "−" : "+"}{r.amount} € · {highlight(r.description ?? "")} <span className="text-slate-500 dark:text-slate-400">({r.category} → {cat!.name})</span>
+                            <span className="tabular-nums text-slate-500 dark:text-slate-400">{r.occurredAt.slice(0, 10)}</span> · <span className={`tabular-nums font-medium ${amountTone(r.direction)}`}>{r.direction === "EXPENSE" ? "−" : "+"}{r.amount} €</span> · {highlight(r.description ?? "")} <span className="text-slate-500 dark:text-slate-400">({r.category} → {cat!.name})</span>
                           </li>
                         ))}
                         {preview.data.eligible > preview.data.sample.length && (
@@ -248,7 +249,7 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
             <ul className="space-y-1 max-h-40 overflow-y-auto">
               {matches.slice(0, 8).map((r, k) => (
                 <li key={k} className={`text-xs truncate ${cat && !categoryFits(cat, r.direction) ? "text-slate-500 line-through" : "text-slate-600 dark:text-slate-300"}`}>
-                  {r.direction === "EXPENSE" ? "−" : "+"}{r.amount} € · {highlight(r.description)}
+                  <span className={`tabular-nums font-medium ${amountTone(r.direction)}`}>{r.direction === "EXPENSE" ? "−" : "+"}{r.amount} €</span> · {highlight(r.description)}
                 </li>
               ))}
               {matches.length > 8 && <li className="text-xs text-slate-500 dark:text-slate-400">{t("…and {n} more", { n: matches.length - 8 })}</li>}

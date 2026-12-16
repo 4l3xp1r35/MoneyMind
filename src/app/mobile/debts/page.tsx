@@ -1,5 +1,6 @@
 "use client";
 
+import { amountTone } from "@/lib/amountTone";
 import { useCallback, useEffect, useState } from "react";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
@@ -256,7 +257,7 @@ function LinkSheet({ debt, onClose, onLinked }: { debt: DebtSummary; onClose: ()
                       <span className="block text-base font-medium text-slate-900 dark:text-slate-100 truncate">{r.description || r.category}</span>
                       <span className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">{day(r.date)} · {r.category}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</span>
                     </span>
-                    <span className={`text-base font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-200"}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
+                    <span className={`text-base font-semibold tabular-nums shrink-0 ${amountTone(r.direction)}`}>{r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}</span>
                   </button>
                   {role && (
                     <div className="mx-3 mb-3">

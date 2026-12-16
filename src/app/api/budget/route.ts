@@ -17,6 +17,15 @@ export async function GET(request: NextRequest) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
     return NextResponse.json({ error: "Invalid month format. Use YYYY-MM" }, { status: 400 });
 
+  // Optional: count only one account's spending (the Main Account also holds transactions without one)
+  const walletId = searchParams.get("walletId");
+  let walletWhere = {};
+  if (walletId) {
+    const wallet = await prisma.wallet.findFirst({ where: { id: walletId, userId: session.user.id }, select: { id: true, isDefault: true } });
+    if (!wallet) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    walletWhere = wallet.isDefault ? { OR: [{ walletId: wallet.id }, { walletId: null }] } : { walletId: wallet.id };
+  }
+
   // All expense categories for the user
   const categories = await prisma.category.findMany({
     // Expense-capable categories, without the internal "Transfer" one
@@ -56,6 +65,7 @@ export async function GET(request: NextRequest) {
         direction: "EXPENSE",
         isTransfer: false,
         occurredAt: { gte: new Date(fy, fm - 1, 1), lte: new Date(ty, tm, 0, 23, 59, 59, 999) },
+        ...walletWhere,
       },
       _sum: { amount: true },
     });

@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
+import { amountTone } from "@/lib/amountTone";
 import Panel from "@/components/ui/Panel";
 interface Transaction {
   id: string;
@@ -55,11 +56,7 @@ export default function RecentTransactions({ transactions }: Props) {
                 <td className="m-hide py-2.5 pr-4 text-slate-600 dark:text-slate-400 truncate max-w-[160px]">
                   {tx.category}
                 </td>
-                <td className={`m-end py-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${
-                  tx.direction === "INCOME"
-                    ? "text-emerald-700 dark:text-emerald-400"
-                    : "text-slate-900 dark:text-slate-100"
-                }`}>
+                <td className={`m-end py-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${amountTone(tx.direction)}`}>
                   {formatMoney(tx.direction === "INCOME" ? tx.amount : -tx.amount, { sign: "always" })}
                 </td>
               </tr>

@@ -8,6 +8,7 @@ import { IconButton } from "@/components/vehicles/shared";
 import TransactionModal, { type TransactionFormData } from "@/components/transactions/TransactionModal";
 import { balanceAfterLink, directionFor, isSettled, nextRole, type CountingRole, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary, type LinkPurpose } from "@/lib/debts";
 import { formatMoney } from "@/lib/money";
+import { amountTone } from "@/lib/amountTone";
 
 import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import MoreMenu from "@/components/MoreMenu";
@@ -261,7 +262,7 @@ function LinkPanel({ debt, onDone, onCancel }: { debt: DebtSummary; onDone: () =
                   <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{r.description || r.category}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{day(r.date)} · {r.category}{r.wallet ? ` · ${r.wallet.icon} ${r.wallet.name}` : ""}{r.otherDebt ? ` · ${t("now in \"{0}\"", { 0: r.otherDebt })}` : ""}</p>
                 </div>
-                <span className={`text-sm font-semibold tabular-nums shrink-0 ${r.direction === "INCOME" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-700 dark:text-slate-200"}`}>
+                <span className={`text-sm font-semibold tabular-nums shrink-0 ${amountTone(r.direction)}`}>
                   {r.direction === "INCOME" ? "+" : "−"}{eur(r.amount)}
                 </span>
                 {isPicked && (

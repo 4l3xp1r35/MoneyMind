@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import RuleDialog, { type RuleTarget } from "@/components/transactions/RuleDialog";
+import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
+import { runRuleApply, undoRuleApply, type ApplyUndo, type RuleApply } from "@/lib/ruleApplyClient";
 import { normalizePattern, TRANSFER_OPT, type Category, type CategoryRule, type Wallet } from "@/lib/importReview";
 
 import { confirmDialog } from "@/components/ConfirmDialog";
@@ -17,7 +18,8 @@ export default function RulesManager() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [dialog, setDialog] = useState<RuleSeed | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo?: ApplyUndo } | null>(null);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,14 +58,29 @@ export default function RulesManager() {
     return list.sort((a, b) => Number(a.key.startsWith("w:")) - Number(b.key.startsWith("w:")) || a.label.localeCompare(b.label));
   }, [rules, categories, wallets, search]);
 
-  async function create(patterns: string[], target: RuleTarget) {
-    setSaving(true); setError(null);
+  /** Saves the rule(s), then — when asked — runs them over saved transactions (F08). */
+  async function create(patterns: string[], target: RuleTarget, apply?: RuleApply) {
+    setSaving(true); setError(null); setNotice(null);
     try {
       const res = await fetch("/api/category-rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patterns, ...target }) });
       if (!res.ok) { setError(t((await res.json().catch(() => ({}))).error ?? "Failed to save rule.")); return; }
-      setCreating(false);
+      if (apply && "categoryId" in target) {
+        const done = await runRuleApply(patterns, target.categoryId, apply);
+        if ("error" in done) setError(t("Rule saved, but applying it failed: {0}", { 0: t(done.error) }));
+        else setNotice({
+          text: t(done.updated === 1 ? "Rule saved · {n} transaction updated" : "Rule saved · {n} transactions updated", { n: done.updated }),
+          undo: done.previous.length ? done.previous : undefined,
+        });
+      }
+      setDialog(null);
       await load();
     } finally { setSaving(false); }
+  }
+
+  async function undo(previous: ApplyUndo) {
+    setNotice(null);
+    if (!(await undoRuleApply(previous))) setError(t("Couldn't undo."));
+    else setNotice({ text: t("Changes undone — the rule is kept.") });
   }
 
   async function patch(body: Record<string, unknown>) {
@@ -112,15 +129,22 @@ export default function RulesManager() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">⚡ {t("Automatic rules")}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("When importing statements, a transaction whose description contains the text gets that category (or becomes a transfer).")}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t("When importing statements, a transaction whose description contains the text gets that category (or becomes a transfer).")} {t("Rules can also be applied to transactions you already have.")}</p>
         </div>
-        <button onClick={() => setCreating(true)} className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950">+ {t("New rule")}</button>
+        <button onClick={() => setDialog({ pattern: search.trim() })} className="px-3 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-amber-950">+ {t("New rule")}</button>
       </div>
 
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search rules…")} aria-label={t("Search rules…")}
         className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
 
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+      {notice && (
+        <div className="flex items-center gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
+          <span className="flex-1">✓ {notice.text}</span>
+          {notice.undo && <button onClick={() => void undo(notice.undo!)} className="px-2 py-1 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-800">{t("Undo")}</button>}
+          <button onClick={() => setNotice(null)} aria-label={t("Close")} className="px-1"><Icon name="close" size={16} /></button>
+        </div>
+      )}
 
       {rules === null ? <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p> : groups.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">{search ? t("No matching rules.") : t("No rules yet. Create one here or while importing a statement.")}</p>
@@ -132,6 +156,12 @@ export default function RulesManager() {
                 <span className={`text-sm font-semibold ${g.tone}`}>{g.label}</span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">{t(g.rules.length === 1 ? "{n} rule" : "{n} rules", { n: g.rules.length })}</span>
                 <span className="flex-1" />
+                {!g.key.startsWith("w:") && (
+                  <button onClick={() => setDialog({ pattern: "", patterns: g.rules.map((r) => r.pattern), target: g.target, apply: "existing" })}
+                    className="px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    {t("Apply to existing…")}
+                  </button>
+                )}
                 <span className="text-xs text-slate-500 dark:text-slate-400">{t("Move to")}</span>
                 {targetSelect(g.target, (v) => { if (v !== g.target) void moveGroup(g.rules, v); })}
               </div>
@@ -156,9 +186,9 @@ export default function RulesManager() {
         </div>
       )}
 
-      {creating && (
-        <RuleDialog seed={{ pattern: search.trim() }} rules={rules ?? []} categories={categories} wallets={wallets} transferCatIds={transferCatIds}
-          saving={saving} onSave={create} onClose={() => setCreating(false)} />
+      {dialog && (
+        <RuleDialog seed={dialog} rules={rules ?? []} categories={categories} wallets={wallets} transferCatIds={transferCatIds}
+          saving={saving} onSave={create} onClose={() => setDialog(null)} />
       )}
     </div>
   );

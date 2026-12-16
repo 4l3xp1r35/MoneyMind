@@ -63,6 +63,12 @@ enum DebtRole {
   EVIDENCE
 }
 
+/// How a transaction got its category: chosen by hand (protected from rules) or set by an automatic rule
+enum CategorySource {
+  MANUAL
+  RULE
+}
+
 enum TradeDirection {
   BUY
   SELL
@@ -292,6 +298,12 @@ model Transaction {
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
+  /// MANUAL (default, also for rows older than F08) is never overwritten by a rule unless the user allows it
+  categorySource CategorySource @default(MANUAL)
+  /// The rule that set the category, when categorySource = RULE (null once that rule is deleted)
+  categoryRuleId String?
+  categoryRule   CategoryRule?  @relation(fields: [categoryRuleId], references: [id], onDelete: SetNull)
+
   typeId String?
   type   Type?   @relation(fields: [typeId], references: [id], onDelete: SetNull)
 
@@ -357,6 +369,7 @@ model Transaction {
   @@index([userId, walletId, occurredAt])
   @@index([transferId])
   @@index([debtId])
+  @@index([categoryRuleId])
 }
 
 model Platform {
@@ -478,6 +491,9 @@ model CategoryRule {
   /// (categoryId then points to the "Transfer" category; the row's own direction is kept)
   transferWalletId String?
   transferWallet   Wallet? @relation(fields: [transferWalletId], references: [id], onDelete: Cascade)
+
+  /// Transactions whose category this rule set
+  transactions Transaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

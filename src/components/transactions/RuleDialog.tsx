@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { categoryFits } from "@/lib/categories";
 import BackToClose from "@/components/BackToClose";
@@ -8,6 +8,7 @@ import {
   matchesAny, normalizePattern, splitPatterns, TRANSFER_OPT,
   type Category, type CategoryRule, type ReviewRow, type Wallet,
 } from "@/lib/importReview";
+import { previewRuleApply, type ApplyMode, type ApplyPreview, type RuleApply } from "@/lib/ruleApplyClient";
 
 export type RuleTarget = { categoryId: string } | { transferWalletId: string; direction: "INCOME" | "EXPENSE" };
 
@@ -16,6 +17,10 @@ export interface RuleSeed {
   /** Category id or TRANSFER_OPT + wallet id */
   target?: string;
   direction?: "INCOME" | "EXPENSE";
+  /** Rules that already exist (e.g. "Apply to existing" in Settings): the text can't be edited */
+  patterns?: string[];
+  /** Initial choice of where the rule acts */
+  apply?: ApplyMode;
 }
 
 /**
@@ -31,27 +36,57 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
   wallets: Wallet[];
   transferCatIds: Set<string>;
   saving: boolean;
-  onSave: (patterns: string[], target: RuleTarget) => void | Promise<void>;
+  /** `apply` is set when the rule should also run over transactions already saved (F08) */
+  onSave: (patterns: string[], target: RuleTarget, apply?: RuleApply) => void | Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const [pattern, setPattern] = useState(seed.pattern);
   const [target, setTarget] = useState(seed.target ?? "");
+  const [mode, setMode] = useState<ApplyMode>(seed.apply ?? "future");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [overrideManual, setOverrideManual] = useState(false);
+  const [preview, setPreview] = useState<{ loading: boolean; data?: ApplyPreview; error?: string }>({ loading: false });
 
-  const patterns = useMemo(() => splitPatterns(pattern).map(normalizePattern).filter(Boolean), [pattern]);
+  const locked = !!seed.patterns?.length;
+  const patterns = useMemo(() => locked ? seed.patterns!.map(normalizePattern).filter(Boolean) : splitPatterns(pattern).map(normalizePattern).filter(Boolean), [locked, seed.patterns, pattern]);
   const tooShort = patterns.some((p) => p.length < 3);
   const matches = useMemo(() => (rows ?? []).filter((r) => !r.imported && !r.pairId && matchesAny(r.description, patterns)), [rows, patterns]);
-  const replacing = rules.filter((r) => patterns.includes(r.pattern));
   const cat = categories.find((c) => c.id === target);
   const wallet = target.startsWith(TRANSFER_OPT) ? wallets.find((w) => w.id === target.slice(TRANSFER_OPT.length)) : undefined;
+  // Saving the same text with the same target changes nothing — only a different target replaces a rule
+  const replacing = rules.filter((r) => patterns.includes(r.pattern) &&
+    (wallet ? r.transferWalletId !== wallet.id : !!r.transferWalletId || r.categoryId !== target));
+
+  // Retroactive application only exists for category rules: a transfer needs a mirrored leg per row
+  const retro = mode !== "future" && !!cat;
+  const apply: RuleApply | undefined = useMemo(() => retro
+    ? { scope: mode === "existing" ? "existing" : "uncategorized", from: from || undefined, to: to || undefined, overrideManual: mode === "existing" && overrideManual }
+    : undefined, [retro, mode, from, to, overrideManual]);
+  const badRange = !!from && !!to && from > to;
+
+  // Live preview of the saved transactions the rule would change (debounced while typing)
+  useEffect(() => {
+    if (!apply || !cat || !patterns.length || tooShort || badRange) { setPreview({ loading: false }); return; }
+    const ctl = new AbortController();
+    setPreview((p) => ({ ...p, loading: true }));
+    const timer = setTimeout(() => {
+      previewRuleApply(patterns, cat.id, apply, ctl.signal)
+        .then((r) => setPreview("error" in r ? { loading: false, error: r.error } : { loading: false, data: r }))
+        .catch(() => { if (!ctl.signal.aborted) setPreview({ loading: false, error: "Failed to apply the rule." }); });
+    }, 400);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [apply, cat, patterns, tooShort, badRange]);
+  const eligible = retro ? preview.data?.eligible ?? 0 : 0;
   // A category rule only fits rows of its own type; a transfer rule fits both (the row keeps its direction)
   const fitting = cat ? matches.filter((r) => categoryFits(cat, r.direction)) : matches;
 
   function save() {
-    if (!patterns.length || !target || tooShort) return;
+    if (!patterns.length || !target || tooShort || (retro && (badRange || preview.loading))) return;
     void onSave(patterns, wallet
       ? { transferWalletId: wallet.id, direction: seed.direction ?? "EXPENSE" }
-      : { categoryId: target });
+      : { categoryId: target }, retro && eligible > 0 ? apply : undefined);
   }
 
   // Highlight the matched part of a description
@@ -71,8 +106,8 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
         className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto mm-adaptive rounded-t-[20px] sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl p-5 sm:p-6 space-y-5"
         style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div>
-          <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">{t("Create automatic rule")}</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Next imports will categorize matching transactions by themselves.")}</p>
+          <h2 id="rule-title" className="text-lg font-semibold text-slate-800 dark:text-slate-100">{locked ? t("Apply rule") : t("Create automatic rule")}</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{locked ? t("Run this rule over transactions you already have.") : t("Next imports will categorize matching transactions by themselves.")}</p>
         </div>
 
         {/* IF */}
@@ -81,10 +116,10 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
             <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold tracking-wide">{t("IF")}</span>
             {t("the description contains")}
           </label>
-          <input id="rule-pattern" autoFocus value={pattern} onChange={(e) => setPattern(e.target.value)}
+          <input id="rule-pattern" autoFocus={!locked} readOnly={locked} value={locked ? patterns.join(", ") : pattern} onChange={(e) => setPattern(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") save(); }}
             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p className="text-xs text-slate-500 dark:text-slate-400">{t("Keep only the fixed part (e.g. the store name) — remove numbers and dates that change. Several? Separate with commas.")}</p>
+          {!locked && <p className="text-xs text-slate-500 dark:text-slate-400">{t("Keep only the fixed part (e.g. the store name) — remove numbers and dates that change. Several? Separate with commas.")}</p>}
           {tooShort && <p className="text-xs text-amber-600">{t("Too short — use at least 3 letters so it doesn't catch unrelated transactions.")}</p>}
         </div>
 
@@ -109,6 +144,94 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
             )}
           </select>
         </div>
+
+        {/* Apply to (F08): future imports only, or also transactions already saved */}
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">{t("Apply rule to")}</legend>
+          <div className="grid gap-1.5">
+            {([
+              ["future", t("Future imports only")],
+              ["existing", t("Existing transactions too")],
+              ["uncategorized", t("Only transactions still to categorize")],
+            ] as const).map(([value, label]) => (
+              <label key={value} className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm cursor-pointer ${mode === value ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-slate-800 dark:text-slate-100" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"} ${value !== "future" && wallet ? "opacity-50 cursor-not-allowed" : ""}`}>
+                <input type="radio" name="rule-apply" value={value} checked={mode === value} disabled={value !== "future" && !!wallet}
+                  onChange={() => setMode(value)} className="accent-emerald-600" />
+                {label}
+              </label>
+            ))}
+          </div>
+          {wallet && mode !== "future" && <p className="text-xs text-amber-600">{t("Transfer rules only apply to future imports.")}</p>}
+
+          {retro && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                  <span>{t("From")} <span className="opacity-70">{t("(optional)")}</span></span>
+                  <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100" />
+                </label>
+                <label className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                  <span>{t("To")} <span className="opacity-70">{t("(optional)")}</span></span>
+                  <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100" />
+                </label>
+              </div>
+              {badRange && <p className="text-xs text-amber-600">{t("The start date is after the end date.")}</p>}
+
+              {mode === "existing" && (
+                <label className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <input type="checkbox" checked={overrideManual} onChange={(e) => setOverrideManual(e.target.checked)} className="mt-0.5 accent-amber-600" />
+                  <span>
+                    {t("Also replace categories chosen by hand")}
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{t("Off: only rows still to categorize or categorized by a rule change. Rows from before this option count as chosen by hand.")}</span>
+                  </span>
+                </label>
+              )}
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-4 py-3 space-y-2" aria-live="polite">
+                {!patterns.length || tooShort ? (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("Type a text to see which transactions it catches")}</p>
+                ) : preview.error ? (
+                  <p className="text-sm text-red-700 dark:text-red-400">{t(preview.error)}</p>
+                ) : !preview.data ? (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t("Looking for matches…")}</p>
+                ) : (
+                  <div className={preview.loading ? "opacity-60" : ""}>
+                    <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                      {t(preview.data.matched === 1 ? "{n} match found" : "{n} matches found", { n: preview.data.matched })}
+                    </p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {t(preview.data.eligible === 1 ? "{n} transaction eligible for update." : "{n} transactions eligible for update.", { n: preview.data.eligible })}
+                    </p>
+                    <ul className="mt-1.5 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      {preview.data.protectedManual > 0 && <li>🔒 {t("{n} categorized by hand — kept", { n: preview.data.protectedManual })}</li>}
+                      {preview.data.categorized > 0 && <li>{t("{n} already categorized — kept", { n: preview.data.categorized })}</li>}
+                      {preview.data.outranked > 0 && <li>{t("{n} caught by a more specific rule — kept", { n: preview.data.outranked })}</li>}
+                      {preview.data.wrongType > 0 && <li>{t("{n} of the other type ({type}) — kept", { n: preview.data.wrongType, type: cat!.direction === "EXPENSE" ? t("Income") : t("Expense") })}</li>}
+                      {preview.data.unchanged > 0 && <li>{t("{n} already in this category", { n: preview.data.unchanged })}</li>}
+                    </ul>
+                    {preview.data.sample.length > 0 && (
+                      <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                        {preview.data.sample.map((r) => (
+                          <li key={r.id} className="text-xs truncate text-slate-600 dark:text-slate-300">
+                            <span className="tabular-nums text-slate-500 dark:text-slate-400">{r.occurredAt.slice(0, 10)}</span> · {r.direction === "EXPENSE" ? "−" : "+"}{r.amount} € · {highlight(r.description ?? "")} <span className="text-slate-500 dark:text-slate-400">({r.category} → {cat!.name})</span>
+                          </li>
+                        ))}
+                        {preview.data.eligible > preview.data.sample.length && (
+                          <li className="text-xs text-slate-500 dark:text-slate-400">{t("…and {n} more", { n: preview.data.eligible - preview.data.sample.length })}</li>
+                        )}
+                      </ul>
+                    )}
+                    {overrideManual && preview.data.eligible > 0 && (
+                      <p className="mt-2 text-xs text-amber-600">{t("Categories you chose by hand among these will be replaced.")}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </fieldset>
 
         {/* Preview (only while importing a statement) */}
         {!rows && replacing.length > 0 && (
@@ -142,9 +265,12 @@ export default function RuleDialog({ seed, rows, rules, categories, wallets, tra
 
         <div className="flex gap-2 justify-end">
           <button onClick={onClose} className="px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">{t("Cancel")}</button>
-          <button onClick={save} disabled={saving || !patterns.length || !target || tooShort}
+          <button onClick={save} disabled={saving || !patterns.length || !target || tooShort || (retro && (badRange || preview.loading || !!preview.error))}
             className="px-5 py-2.5 text-sm font-semibold rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-40">
-            {saving ? t("Saving…") : fitting.length ? t("Create and apply to {n}", { n: fitting.length }) : t("Create rule")}
+            {saving ? t("Saving…")
+              : eligible > 0 ? t(eligible === 1 ? "Save and update {n} transaction" : "Save and update {n} transactions", { n: eligible })
+              : locked ? t("Save rule")
+              : fitting.length ? t("Create and apply to {n}", { n: fitting.length }) : t("Create rule")}
           </button>
         </div>
       </div>

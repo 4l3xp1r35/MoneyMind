@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
   const plan = planBulkCategory(rows, { id: category.id, direction: category.direction as Flow });
   const { count } = plan.change.length
-    ? await prisma.transaction.updateMany({ where: { userId, id: { in: plan.change } }, data: { categoryId: category.id } })
+    ? await prisma.transaction.updateMany({ where: { userId, id: { in: plan.change } }, data: { categoryId: category.id, categorySource: "MANUAL", categoryRuleId: null } })
     : { count: 0 };
 
   return NextResponse.json({

@@ -18,6 +18,7 @@ import MobileReview from "@/components/transactions/MobileReview";
 /** Names of the default category in any language, plus the older "To categorize". */
 const DEFAULT_CATEGORY_NAMES = UNCATEGORIZED_CATEGORY_NAMES;
 import RuleDialog, { type RuleSeed, type RuleTarget } from "@/components/transactions/RuleDialog";
+import { runRuleApply, undoRuleApply, type ApplyUndo, type RuleApply } from "@/lib/ruleApplyClient";
 import CategoryManager from "@/components/settings/CategoryManager";
 import { formatMoney } from "@/lib/money";
 import BackToClose from "@/components/BackToClose";
@@ -302,12 +303,24 @@ export default function ImportPage() {
   /** Rule dialog (create a rule with a live preview) + the confirmation shown after saving. */
   const [ruleDialog, setRuleDialog] = useState<RuleSeed | null>(null);
   const [ruleNotice, setRuleNotice] = useState<string | null>(null);
-  async function saveFromDialog(patterns: string[], target: RuleTarget) {
+  const [ruleUndo, setRuleUndo] = useState<ApplyUndo | null>(null);
+  async function saveFromDialog(patterns: string[], target: RuleTarget, apply?: RuleApply) {
     const applied = reviewRows.filter((r) => !r.imported && !r.pairId && matchesAny(r.description, patterns) &&
       ("transferWalletId" in target || categoryFits(categories.find((c) => c.id === target.categoryId) ?? { direction: "" }, r.direction))).length;
     if (!(await saveRules(patterns, target))) return;
     const name = "categoryId" in target ? categories.find((c) => c.id === target.categoryId)?.name : `⇄ ${wallets.find((w) => w.id === target.transferWalletId)?.name ?? "?"}`;
-    setRuleNotice(t(applied === 1 ? "Rule saved: \"{pattern}\" → {target} · applied to {n} row" : "Rule saved: \"{pattern}\" → {target} · applied to {n} rows", { pattern: patterns.join(", "), target: name ?? "?", n: applied }));
+    let notice = t(applied === 1 ? "Rule saved: \"{pattern}\" → {target} · applied to {n} row" : "Rule saved: \"{pattern}\" → {target} · applied to {n} rows", { pattern: patterns.join(", "), target: name ?? "?", n: applied });
+    setRuleUndo(null);
+    // F08: also run it over transactions already saved
+    if (apply && "categoryId" in target) {
+      const done = await runRuleApply(patterns.map(normalizePattern), target.categoryId, apply);
+      if ("error" in done) notice += " · " + t("applying it to saved transactions failed: {0}", { 0: t(done.error) });
+      else {
+        notice += " · " + t(done.updated === 1 ? "{n} saved transaction updated" : "{n} saved transactions updated", { n: done.updated });
+        if (done.previous.length) setRuleUndo(done.previous);
+      }
+    }
+    setRuleNotice(notice);
     setRuleDialog(null);
     setShowRules(true);
   }
@@ -743,6 +756,7 @@ export default function ImportPage() {
             amount:      parseFloat(r.amount),
             description: r.description,
             categoryId:  r.categoryId || undefined,
+            ...(r.categoryId && r.rule ? { rule: r.rule } : {}),
             direction:   r.direction,
             walletId:    walletOf(r) || undefined,
             ...(r.pairId ? { pairId: r.pairId } : {}),
@@ -839,6 +853,7 @@ export default function ImportPage() {
       amount:      parseFloat(r.amount),
       description: r.description,
       categoryId:  r.categoryId || undefined,
+      ...(r.categoryId && r.rule ? { rule: r.rule } : {}),
       direction:   r.direction,
       walletId:    walletOf(r, map, wallet) || undefined,
       ...(r.pairId ? { pairId: r.pairId } : {}),
@@ -1636,7 +1651,11 @@ export default function ImportPage() {
             {ruleNotice && (
               <div className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
                 <span className="flex-1">✓ {ruleNotice}</span>
-                <button onClick={() => setRuleNotice(null)} aria-label={t("Close")} className="px-1 text-emerald-700 dark:text-emerald-400"><Icon name="close" size={16} /></button>
+                {ruleUndo && (
+                  <button onClick={async () => { const prev = ruleUndo; setRuleUndo(null); setRuleNotice(await undoRuleApply(prev) ? t("Changes to saved transactions undone — the rule is kept.") : t("Couldn't undo.")); }}
+                    className="px-2 py-1 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-800">{t("Undo")}</button>
+                )}
+                <button onClick={() => { setRuleNotice(null); setRuleUndo(null); }} aria-label={t("Close")} className="px-1 text-emerald-700 dark:text-emerald-400"><Icon name="close" size={16} /></button>
               </div>
             )}
             {showRules && (

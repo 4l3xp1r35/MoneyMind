@@ -13,6 +13,8 @@ interface ImportRow {
   amount?: number;
   description?: string;
   categoryId?: string;
+  /** Pattern of the rule that set categoryId (left out when the user picked the category) */
+  rule?: string;
   direction?: string;
   replaceId?: unknown;
   /** Account for this row; falls back to the request's walletId, then the default account. */
@@ -100,12 +102,27 @@ export async function POST(request: NextRequest) {
   const validCatMap = new Map<string, CategoryScope>(validCategories.map((c) => [c.id, c.direction]));
 
   const plans = regular.map((r) => planImportCategory(r, validCatMap));
+
+  // F08: a category that came from one of the user's rules is marked as such (and can be updated by
+  // rules later); anything else the user picked is manual, protected from retroactive rules.
+  const rulePatterns = [...new Set(regular.map((r) => r.rule).filter((p): p is string => typeof p === "string" && !!p))];
+  const ruleByPattern = new Map(rulePatterns.length
+    ? (await prisma.categoryRule.findMany({ where: { userId, pattern: { in: rulePatterns }, transferWalletId: null }, select: { id: true, pattern: true, categoryId: true } }))
+        .map((r) => [r.pattern, r])
+    : []);
+  const sourceOf = (r: ImportRow, categoryId: string | null) => {
+    const rule = typeof r.rule === "string" ? ruleByPattern.get(r.rule) : undefined;
+    return rule && categoryId && rule.categoryId === categoryId
+      ? { categorySource: "RULE" as const, categoryRuleId: rule.id }
+      : { categorySource: "MANUAL" as const, categoryRuleId: null };
+  };
   const bucket = plans.some((p) => !p.categoryId) ? await getOrCreateUncategorizedCategory(userId, uncategorizedName) : null;
 
   const data = regular.map((r, i) => ({
     replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
     userId,
     categoryId:  plans[i].categoryId ?? bucket!.id,
+    ...sourceOf(r, plans[i].categoryId),
     direction:   plans[i].direction,
     amount:      r.amount as number,
     description: r.description?.slice(0, 500) || null,
@@ -137,6 +154,8 @@ export async function POST(request: NextRequest) {
         occurredAt:  new Date(r.date as string),
         walletId:    wallet,
         keepCategory: false,
+        categorySource: "MANUAL" as const,
+        categoryRuleId: null,
         ...{ isTransfer: true, transferId },
       });
       transferData.push(leg(dir, walletOf(r)), leg(dir === "EXPENSE" ? "INCOME" : "EXPENSE", r.transferWalletId as string));
@@ -154,6 +173,8 @@ export async function POST(request: NextRequest) {
         occurredAt:  new Date(r.date as string),
         walletId:    walletOf(r),
         keepCategory: false,
+        categorySource: "MANUAL" as const,
+        categoryRuleId: null,
         ...{ isTransfer: true, transferId },
       });
       linkUpdates.push({ id: t.id, categoryId: t.direction === "EXPENSE" ? expCat.id : incCat.id, transferId });
@@ -172,6 +193,8 @@ export async function POST(request: NextRequest) {
           occurredAt:  new Date(l.date as string),
           walletId:    walletOf(l),
           keepCategory: false,
+        categorySource: "MANUAL" as const,
+        categoryRuleId: null,
           ...{ isTransfer: true, transferId },
         });
       }
@@ -198,8 +221,8 @@ export async function POST(request: NextRequest) {
   const results = await prisma.$transaction([
     ...toUpdate
       .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
-      .map(({ replaceId, userId: _u, walletId, keepCategory, categoryId, ...rest }) => {
-        const fields = keepCategory ? rest : { ...rest, categoryId };
+      .map(({ replaceId, userId: _u, walletId, keepCategory, categoryId, categorySource, categoryRuleId, ...rest }) => {
+        const fields = keepCategory ? rest : { ...rest, categoryId, categorySource, categoryRuleId };
         return prisma.transaction.update({ where: { id: replaceId! }, data: reconciled.has(replaceId!) ? { ...fields, walletId } : fields });
       }),
     // The existing leg keeps its amount, date and description; it only becomes a transfer

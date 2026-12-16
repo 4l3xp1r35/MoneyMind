@@ -7,7 +7,8 @@ import type { CategoryScope } from "@/lib/categories";
 
 import { confirmDialog, promptDialog } from "@/components/ConfirmDialog";
 import CategoryRemoveDialog from "@/components/settings/CategoryRemoveDialog";
-export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null }
+export type MainRole = "TAX" | "FIXED" | "SAVINGS";
+export interface ManagedCategory { id: string; name: string; direction: CategoryScope; groupId?: string | null; mainRole?: MainRole | null }
 export interface CategoryGroup { id: string; name: string; color: string; categoryIds: string[] }
 
 const GROUP_COLORS = ["#6366f1", "#f43f5e", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#a855f7", "#ec4899", "#64748b"];
@@ -149,6 +150,13 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
     if (c.direction === direction) return;
     onChange(categories.map((x) => (x.id === c.id ? { ...x, direction } : x)));
     const res = await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, direction }) });
+    if (!res.ok) { flashError(c.id, (await res.json().catch(() => ({}))).error ?? "Failed"); await reload(); }
+  }
+  /** Tax / fixed / savings: subtracted from income in the Main Account's leftover */
+  async function setMainRole(c: ManagedCategory, value: string) {
+    const mainRole = (value || null) as MainRole | null;
+    onChange(categories.map((x) => (x.id === c.id ? { ...x, mainRole } : x)));
+    const res = await fetch("/api/category", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, name: c.name, mainRole }) });
     if (!res.ok) { flashError(c.id, (await res.json().catch(() => ({}))).error ?? "Failed"); await reload(); }
   }
   /** Deleting goes through the dialog: move, uncategorize or archive when transactions use it. */
@@ -320,6 +328,17 @@ export default function CategoryManager({ categories, onChange, hideNames = [] }
                   {groups.map((g) => <option key={g.id} value={g.id}>● {g.name}</option>)}
                   <option value={NEW_GROUP}>+ {t("New group…")}</option>
                 </select>
+                {c.direction !== "INCOME" && (
+                  <select value={c.mainRole ?? ""} onChange={(e) => void setMainRole(c, e.target.value)}
+                    aria-label={t("How {name} counts in the Main Account", { name: c.name })}
+                    title={t("Main Account: income minus taxes, fixed expenses and savings")}
+                    className="max-w-36 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="">{t("Not deducted")}</option>
+                    <option value="TAX">{t("Tax")}</option>
+                    <option value="FIXED">{t("Fixed expense")}</option>
+                    <option value="SAVINGS">{t("Savings")}</option>
+                  </select>
+                )}
                 {scopeSwitch(c.direction, (d) => void setScope(c, d), t("Where {name} can be used", { name: c.name }))}
               </span>
             }

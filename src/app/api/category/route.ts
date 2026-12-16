@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isCategoryScope } from "@/lib/categories";
 
+const MAIN_ROLES = ["TAX", "FIXED", "SAVINGS"];
+
 /**
  * GET /api/category — the categories that can be used (archived ones left out).
  *   ?archived=include → also the archived ones (filters, editing an old transaction)
@@ -52,8 +54,11 @@ export async function PUT(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { id, name, direction, groupId } = await request.json();
+  const { id, name, direction, groupId, mainRole } = await request.json();
   if (!id || typeof name !== "string" || !name.trim()) return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+  // mainRole: what its expenses are in the Main Account's leftover, or null for neither
+  if (mainRole !== undefined && mainRole !== null && !MAIN_ROLES.includes(mainRole))
+    return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   // groupId: a group of this user, or null to take the category out of its group
   if (groupId !== undefined && groupId !== null) {
     if (typeof groupId !== "string" || !(await prisma.categoryGroup.findFirst({ where: { id: groupId, userId: session.user.id }, select: { id: true } })))
@@ -77,7 +82,7 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim().slice(0, 100), ...(direction ? { direction } : {}), ...(groupId !== undefined ? { groupId } : {}) } });
+    const updated = await prisma.category.update({ where: { id }, data: { name: name.trim().slice(0, 100), ...(direction ? { direction } : {}), ...(groupId !== undefined ? { groupId } : {}), ...(mainRole !== undefined ? { mainRole } : {}) } });
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: "Category name already exists" }, { status: 409 });

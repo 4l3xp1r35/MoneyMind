@@ -20,6 +20,9 @@ interface Wallet {
   balance: number;
 }
 
+/** The Main Account's figure for this month (see /api/wallets?main=1) */
+interface MainLeftover { month: string; income: number; tax: number; fixed: number; savings: number; leftover: number; configured: boolean }
+
 interface Tx {
   id: string;
   description: string | null;
@@ -35,6 +38,18 @@ interface Tx {
 function fmt(n: number) {
   return formatMoney(n);
 }
+
+const BankIcon = ({ size = 20 }: { size?: number }) => (
+  <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 10 12 4l9 6" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" /><path d="M3 21h18" />
+  </svg>
+);
+const MenuIcon = ({ d }: { d: string }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+const PENCIL = "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z";
+const LINES = "M4 6h16M4 12h16M4 18h16";
+const TRASH = "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6";
 
 const ICONS = ["🏦", "💳", "💰", "🏧", "📈", "💵", "🏠", "🚗", "✈️", "🎯", "🛒"];
 const COLORS = ["#10b981", "#6366f1", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
@@ -66,6 +81,10 @@ export default function WalletsPage() {
   const [hideTransfers, setHideTransfers] = useState(false);
   const [reloadKey, setReloadKey]   = useState(0);
   const [deleteTxWallet, setDeleteTxWallet] = useState<Wallet | null>(null);
+  const [main, setMain]             = useState<MainLeftover | null>(null);
+  const [renaming, setRenaming]     = useState<Wallet | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState("");
 
   useEffect(() => {
     if (!selectedId && wallets.length > 0) {
@@ -90,9 +109,11 @@ export default function WalletsPage() {
   async function fetchWallets() {
     setLoading(true);
     try {
-      const res = await fetch("/api/wallets");
+      const res = await fetch("/api/wallets?main=1");
       if (!res.ok) throw new Error(String(res.status));
-      setWallets((await res.json()).wallets ?? []);
+      const data = await res.json();
+      setWallets(data.wallets ?? []);
+      setMain(data.main ?? null);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -131,6 +152,18 @@ export default function WalletsPage() {
     setReloadKey(k => k + 1);
   }
 
+  async function handleRename(e: React.FormEvent) {
+    e.preventDefault();
+    if (!renaming || !renameValue.trim()) return;
+    setRenameError("");
+    const res = await fetch(`/api/wallets/${renaming.id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: renameValue.trim() }),
+    });
+    if (!res.ok) { setRenameError(t((await res.json().catch(() => ({}))).error ?? "Failed")); return; }
+    setRenaming(null);
+    fetchWallets();
+  }
+
   async function handleDelete(id: string) {
     if (!(await confirmDialog(t("Delete this account? Transactions will move to the Main Account.")))) return;
     await fetch(`/api/wallets/${id}`, { method: "DELETE" });
@@ -162,11 +195,12 @@ export default function WalletsPage() {
   const totalBalance = wallets.reduce((s, w) => s + w.balance, 0);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-4xl mx-auto">
+    <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Accounts")}</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">{t("Manage your accounts and transfers")}</p>
         </div>
         <div className="flex gap-2">
           {/* A transfer needs two accounts */}
@@ -204,8 +238,8 @@ export default function WalletsPage() {
 
       {/* Wallet cards */}
       {loading ? (
-        <div className="max-w-2xl space-y-2">
-          {[1,2].map(i => <div key={i} className="h-14 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />)}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {[1,2].map(i => <div key={i} className="h-36 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />)}
         </div>
       ) : failed ? (
         <LoadError title={t("Couldn't load your accounts")} onRetry={fetchWallets} />
@@ -215,30 +249,73 @@ export default function WalletsPage() {
           <p className="text-base text-slate-600 dark:text-slate-400 mt-1">{t("Add the bank accounts, cards and cash you spend from. Each keeps its own balance.")}</p>
         </div>
       ) : (
-        <ul className="max-w-2xl divide-y divide-slate-200 dark:divide-slate-800">
-          {wallets.map((w) => (
-            <li key={w.id} className={`flex items-center gap-1 -mx-2 px-2 rounded-lg transition-colors ${selectedId === w.id ? "bg-slate-200/70 dark:bg-white/[0.07]" : "hover:bg-slate-100 dark:hover:bg-white/[0.04]"}`}>
-              <button type="button" onClick={() => setSelectedId(w.id)} aria-pressed={selectedId === w.id}
-                className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left">
-                <span className="w-7 flex items-center justify-center text-lg shrink-0" aria-hidden>{w.icon}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{w.name}</span>
-                  {w.isDefault && <span className="block text-[13px] text-slate-600 dark:text-slate-400">{t("Default")}</span>}
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {wallets.map((w) => {
+            const isMain = w.isDefault;
+            const amount = isMain && main ? main.leftover : w.balance;
+            const maxPositive = Math.max(1, ...wallets.filter((x) => !x.isDefault).map((x) => x.balance));
+            const bar = isMain
+              ? (main && main.income > 0 ? Math.max(0, Math.min(1, main.leftover / main.income)) : 0)
+              : Math.max(0, w.balance) / maxPositive;
+            const selected = selectedId === w.id;
+            return (
+              <li key={w.id}
+                className={`relative rounded-xl border p-5 transition-colors ${selected
+                  ? "border-emerald-500 dark:border-emerald-500 ring-1 ring-emerald-500/60 bg-white dark:bg-white/[0.03]"
+                  : "border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-white/[0.02] hover:border-slate-300 dark:hover:border-slate-700"}`}>
+                {/* The whole card selects the account; the menu sits above it */}
+                <button type="button" onClick={() => setSelectedId(w.id)} aria-pressed={selected}
+                  aria-label={`${w.name}, ${fmt(amount)}`}
+                  className="absolute inset-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" />
+                <div className="flex items-start gap-3 pointer-events-none">
+                  <span className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: `${w.color}26`, color: w.color }}>
+                    <BankIcon />
+                  </span>
+                  <div className="flex-1 min-w-0 pt-0.5">
+                    <p className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 truncate">{w.name}</p>
+                    {isMain && (
+                      <p className="text-[13px] leading-snug text-slate-600 dark:text-slate-400 mt-0.5">
+                        {t("Shows remaining income across all accounts after taxes, fixed monthly expenses, and savings.")}
+                      </p>
+                    )}
+                  </div>
+                  <span className="relative z-10 -mr-2 -mt-1 pointer-events-auto">
+                    <MoreMenu label={t("Account options")} items={[
+                      { label: t("Rename account"), icon: <MenuIcon d={PENCIL} />, onSelect: () => { setRenaming(w); setRenameValue(w.name); setRenameError(""); } },
+                      { label: t("Delete transactions"), icon: <MenuIcon d={LINES} />, onSelect: () => setDeleteTxWallet(w), danger: true },
+                      ...(isMain ? [] : [{ label: t("Delete account"), icon: <MenuIcon d={TRASH} />, onSelect: () => handleDelete(w.id), danger: true }]),
+                    ]} />
+                  </span>
+                </div>
+                <p className={`relative mt-4 text-[26px] font-semibold tracking-tight tabular-nums pointer-events-none ${amount < 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
+                  {fmt(amount)}
+                </p>
+                {isMain && main && (
+                  <p className="relative text-xs text-slate-600 dark:text-slate-400 tabular-nums pointer-events-none">
+                    {t("Income {income} − taxes {tax} − fixed {fixed} − savings {savings}", {
+                      income: fmt(main.income), tax: fmt(main.tax), fixed: fmt(main.fixed), savings: fmt(main.savings),
+                    })}
+                    {w.balance !== 0 && <> · {t("account balance {amount}", { amount: fmt(w.balance) })}</>}
+                  </p>
+                )}
+                <span className="relative block h-1 mt-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden pointer-events-none">
+                  <span className="block h-full rounded-full mm-progress" style={{ width: `${bar * 100}%`, backgroundColor: isMain ? "var(--chart-in)" : w.color }} />
                 </span>
-                <span className={`text-base font-semibold tabular-nums shrink-0 ${w.balance >= 0 ? "text-slate-800 dark:text-slate-100" : "text-red-700 dark:text-red-400"}`}>{fmt(w.balance)}</span>
-              </button>
-              <MoreMenu label={t("Account options")} items={[
-                { label: t("Delete transactions…"), onSelect: () => setDeleteTxWallet(w), danger: true },
-                ...(w.isDefault ? [] : [{ label: t("Delete account"), onSelect: () => handleDelete(w.id), danger: true }]),
-              ]} />
-            </li>
-          ))}
+                {isMain && main && !main.configured && (
+                  <a href="/settings?tab=categories" className="relative z-10 inline-block mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+                    {t("Mark categories as Tax, Fixed expense or Savings in Settings →")}
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {/* Transactions of selected account */}
       {selectedWallet && (
-        <section className="mt-8 max-w-2xl">
+        <section className="mt-8">
           <div className="pb-2 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
               {selectedWallet.name}{" "}{t("— Transactions")}
@@ -397,6 +474,23 @@ export default function WalletsPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {renaming && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setRenaming(null)}>
+          <BackToClose onClose={() => setRenaming(null)} />
+          <div className="absolute inset-0 bg-black/45 pointer-events-none" />
+          <form onSubmit={handleRename} role="dialog" aria-modal="true" aria-labelledby="rename-title"
+            className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 dark:border-slate-700 px-6 py-5 space-y-4">
+            <h2 id="rename-title" className="text-base font-semibold text-slate-800 dark:text-slate-100">{t("Rename account")}</h2>
+            <input autoFocus value={renameValue} maxLength={60} onChange={(e) => setRenameValue(e.target.value)} aria-label={t("Account name")}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            {renameError && <p className="text-xs text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/30 rounded-lg px-3 py-2">{renameError}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setRenaming(null)} className="flex-1 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800">{t("Cancel")}</button>
+              <button type="submit" disabled={!renameValue.trim()} className="flex-1 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">{t("Save")}</button>
+            </div>
+          </form>
         </div>
       )}
       {deleteTxWallet && (

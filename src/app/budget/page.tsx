@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import MonthSwitcher from "@/components/mobile/MonthSwitcher";
 import LoadError from "@/components/ui/LoadError";
+import type { BudgetUnit } from "@/lib/budgetPeriod";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
@@ -19,6 +20,13 @@ interface BudgetItem {
   groupName: string | null;
   groupColor: string | null;
   budgetId: string | null;
+  amount: number | null;
+  startMonth: string | null;
+  intervalCount: number;
+  intervalUnit: BudgetUnit;
+  oneOff: boolean;
+  periodFrom: string | null;
+  periodTo: string | null;
   limit: number | null;
   spent: number;
   remaining: number | null;
@@ -66,9 +74,13 @@ export default function BudgetPage() {
   useEffect(() => { fetchBudgets(); }, [fetchBudgets]);
 
   async function handleDelete(budgetId: string) {
-    const name = items.find((i) => i.budgetId === budgetId)?.categoryName ?? "";
-    if (!(await confirmDialog(t("Remove the {name} budget?", { name })))) return;
-    await fetch(`/api/budget?id=${budgetId}`, { method: "DELETE" });
+    const it = items.find((i) => i.budgetId === budgetId);
+    const name = it?.categoryName ?? "";
+    const msg = it && !it.oneOff
+      ? t("Remove the {name} budget from this month on? Earlier months keep it.", { name })
+      : t("Remove the {name} budget?", { name });
+    if (!(await confirmDialog(msg))) return;
+    await fetch(`/api/budget?id=${budgetId}&month=${month}`, { method: "DELETE" });
     fetchBudgets();
   }
 
@@ -173,6 +185,7 @@ export default function BudgetPage() {
               item={item}
               onEdit={(it) => setModalItem(items.find((i) => i.categoryId === it.categoryId) ?? null)}
               onDelete={handleDelete}
+              month={month}
             />
           ))}
         </ul>

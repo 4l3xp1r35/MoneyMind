@@ -4,12 +4,20 @@ import { useI18n } from "@/components/I18nProvider";
 import { tr } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
 import MoreMenu from "@/components/MoreMenu";
+import { formatMonth } from "@/components/mobile/MonthSwitcher";
+import type { BudgetUnit } from "@/lib/budgetPeriod";
 interface BudgetItem {
   categoryId: string;
   categoryName: string;
   /** Archived category still shown for its history */
   archived?: boolean;
   budgetId: string | null;
+  amount?: number | null;
+  intervalCount?: number;
+  intervalUnit?: BudgetUnit;
+  oneOff?: boolean;
+  periodFrom?: string | null;
+  periodTo?: string | null;
   limit: number | null;
   spent: number;
   remaining: number | null;
@@ -21,6 +29,23 @@ interface Props {
   item: BudgetItem;
   onEdit: (item: BudgetItem) => void;
   onDelete: (budgetId: string) => void;
+  month: string;
+}
+
+const UNIT_LABEL: Record<BudgetUnit, string> = { DAY: "Day(s)", WEEK: "Week(s)", MONTH: "Month(s)", YEAR: "Year(s)" };
+
+/** "Every 3 months · Jun–Aug", "Every 2 weeks · €X for this month", "One-off", or "" for a plain monthly budget. */
+function periodText(item: BudgetItem, month: string, t: (k: string, v?: Record<string, string | number>) => string) {
+  if (!item.budgetId) return "";
+  if (item.oneOff) return t("One-off");
+  const n = item.intervalCount ?? 1, unit = item.intervalUnit ?? "MONTH";
+  if (unit === "MONTH" && n === 1) return "";
+  const every = t("Every {n} {unit}", { n, unit: t(UNIT_LABEL[unit]).toLowerCase() });
+  if ((unit === "DAY" || unit === "WEEK") && item.amount) return `${every} (${formatMoney(item.amount)})`;
+  const { periodFrom: from, periodTo: to } = item;
+  if (from && to && (from !== month || to !== month))
+    return `${every} · ${formatMonth(from, "short")}–${formatMonth(to, "short")} ${to.slice(0, 4)}`;
+  return every;
 }
 
 // A budget is a hairline row: the bar and the figure carry the status; colour only when it needs attention
@@ -37,7 +62,7 @@ function fmt(n: number) {
   return formatMoney(n);
 }
 
-export default function BudgetCard({ item, onEdit, onDelete }: Props) {
+export default function BudgetCard({ item, onEdit, onDelete, month }: Props) {
   const { t } = useI18n();
   const s = statusStyles[item.status];
   const pct = Math.min(item.percentage ?? 0, 100);
@@ -69,6 +94,7 @@ export default function BudgetCard({ item, onEdit, onDelete }: Props) {
                 <span className="text-red-700 dark:text-red-400">{t("{amount} over", { amount: fmt(Math.abs(item.remaining)) })}</span>
               )}
               {item.status === "warning" && <> · {tr(statusLabel.warning)}</>}
+              {periodText(item, month, t) && <> · {periodText(item, month, t)}</>}
             </span>
           </>
         ) : (

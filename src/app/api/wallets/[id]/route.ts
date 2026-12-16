@@ -12,17 +12,27 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!existing || existing.userId !== session.user.id)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const { name, icon, color } = await request.json();
+  const { name, icon, color } = (await request.json().catch(() => ({}))) ?? {};
+  if (name !== undefined && (typeof name !== "string" || !name.trim() || name.trim().length > 60))
+    return NextResponse.json({ error: "Invalid name" }, { status: 400 });
+  if (icon !== undefined && (typeof icon !== "string" || icon.length > 8))
+    return NextResponse.json({ error: "Invalid icon" }, { status: 400 });
+  if (color !== undefined && (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)))
+    return NextResponse.json({ error: "Invalid color" }, { status: 400 });
 
-  const updated = await prisma.wallet.update({
-    where: { id },
-    data: {
-      ...(name ? { name: name.trim() } : {}),
-      ...(icon ? { icon } : {}),
-      ...(color ? { color } : {}),
-    },
-  });
-  return NextResponse.json(updated);
+  try {
+    const updated = await prisma.wallet.update({
+      where: { id },
+      data: {
+        ...(name ? { name: name.trim() } : {}),
+        ...(icon ? { icon } : {}),
+        ...(color ? { color } : {}),
+      },
+    });
+    return NextResponse.json(updated);
+  } catch {
+    return NextResponse.json({ error: "An account with this name already exists" }, { status: 409 });
+  }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

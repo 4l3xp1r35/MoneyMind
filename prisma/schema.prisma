@@ -36,6 +36,21 @@ enum ValuationMethod {
   AVG
 }
 
+/// Unit of a budget's recurring period
+enum BudgetUnit {
+  DAY
+  WEEK
+  MONTH
+  YEAR
+}
+
+/// What a category's expenses are for the Main Account's "leftover" (income minus these)
+enum MainAccountRole {
+  TAX
+  FIXED
+  SAVINGS
+}
+
 enum Recurrence {
   WEEKLY
   MONTHLY
@@ -195,6 +210,9 @@ model Category {
 
   /// Archived: kept on its existing transactions and in reports, but can't be picked for new ones
   archivedAt DateTime?
+
+  /// Counts as tax / fixed expense / savings in the Main Account's leftover; null = neither
+  mainRole MainAccountRole?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -410,11 +428,17 @@ model Budget {
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
-  /// Monthly spending limit
+  /// Spending limit for one period
   amount Decimal @db.Decimal(19, 4)
 
-  /// "YYYY-MM" — e.g. "2025-03"
+  /// "YYYY-MM" — the month it starts in (see src/lib/budgetPeriod.ts). Amount 0 = stop from here on.
   month String
+
+  /// The limit covers one period of intervalCount × intervalUnit, repeating until a later row replaces it
+  intervalCount Int        @default(1)
+  intervalUnit  BudgetUnit @default(MONTH)
+  /// Only for `month`, no repeat
+  oneOff        Boolean    @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

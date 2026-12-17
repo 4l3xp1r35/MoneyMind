@@ -3,8 +3,10 @@
 import { haptic } from "@/lib/haptics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
-import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barDanger } from "@/components/mobile/MobileNav";
+import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barDanger, barSecondary } from "@/components/mobile/MobileNav";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
+import VoiceListPanel, { MicIcon, VoiceAddButton } from "@/components/shopping/VoiceListPanel";
+import type { VoiceItem } from "@/lib/voiceList";
 import { useShoppingList, useShoppingLists } from "@/components/shopping/useShoppingList";
 import { LIST_ICONS, itemTotal, parseQuickItem, storeName, type ShoppingInput, type ShoppingItem, type ShoppingList } from "@/lib/shopping";
 import { formatMoney } from "@/lib/money";
@@ -161,6 +163,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
   const [showBought, setShowBought] = useState(false);
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const total = pending.reduce((s, i) => s + itemTotal(i), 0);
 
@@ -172,6 +175,15 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
     inputRef.current?.focus(); // keep the keyboard open for the next item
     const err = await add({ name, quantity });
     if (err) { setAddError(t(err)); setDraft(draft); }
+  }
+
+  async function addSpoken(spoken: VoiceItem[]) {
+    setAddError(null);
+    haptic("tap");
+    for (const it of spoken) {
+      const err = await add(it);
+      if (err) { setAddError(t(err)); return; }
+    }
   }
 
   function row(i: ShoppingItem) {
@@ -273,10 +285,13 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
           <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130} enterKeyHint="enter"
             aria-label={t("Add an item")} placeholder={t("Add an item…")}
             className="flex-1 min-w-0 h-12 px-4 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
+          {!draft.trim() && <VoiceAddButton onItems={(xs) => void addSpoken(xs)} onStatus={setVoiceStatus}
+            className={`${barSecondary} flex-none w-14 px-0 text-emerald-700 dark:text-emerald-400`} />}
           <button type="submit" disabled={!draft.trim()} aria-label={t("Add")}
             className={`${barPrimary} flex-none w-14 px-0`}><svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
         </form>
       </MobileNav>
+      {voiceStatus && !addError && <p aria-live="polite" className="fixed left-4 right-4 z-40 text-center text-base text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 rounded-xl py-2 shadow" style={{ bottom: MOBILE_NAV_PADDING }}>🎤 {voiceStatus}</p>}
       {addError && <p className="fixed left-4 right-4 z-40 text-center text-base text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-xl py-2" style={{ bottom: MOBILE_NAV_PADDING }}>{addError}</p>}
 
       {editing && (
@@ -295,7 +310,8 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
 
 export default function MobileListsPage() {
   const { t } = useI18n();
-  const { lists, failed, create, rename, remove, removeMany, reload } = useShoppingLists();
+  const { lists, failed, create, createWithItems, rename, remove, removeMany, reload } = useShoppingLists();
+  const [voice, setVoice] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "new" | ShoppingList>(null);
   const [selecting, setSelecting] = useState(false);
@@ -358,6 +374,18 @@ export default function MobileListsPage() {
   }
 
   const current = lists?.find((l) => l.id === openId) ?? null;
+  const voiceEl = voice && (
+    <Sheet onClose={() => setVoice(false)} title={`🎤 ${t("New list by voice")}`}>
+      <VoiceListPanel mobile inputCls={`${sheetInputCls} text-lg`}
+        onCreate={async (name, icon, items) => {
+          const res = await createWithItems(name, icon, items);
+          if (typeof res === "string") return res;
+          setVoice(false); open(res.id);
+          if (res.merged) void noticeDialog(t("You already had the list “{name}” — the items were added to it.", { name: res.name }));
+          return null;
+        }} />
+    </Sheet>
+  );
   const sheetEl = sheet && (
     <ListSheet
       key={sheet === "new" ? "new" : sheet.id}
@@ -467,12 +495,17 @@ export default function MobileListsPage() {
             <Icon name="trash" />{deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
           </button>
         ) : (
-          <button onClick={() => setSheet("new")} className={barPrimary}>
-            + {t("New list")}
-          </button>
+          <>
+            <button onClick={() => setSheet("new")} className={barPrimary}>
+              + {t("New list")}
+            </button>
+            <button onClick={() => setVoice(true)} aria-label={t("Create by voice")} title={t("Create by voice")}
+              className={`${barSecondary} flex-none w-14 px-0 text-emerald-700 dark:text-emerald-400`}><MicIcon /></button>
+          </>
         )}
       </MobileNav>
       {sheetEl}
+      {voiceEl}
     </div>
   );
 }

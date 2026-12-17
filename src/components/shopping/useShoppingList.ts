@@ -32,6 +32,15 @@ export function useShoppingLists() {
     return data as ShoppingList;
   }
 
+  /** New list with its items in one go (voice). A list with that name already there gets the items instead. */
+  async function createWithItems(name: string, icon: string, items: { name: string; quantity: number }[]): Promise<(ShoppingList & { merged?: boolean }) | string> {
+    const res = await fetch("/api/shopping/lists", { method: "POST", headers: json, body: JSON.stringify({ name, icon, items }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return errOf(data);
+    await load();
+    return data as ShoppingList & { merged?: boolean };
+  }
+
   async function rename(id: string, input: { name?: string; icon?: string }): Promise<string | null> {
     const res = await fetch(`/api/shopping/lists/${encodeURIComponent(id)}`, { method: "PATCH", headers: json, body: JSON.stringify(input) });
     const data = await res.json().catch(() => ({}));
@@ -56,7 +65,7 @@ export function useShoppingLists() {
     return failed;
   }
 
-  return { lists, failed, create, rename, remove, removeMany, reload: load };
+  return { lists, failed, create, createWithItems, rename, remove, removeMany, reload: load };
 }
 
 /** Items of one list. `onChange` runs after every change, so list counters can refresh. */

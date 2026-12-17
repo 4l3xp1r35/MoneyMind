@@ -34,6 +34,24 @@ export function validateList(body: unknown, all: boolean): { name?: string; icon
   return out;
 }
 
+const MAX_BULK = 100;
+
+/** Items sent with a new list (voice): [{ name, quantity? }]. Returns an error message or the clean items. */
+export function validateBulkItems(raw: unknown): { name: string; quantity: number }[] | string {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_BULK) return "Invalid items";
+  const out: { name: string; quantity: number }[] = [];
+  for (const it of raw) {
+    if (!it || typeof it !== "object") return "Invalid items";
+    const { name, quantity } = it as Record<string, unknown>;
+    if (typeof name !== "string" || !name.trim()) return "Invalid items";
+    const q = quantity === undefined ? 1 : Number(quantity);
+    if (!Number.isInteger(q) || q < 1 || q > 999) return "Quantity must be between 1 and 999";
+    out.push({ name: name.trim().replace(/\s+/g, " ").slice(0, 120), quantity: q });
+  }
+  return out;
+}
+
 /**
  * Quick add: "Milk x2", "2x milk", "milk ×3" → { name: "Milk", quantity: 2 }.
  * Lets the user just keep typing item after item.

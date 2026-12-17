@@ -11,6 +11,8 @@ import { confirmDialog, noticeDialog } from "@/components/ConfirmDialog";
 import InlineName from "@/components/shopping/InlineName";
 import Icon from "@/components/Icon";
 import LoadError from "@/components/ui/LoadError";
+import VoiceListPanel, { MicIcon, VoiceAddButton } from "@/components/shopping/VoiceListPanel";
+import type { VoiceItem } from "@/lib/voiceList";
 const eur = (n: number) => formatMoney(n);
 const inputCls = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 const labelCls = "block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1";
@@ -158,7 +160,16 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
   const [showBought, setShowBought] = useState(false);
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const quickRef = useRef<HTMLInputElement>(null);
+
+  async function addSpoken(spoken: VoiceItem[]) {
+    setAddError(null);
+    for (const it of spoken) {
+      const err = await add(it);
+      if (err) { setAddError(t(err)); return; }
+    }
+  }
 
   useEffect(() => { setEditing(null); setRenaming(false); setDraft(""); setAddError(null); quickRef.current?.focus(); }, [list.id]);
 
@@ -247,11 +258,14 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
           <input ref={quickRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130}
             aria-label={t("Add an item")} placeholder={t("Type an item and press Enter…")}
             className={`${inputCls} text-base py-2.5`} />
+          <VoiceAddButton onItems={(xs) => void addSpoken(xs)} onStatus={setVoiceStatus}
+            className="shrink-0 w-11 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40" />
           <button type="submit" disabled={!draft.trim()} className="shrink-0 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-50">
             + {t("Add")}
           </button>
         </form>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">{t("Tip: “Milk x2” adds two. Click a name to rename it, ✎ for price, link or notes.")}</p>
+        {voiceStatus && <p className="text-sm text-slate-700 dark:text-slate-200 mt-1" aria-live="polite">🎤 {voiceStatus}</p>}
         {addError && <p className="text-sm text-red-700 dark:text-red-400 mt-1">{addError}</p>}
       </div>
 
@@ -287,7 +301,8 @@ function ListDetail({ list, lists, onRename, onDelete, onItemsChanged }: {
 
 export default function ListsPage() {
   const { t } = useI18n();
-  const { lists, failed, create, rename, remove, removeMany, reload } = useShoppingLists();
+  const { lists, failed, create, createWithItems, rename, remove, removeMany, reload } = useShoppingLists();
+  const [voice, setVoice] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -342,12 +357,35 @@ export default function ListsPage() {
     return null;
   }
 
+  async function createByVoice(name: string, icon: string, items: { name: string; quantity: number }[]) {
+    const res = await createWithItems(name, icon, items);
+    if (typeof res === "string") return res;
+    setCurrentId(res.id);
+    setVoice(false);
+    if (res.merged) void noticeDialog(t("You already had the list “{name}” — the items were added to it.", { name: res.name }));
+    return null;
+  }
+
+  const voiceBtn = (
+    <button onClick={() => { setVoice(true); setCreating(false); }}
+      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
+      <MicIcon size={16} /> {t("Create by voice")}
+    </button>
+  );
+
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("nav.shopping")}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("Create a list (a store, a project, presents…) and then just type what goes in it.")}</p>
       </div>
+
+      {voice && (
+        <div className={`${cardCls} p-5 max-w-2xl`}>
+          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-3">{t("New list by voice")}</h2>
+          <VoiceListPanel inputCls={inputCls} onCreate={createByVoice} onCancel={() => setVoice(false)} />
+        </div>
+      )}
 
       {lists === null && failed ? (
         <LoadError title={t("Couldn't load your lists")} onRetry={() => void reload()} />
@@ -360,6 +398,7 @@ export default function ListsPage() {
             <p className="text-sm text-slate-500 dark:text-slate-400">{t("Give it a name — then you add the items one by one.")}</p>
           </div>
           <div className="text-left"><ListNameForm big submitLabel={t("Create list")} onSubmit={createList} /></div>
+          {!voice && <div className="w-fit mx-auto">{voiceBtn}</div>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-[17rem_minmax(0,1fr)] gap-6 items-start">
@@ -416,9 +455,12 @@ export default function ListsPage() {
               ) : creating ? (
                 <div className="p-1"><ListNameForm submitLabel={t("Create")} onSubmit={createList} onCancel={() => setCreating(false)} initial={undefined} big /></div>
               ) : (
-                <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
-                  + {t("New list")}
-                </button>
+                <>
+                  <button onClick={() => setCreating(true)} className="w-full px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-left">
+                    + {t("New list")}
+                  </button>
+                  {!voice && voiceBtn}
+                </>
               )}
             </div>
           </aside>

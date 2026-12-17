@@ -33,18 +33,32 @@ interface Props {
 }
 
 const UNIT_LABEL: Record<BudgetUnit, string> = { DAY: "Day(s)", WEEK: "Week(s)", MONTH: "Month(s)", YEAR: "Year(s)" };
+const EVERY_ONE: Record<BudgetUnit, string> = { DAY: "Daily", WEEK: "Weekly", MONTH: "Monthly", YEAR: "Yearly" };
+const PER_UNIT: Record<BudgetUnit, string> = { DAY: "{amount} per day", WEEK: "{amount} per week", MONTH: "{amount} per month", YEAR: "{amount} per year" };
 
-/** "Every 3 months · Jun–Aug", "Every 2 weeks · €X for this month", "One-off", or "" for a plain monthly budget. */
-function periodText(item: BudgetItem, month: string, t: (k: string, v?: Record<string, string | number>) => string) {
+type T = (k: string, v?: Record<string, string | number>) => string;
+
+/** "jun–ago 2026" or "dez 2026–nov 2027" */
+function monthRange(from: string, to: string) {
+  if (from === to) return `${formatMonth(from, "short")} ${from.slice(0, 4)}`;
+  if (from.slice(0, 4) === to.slice(0, 4)) return `${formatMonth(from, "short")}–${formatMonth(to, "short")} ${to.slice(0, 4)}`;
+  return `${formatMonth(from, "short")} ${from.slice(0, 4)}–${formatMonth(to, "short")} ${to.slice(0, 4)}`;
+}
+
+/** Always says how the budget repeats: "Monthly", "Weekly · €10 per week", "Every 3 months · jun–ago 2026", "One-off · dez 2026". */
+function periodText(item: BudgetItem, month: string, t: T) {
   if (!item.budgetId) return "";
-  if (item.oneOff) return t("One-off");
+  if (item.oneOff) return `${t("One-off")} · ${monthRange(month, month)}`;
   const n = item.intervalCount ?? 1, unit = item.intervalUnit ?? "MONTH";
-  if (unit === "MONTH" && n === 1) return "";
-  const every = t("Every {n} {unit}", { n, unit: t(UNIT_LABEL[unit]).toLowerCase() });
-  if ((unit === "DAY" || unit === "WEEK") && item.amount) return `${every} (${formatMoney(item.amount)})`;
+  const every = n === 1 ? t(EVERY_ONE[unit]) : t("Every {n} {unit}", { n, unit: t(UNIT_LABEL[unit]).toLowerCase() });
+  if (unit === "DAY" || unit === "WEEK") {
+    if (!item.amount) return every;
+    const per = n === 1 ? t(PER_UNIT[unit], { amount: formatMoney(item.amount) })
+      : t("{amount} every {n} {unit}", { amount: formatMoney(item.amount), n, unit: t(UNIT_LABEL[unit]).toLowerCase() });
+    return `${every} · ${per}`;
+  }
   const { periodFrom: from, periodTo: to } = item;
-  if (from && to && (from !== month || to !== month))
-    return `${every} · ${formatMonth(from, "short")}–${formatMonth(to, "short")} ${to.slice(0, 4)}`;
+  if (from && to && from !== to) return `${every} · ${monthRange(from, to)}`;
   return every;
 }
 

@@ -1667,4 +1667,10 @@ export const ptPhrases: Record<string, string> = {
   "Invalid name": "Nome inválido",
   "{name} — Budget": "{name} — Orçamento",
   "Account not found": "Conta não encontrada",
+  "Daily": "Diário",
+  "{amount} per day": "{amount} por dia",
+  "{amount} per week": "{amount} por semana",
+  "{amount} per month": "{amount} por mês",
+  "{amount} per year": "{amount} por ano",
+  "{amount} every {n} {unit}": "{amount} a cada {n} {unit}",
 };

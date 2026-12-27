@@ -10,6 +10,8 @@ services:
       - path: .env
         required: false
     environment:
+      # The Postgres container below ("db"), not the DATABASE_URL in .env (that one is for tools run on the host)
+      - DATABASE_URL=${DOCKER_DATABASE_URL:?set DOCKER_DATABASE_URL in .env}
       - PRICES_SERVICE_URL=http://prices:3001
       - OCR_SERVICE_URL=http://ocr:8000
       - NODE_ENV=production
@@ -88,13 +90,15 @@ services:
 
   # ── Worker microservice ────────────────────────────────────────────────────
   # Background job runner (node-cron):
-  #   - every minute: generate due recurring transactions for all users
+  #   - every 6 hours (and on start): generate due recurring transactions for all users
   worker:
     build:
       context: .
       dockerfile: services/worker/Dockerfile
     container_name: moneymind-worker
     restart: always
+    environment:
+      - DATABASE_URL=${DOCKER_DATABASE_URL:?set DOCKER_DATABASE_URL in .env}
     env_file:
       - path: .env.local   # needs DATABASE_URL
         required: false

@@ -527,7 +527,7 @@ export default function VehiclesPage() {
                           {meta.charging && <th className="px-4 py-2 text-right font-semibold">{t("Energy")}</th>}
                           {meta.charging && <th className="px-4 py-2 text-right font-semibold">{t("Charging")}</th>}
                           {meta.fuel && <th className="px-4 py-2 text-right font-semibold">{t("Fuel")}</th>}
-                          <th className="px-4 py-2 text-right font-semibold">{t("Total")}</th>
+                          {meta.charging && meta.fuel && <th className="px-4 py-2 text-right font-semibold">{t("Total")}</th>}
                           <th className="px-4 py-2 text-right font-semibold">€/km</th>
                           {meta.charging && <th className="px-4 py-2 text-right font-semibold">{t("Expense")}</th>}
                         </tr>
@@ -543,9 +543,9 @@ export default function VehiclesPage() {
                               <td data-label={t("Total")} className="m-only px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
                               <td data-label="km" className="px-4 py-2.5 text-right tabular-nums">{kmM ? num(kmM, 0) : "—"}</td>
                               {meta.charging && <td data-label={t("Energy")} className="px-4 py-2.5 text-right tabular-nums">{m.kwh ? kwh(m.kwh) : "—"}</td>}
-                              {meta.charging && <td data-label={t("Charging")} className="px-4 py-2.5 text-right tabular-nums">{charge ? eur(charge) : "—"}</td>}
-                              {meta.fuel && <td data-label={t("Fuel")} className="px-4 py-2.5 text-right tabular-nums">{m.fuelCost ? eur(m.fuelCost) : "—"}</td>}
-                              <td data-label={t("Total")} className="m-hide px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>
+                              {meta.charging && <td data-label={t("Charging")} className={`${meta.fuel ? "" : "m-hide "}px-4 py-2.5 text-right tabular-nums`}>{charge ? eur(charge) : "—"}</td>}
+                              {meta.fuel && <td data-label={t("Fuel")} className={`${meta.charging ? "" : "m-hide "}px-4 py-2.5 text-right tabular-nums`}>{m.fuelCost ? eur(m.fuelCost) : "—"}</td>}
+                              {meta.charging && meta.fuel && <td data-label={t("Total")} className="m-hide px-4 py-2.5 text-right tabular-nums font-semibold">{eur(tot)}</td>}
                               <td data-label="€/km" className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">{kmM && tot ? eur(tot / kmM) : "—"}</td>
                               {meta.charging && (
                                 <td data-label={t("Expense")} className="m-full px-4 py-2.5 text-right whitespace-nowrap">

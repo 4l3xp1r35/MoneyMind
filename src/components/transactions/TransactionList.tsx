@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TransactionFormData } from "./TransactionModal";
 import { TransferModal } from "./TransferEditor";
 
@@ -11,6 +11,9 @@ import { amountTone } from "@/lib/amountTone";
 import { noticeDialog } from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
 import CategoryGlyph from "@/components/CategoryGlyph";
+import RuleOffer, { type RuleOfferSeed } from "./RuleOffer";
+import { categoryFits, isTransferCategoryName, isUncategorizedName } from "@/lib/categories";
+import { quickRulePattern, ruleAlreadyThere } from "@/lib/quickRule";
 export interface Transaction {
   id: string;
   description: string | null;
@@ -76,6 +79,40 @@ export default function TransactionList({ transactions, loading, categories = []
   const [catBusy,    setCatBusy]    = useState(false);
   const [lastBulk,   setLastBulk]   = useState<BulkResult | null>(null); // for undo
   const [undoing,    setUndoing]    = useState(false);
+  const [catEdit,    setCatEdit]    = useState<string | null>(null); // row whose category is being picked in place
+  const [catSaving,  setCatSaving]  = useState<string | null>(null);
+  const [ruleOffer,  setRuleOffer]  = useState<RuleOfferSeed | null>(null);
+  const [rules,      setRules]      = useState<{ pattern: string; categoryId: string; transferWalletId?: string | null }[]>([]);
+  const closeOffer = useCallback(() => setRuleOffer(null), []);
+
+  const loadRules = useCallback(() => {
+    fetch("/api/category-rules").then((r) => (r.ok ? r.json() : [])).then((x) => setRules(Array.isArray(x) ? x : [])).catch(() => {});
+  }, []);
+  useEffect(loadRules, [loadRules]);
+
+  /** Quick category change from the list; then offers to turn it into a rule. */
+  async function changeCategory(tx: Transaction, categoryId: string) {
+    setCatEdit(null);
+    if (!categoryId || categoryId === tx.category.id) return;
+    const cat = categories.find((c) => c.id === categoryId);
+    setCatSaving(tx.id);
+    try {
+      const res = await fetch(`/api/transactions/${tx.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categoryId }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        void noticeDialog(t(d.error ?? "Couldn't change the category"));
+        return;
+      }
+      const pattern = quickRulePattern(tx.description);
+      setRuleOffer(cat && pattern && !isUncategorizedName(cat.name) && !ruleAlreadyThere(rules, pattern, cat.id)
+        ? { pattern, categoryId: cat.id, categoryName: cat.name } : null);
+      onDeleted();
+    } finally { setCatSaving(null); }
+  }
 
   // New filters: "all matching" meant the old ones
   useEffect(() => { setAllMatching(false); }, [filterQuery]);
@@ -234,6 +271,15 @@ export default function TransactionList({ transactions, loading, categories = []
     .filter((c) => allMatching || c.direction === "BOTH" || [...pickDirs].every((d) => d === c.direction))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Categories a single row can take (its direction, not archived, not the transfer ones)
+  const rowCategories = (tx: Transaction) => categories
+    .filter((c) => !c.archivedAt && !isTransferCategoryName(c.name) && categoryFits(c, tx.direction))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const offerBar = ruleOffer && (
+    <RuleOffer seed={ruleOffer} onClose={closeOffer} onDone={() => { loadRules(); onDeleted(); }} />
+  );
+
   const undoBar = lastBulk && (
     <div role="status" className="flex items-center justify-between gap-3 mb-3 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-sm">
       <span className="text-emerald-900 dark:text-emerald-200 text-xs">
@@ -278,6 +324,7 @@ export default function TransactionList({ transactions, loading, categories = []
   if (transactions.length === 0) {
     return (
       <>
+      {offerBar}
       {undoBar}
       <div className="py-16 text-center">
         <p className="text-sm text-slate-500 dark:text-slate-400">{t("No transactions found")}</p>
@@ -289,6 +336,7 @@ export default function TransactionList({ transactions, loading, categories = []
 
   return (
     <>
+      {offerBar}
       {undoBar}
 
       {/* Bulk action bar */}
@@ -455,7 +503,32 @@ export default function TransactionList({ transactions, loading, categories = []
                     </div>
                   </td>
                   <td className="py-3 pr-4">
-                    <span className="text-sm text-slate-600 dark:text-slate-400">{tx.category.name}</span>
+                    {isTransfer || categories.length === 0 ? (
+                      <span className="text-sm text-slate-600 dark:text-slate-400">{tx.category.name}</span>
+                    ) : catEdit === tx.id ? (
+                      <select
+                        autoFocus
+                        aria-label={t("Category")}
+                        defaultValue={tx.category.id}
+                        onChange={(e) => void changeCategory(tx, e.target.value)}
+                        onBlur={() => setCatEdit(null)}
+                        onKeyDown={(e) => { if (e.key === "Escape") setCatEdit(null); }}
+                        className="max-w-44 px-1.5 py-0.5 text-sm rounded-md border border-emerald-500 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                      >
+                        {!rowCategories(tx).some((c) => c.id === tx.category.id) && <option value={tx.category.id}>{tx.category.name}</option>}
+                        {rowCategories(tx).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setCatEdit(tx.id); setConfirmId(null); }}
+                        disabled={catSaving === tx.id}
+                        title={t("Change category")}
+                        className="-mx-1 px-1 rounded-md text-sm text-slate-600 dark:text-slate-400 border border-transparent hover:border-dashed hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50"
+                      >
+                        {catSaving === tx.id ? "…" : tx.category.name}
+                      </button>
+                    )}
                     {tx.debt && (
                       <a href="/debts" title={t(tx.debtRole === "INCREASE" ? "Increases the debt with {name}" : tx.debtRole === "EVIDENCE" ? "Proof for the debt with {name}" : "Pays down the debt with {name}", { name: tx.debt.name })}
                         className="ml-2 inline-flex items-center gap-0.5 max-w-36 text-xs text-amber-700 dark:text-amber-300 hover:underline align-middle">
@@ -491,6 +564,7 @@ export default function TransactionList({ transactions, loading, categories = []
                                 occurredAt: tx.occurredAt.slice(0, 10),
                                 recurrence: "",
                                 walletId: tx.wallet?.id ?? "",
+                                debt: tx.debt ? { id: tx.debt.id, name: tx.debt.name, role: tx.debtRole ?? null } : null,
                               })
                         }
                         className="p-1.5 rounded-md transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"

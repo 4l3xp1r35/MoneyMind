@@ -676,7 +676,7 @@ export default function MobileDebtsPage() {
           onSaved={() => { void load(); setView({ type: "debt", id: current.id }); }} />
       )}
       {view?.type === "tx" && current && (
-        <TransactionSheet mode={{ type: "edit", tx: view.tx }} defaultDate={today()} categories={categories} wallets={wallets} defaultWalletId=""
+        <TransactionSheet mode={{ type: "edit", tx: view.tx }} defaultDate={today()} categories={categories} wallets={wallets} defaultWalletId="" hideDebt
           onClose={() => setView({ type: "debt", id: current.id })}
           onSaved={() => { void load(); setView({ type: "debt", id: current.id }); }} />
       )}

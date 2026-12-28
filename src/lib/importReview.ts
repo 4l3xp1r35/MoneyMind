@@ -1,6 +1,7 @@
 /**
  * Shared model of the statement-import review step (desktop table and mobile feed).
  */
+import type { LinkPurpose } from "@/lib/debts";
 
 export interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 export interface CategoryRule { id: string; pattern: string; categoryId: string; transferWalletId?: string | null }
@@ -23,7 +24,12 @@ export interface ReviewRow {
   link?: TransferLink;       // existing transaction in another account that looks like the other leg of a transfer
   linkOn?: boolean;          // import as a transfer linked to `link` (the user can decline)
   transferTo?: string;       // transfer with this account (no statement of its own): its leg is created on import
+  debt?: RowDebt;            // linked to one of the user's debts on import (not for transfers)
+  invoice?: File;            // invoice PDF uploaded to the user's Google Drive right after import
 }
+
+/** A debt picked for a row in the review, and what the row does to it. */
+export interface RowDebt { id: string; name: string; purpose: LinkPurpose }
 
 /** Option value prefix in the category select for "transfer with account X". */
 export const TRANSFER_OPT = "__transfer:";

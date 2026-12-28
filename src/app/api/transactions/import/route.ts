@@ -7,6 +7,7 @@ import { getOrCreateDefaultWallet, getOrCreateTransferCategories } from "@/lib/w
 import { getOrCreateUncategorizedCategory } from "@/lib/uncategorized";
 import { planImportCategory } from "@/lib/importCategories";
 import type { CategoryScope } from "@/lib/categories";
+import { isLinkPurpose, roleForPurpose, type LinkPurpose } from "@/lib/debts";
 
 interface ImportRow {
   date?: string;
@@ -25,6 +26,11 @@ interface ImportRow {
   linkId?: string;
   /** Transfer with another account that has no statement: the mirrored leg is created there too. */
   transferWalletId?: string;
+  /** Link this row to one of the user's debts (regular rows only), with what it does to the balance */
+  debtId?: string;
+  debtPurpose?: LinkPurpose;
+  /** Client key: the response maps it to the saved transaction's id (e.g. to attach its invoice next) */
+  ref?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -116,10 +122,28 @@ export async function POST(request: NextRequest) {
       ? { categorySource: "RULE" as const, categoryRuleId: rule.id }
       : { categorySource: "MANUAL" as const, categoryRuleId: null };
   };
+  // Debts: every one referenced must be the user's; REPLACE needs a starting amount to replace
+  const debtIds = [...new Set(regular.map((r) => r.debtId).filter((d): d is string => typeof d === "string" && !!d))];
+  const debts = debtIds.length ? await prisma.debt.findMany({ where: { id: { in: debtIds }, userId }, select: { id: true, initialAmount: true } }) : [];
+  if (debts.length !== debtIds.length) return NextResponse.json({ error: "Debt not found" }, { status: 404 });
+  for (const r of regular) {
+    if (!r.debtId) continue;
+    if (!isLinkPurpose(r.debtPurpose)) return NextResponse.json({ error: "Choose what each transaction does to the debt." }, { status: 400 });
+    if (r.debtPurpose === "REPLACE" && Number(debts.find((d) => d.id === r.debtId)!.initialAmount) <= 0)
+      return NextResponse.json({ error: "This debt has no starting amount to replace." }, { status: 400 });
+  }
+  const replacedDebts = [...new Set(regular.filter((r) => r.debtId && r.debtPurpose === "REPLACE").map((r) => r.debtId as string))];
+  const debtOf = (r: ImportRow) => (r.debtId && isLinkPurpose(r.debtPurpose)
+    ? { debtId: r.debtId, debtRole: roleForPurpose(r.debtPurpose), debtAmount: null }
+    : {});
+  const refOf = (r: ImportRow) => (typeof r.ref === "string" && r.ref ? r.ref.slice(0, 64) : undefined);
+
   const bucket = plans.some((p) => !p.categoryId) ? await getOrCreateUncategorizedCategory(userId, uncategorizedName) : null;
 
   const data = regular.map((r, i) => ({
     replaceId:   typeof r.replaceId === "string" ? r.replaceId : undefined,
+    ref:         refOf(r),
+    ...debtOf(r),
     userId,
     categoryId:  plans[i].categoryId ?? bucket!.id,
     ...sourceOf(r, plans[i].categoryId),
@@ -146,6 +170,7 @@ export async function POST(request: NextRequest) {
       const dir = r.direction as "INCOME" | "EXPENSE";
       const leg = (d: "INCOME" | "EXPENSE", wallet: string) => ({
         replaceId:   undefined,
+        ref:         undefined,
         userId,
         categoryId:  d === "EXPENSE" ? expCat.id : incCat.id,
         direction:   d,
@@ -165,6 +190,7 @@ export async function POST(request: NextRequest) {
       const dir = r.direction as "INCOME" | "EXPENSE";
       transferData.push({
         replaceId:   undefined,
+        ref:         undefined,
         userId,
         categoryId:  dir === "EXPENSE" ? expCat.id : incCat.id,
         direction:   dir,
@@ -185,6 +211,7 @@ export async function POST(request: NextRequest) {
         const dir = l.direction === "EXPENSE" ? "EXPENSE" : "INCOME";
         transferData.push({
           replaceId:   undefined,
+          ref:         undefined,
           userId,
           categoryId:  dir === "EXPENSE" ? expCat.id : incCat.id,
           direction:   dir,
@@ -215,13 +242,22 @@ export async function POST(request: NextRequest) {
 
   const toUpdate = data.filter((d) => d.replaceId && replaceable.has(d.replaceId));
   const toCreate = [...data.filter((d) => !d.replaceId || !replaceable.has(d.replaceId)), ...transferData];
+  // Rows the client wants to find again get their id chosen here (createMany returns no ids)
+  const refs: Record<string, string> = {};
+  for (const d of toUpdate) if (d.ref) refs[d.ref] = d.replaceId!;
+  const created = toCreate.map(({ ref, ...d }) => {
+    if (!ref) return d;
+    const id = randomUUID();
+    refs[ref] = id;
+    return { ...d, id };
+  });
   const uncategorized = toCreate.filter((d) => d.keepCategory).length;
   const seen = new Set<string>();
 
   const results = await prisma.$transaction([
     ...toUpdate
       .filter((d) => !seen.has(d.replaceId!) && seen.add(d.replaceId!))
-      .map(({ replaceId, userId: _u, walletId, keepCategory, categoryId, categorySource, categoryRuleId, ...rest }) => {
+      .map(({ replaceId, ref: _ref, userId: _u, walletId, keepCategory, categoryId, categorySource, categoryRuleId, ...rest }) => {
         const fields = keepCategory ? rest : { ...rest, categoryId, categorySource, categoryRuleId };
         return prisma.transaction.update({ where: { id: replaceId! }, data: reconciled.has(replaceId!) ? { ...fields, walletId } : fields });
       }),
@@ -230,13 +266,16 @@ export async function POST(request: NextRequest) {
       where: { id: u.id },
       data: { isTransfer: true, transferId: u.transferId, categoryId: u.categoryId, typeId: null },
     })),
-    prisma.transaction.createMany({ data: toCreate.map(({ replaceId: _r, keepCategory: _k, ...d }) => d) }),
+    // The linked transaction now stands for the starting amount typed by hand (as when linking on the debts page)
+    ...replacedDebts.map((id) => prisma.debt.update({ where: { id }, data: { initialAmount: 0 } })),
+    prisma.transaction.createMany({ data: created.map(({ replaceId: _r, keepCategory: _k, ...d }) => d) }),
   ]);
 
-  const created = results[results.length - 1] as { count: number };
+  const inserted = results[results.length - 1] as { count: number };
   return NextResponse.json({
-    inserted: created.count,
-    replaced: results.length - 1 - linkUpdates.length,
+    inserted: inserted.count,
+    replaced: results.length - 1 - linkUpdates.length - replacedDebts.length,
+    refs,
     transfers: pairs.length + linkUpdates.length + manual.length,
     linked: linkUpdates.length,
     mirrored: manual.length, // legs created in the other account, not rows of this statement

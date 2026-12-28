@@ -2,7 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
-import { categoryFits, isTransferCategoryName } from "@/lib/categories";
+import DebtLinkPanel, { type LinkedDebt } from "@/components/transactions/DebtLinkPanel";
+import { categoryFits, isTransferCategoryName, isUncategorizedName } from "@/lib/categories";
+import { createQuickRule, quickRulePattern, ruleAlreadyThere } from "@/lib/quickRule";
 import { useDragToClose } from "@/hooks/useDragToClose";
 import { useSheetClose } from "@/hooks/useSheetClose";
 import { haptic } from "@/lib/haptics";
@@ -26,6 +28,8 @@ export interface EditableTransaction {
   occurredAt: string;
   category: { id: string; name?: string };
   wallet?: { id: string } | null;
+  debt?: { id: string; name: string } | null;
+  debtRole?: "INCREASE" | "DECREASE" | "EVIDENCE" | null;
 }
 
 /** What was saved, so the page can confirm it and show the row. */
@@ -72,9 +76,13 @@ interface SheetProps {
   onQueued?: () => void;
   /** Existing entries: delete it (the list handles the undo) */
   onDelete?: () => void;
+  /** Hide the debt section (e.g. when opened from the debt itself) */
+  hideDebt?: boolean;
+  /** Something changed without closing the sheet (e.g. it was linked to a debt) */
+  onChanged?: () => void;
 }
 
-export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued, onDelete }: SheetProps) {
+export default function TransactionSheet({ mode, defaultDate, categories, wallets, defaultWalletId, onClose, onSaved, onQueued, onDelete, hideDebt, onChanged }: SheetProps) {
   const { closing, close, onAnimationEnd } = useSheetClose(onClose, () => dialogRef.current);
   useScrollLock();
   const { t } = useI18n();
@@ -98,6 +106,14 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
   const clientId = useRef(draft?.clientId ?? newClientId());
   const submitting = useRef(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Edits: "make it a rule" once the category changes, and the debt the transaction belongs to
+  const [rules, setRules] = useState<{ pattern: string; categoryId: string; transferWalletId?: string | null }[]>([]);
+  const [ruleOn, setRuleOn] = useState(false);
+  const [debt, setDebt] = useState<LinkedDebt | null>(tx?.debt ? { id: tx.debt.id, name: tx.debt.name, role: tx.debtRole ?? null } : null);
+  useEffect(() => {
+    if (!isEdit) return;
+    fetch("/api/category-rules").then((r) => (r.ok ? r.json() : [])).then((x) => setRules(Array.isArray(x) ? x : [])).catch(() => {});
+  }, [isEdit]);
 
   // Unsaved work: a new entry with anything typed, or an edit that differs from what was saved
   const dirty = isEdit
@@ -155,6 +171,11 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
     return t("The server couldn't save this right now. Your entry is still here, so try again in a moment.");
   }
 
+  const ruleCat = categories.find((c) => c.id === categoryId);
+  const rulePattern = quickRulePattern(description);
+  const canRule = isEdit && !!ruleCat && !!rulePattern && !isUncategorizedName(ruleCat.name)
+    && categoryId !== tx?.category.id && !ruleAlreadyThere(rules, rulePattern, categoryId);
+
   async function save() {
     if (submitting.current) return; // a double tap must not save (or queue) twice
     setError("");
@@ -205,6 +226,8 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
         return;
       }
       const created = await res.json().catch(() => ({})) as { id?: string };
+      // The transaction is saved either way; a failed rule isn't worth keeping the sheet open for
+      if (canRule && ruleOn) await createQuickRule(rulePattern, categoryId).catch(() => null);
       if (!isEdit) { try { localStorage.setItem(LAST_CATEGORY_KEY(direction), categoryId); } catch { /* private mode */ } clearDraft(); }
       const info = { id: isEdit ? tx!.id : created.id, isEdit, amount: payload.amount, direction, categoryName: selectedCat?.name ?? "", occurredAt: date };
       haptic("success");
@@ -368,6 +391,15 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
             ))}
           </div>
           {fieldErrors.category && <p id={ids.catErr} role="alert" className="mt-2 text-base text-red-700 dark:text-red-400">{fieldErrors.category}</p>}
+          {canRule && (
+            <label className="mt-3 flex items-start gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3">
+              <input type="checkbox" checked={ruleOn} onChange={(e) => setRuleOn(e.target.checked)} className="mt-0.5 w-6 h-6 shrink-0 rounded accent-amber-500" />
+              <span className="text-base text-amber-900 dark:text-amber-200">
+                ⚡ {t("Make it a rule: description contains \"{pattern}\" → {category}", { pattern: rulePattern, category: ruleCat!.name })}
+                <span className="block text-sm text-amber-800/80 dark:text-amber-300/80">{t("Also sorts saved transactions still uncategorized. You can rename it later in the rules.")}</span>
+              </span>
+            </label>
+          )}
         </div>
 
         {/* Description + Date */}
@@ -397,6 +429,13 @@ export default function TransactionSheet({ mode, defaultDate, categories, wallet
 
         {/* Invoice PDFs in the user's Google Drive (existing transactions only) */}
         {isEdit && tx && <div className="mb-4"><AttachmentsPanel transactionId={tx.id} variant="sheet" /></div>}
+
+        {/* Part of a debt — saved at once, like the invoices */}
+        {isEdit && tx && !hideDebt && (
+          <div className="mb-4">
+            <DebtLinkPanel transactionId={tx.id} amount={tx.amount} linked={debt} variant="sheet" onChange={(d) => { setDebt(d); onChanged?.(); }} />
+          </div>
+        )}
 
         {error ? (
           <p role="alert" className="text-red-700 dark:text-red-400 text-base text-center mb-3">{error}</p>

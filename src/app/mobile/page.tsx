@@ -1005,6 +1005,7 @@ export default function MobilePage() {
           defaultWalletId={walletFilter || defaultWallet?.id || ""}
           onClose={() => setSheet(null)}
           onSaved={confirmSaved}
+          onChanged={() => void refresh(false)}
           onQueued={() => { setSheet(null); showNotice(t("Saved on this phone. It will be sent when you're back online.")); }}
           onDelete={sheet.type === "edit" ? () => { const id = sheet.tx.id; setSheet(null); setDeleteId(id); void handleDelete(id); } : undefined}
         />

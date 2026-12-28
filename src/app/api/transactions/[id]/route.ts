@@ -51,8 +51,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       categoryId,
       // A category picked here is the user's choice: rules applied later must not overwrite it
       ...(categoryId !== undefined && categoryId !== existing.categoryId ? { categorySource: "MANUAL" as const, categoryRuleId: null } : {}),
-      typeId: typeId || null,
-      description: description || null,
+      // Left out of the body = unchanged (e.g. a quick category change from the list)
+      ...(typeId !== undefined ? { typeId: typeId || null } : {}),
+      ...(description !== undefined ? { description: description || null } : {}),
       occurredAt: occurredAt ? new Date(occurredAt) : existing.occurredAt,
       ...walletData,
     },

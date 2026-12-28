@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import AttachmentsPanel from "@/components/transactions/AttachmentsPanel";
-import { categoryFits } from "@/lib/categories";
+import DebtLinkPanel, { type LinkedDebt } from "@/components/transactions/DebtLinkPanel";
+import { categoryFits, isUncategorizedName } from "@/lib/categories";
+import { createQuickRule, quickRulePattern, ruleAlreadyThere } from "@/lib/quickRule";
 
 import { useI18n } from "@/components/I18nProvider";
 import BackToClose from "@/components/BackToClose";
@@ -30,6 +32,8 @@ export interface TransactionFormData {
   occurredAt: string;
   recurrence: "" | "WEEKLY" | "MONTHLY" | "YEARLY";
   walletId?: string;
+  /** Debt it's linked to (shown and changed in the modal; saved at once, not with the form) */
+  debt?: LinkedDebt | null;
 }
 
 interface Wallet {
@@ -44,6 +48,8 @@ interface Props {
   initial?: TransactionFormData | null;
   onClose: () => void;
   onSaved: () => void;
+  /** Hide the debt section (e.g. when opened from the debts page itself) */
+  hideDebt?: boolean;
 }
 
 const emptyForm = (): TransactionFormData => ({
@@ -57,7 +63,7 @@ const emptyForm = (): TransactionFormData => ({
   walletId: "",
 });
 
-export default function TransactionModal({ open, initial, onClose, onSaved }: Props) {
+export default function TransactionModal({ open, initial, onClose, onSaved, hideDebt }: Props) {
   const { t } = useI18n();
   const [form, setForm] = useState<TransactionFormData>(emptyForm());
   const [categories, setCategories] = useState<Category[]>([]);
@@ -70,6 +76,9 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   const [catError, setCatError] = useState("");
   const [showNewCat, setShowNewCat] = useState(false);
   const [wallets, setWallets] = useState<Wallet[]>([]);
+  const [rules, setRules] = useState<{ pattern: string; categoryId: string; transferWalletId?: string | null }[]>([]);
+  const [ruleOn, setRuleOn] = useState(false);
+  const [debt, setDebt] = useState<LinkedDebt | null>(null);
 
   // Archived ones too, so editing an old transaction still shows its category (it isn't offered otherwise)
   const reloadCategories = () => fetch("/api/category?archived=include").then((r) => r.json()).then((x) => setCategories(Array.isArray(x) ? x : [])).catch(() => {});
@@ -81,7 +90,10 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
     setShowNewCat(false);
     setNewCatName("");
     setCatError("");
+    setRuleOn(false);
+    setDebt(initial?.debt ?? null);
     reloadCategories();
+    fetch("/api/category-rules").then((r) => (r.ok ? r.json() : [])).then((x) => setRules(Array.isArray(x) ? x : [])).catch(() => {});
     fetch("/api/type").then((r) => r.json()).then((x) => setTypes(Array.isArray(x) ? x : [])).catch(() => {});
     fetch("/api/wallets").then((r) => r.json()).then((d) => {
       const list: Wallet[] = d.wallets ?? [];
@@ -118,6 +130,12 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
   const filteredTypes = types.filter(
     (t) => t.appliesTo === "BOTH" || t.appliesTo === form.direction
   );
+
+  // "Make it a rule": offered once a real category is picked for a description that can make a pattern
+  const ruleCat = categories.find((c) => c.id === form.categoryId);
+  const rulePattern = quickRulePattern(form.description);
+  const canRule = !!ruleCat && !!rulePattern && !isUncategorizedName(ruleCat.name)
+    && form.categoryId !== initial?.categoryId && !ruleAlreadyThere(rules, rulePattern, form.categoryId);
 
   function set(field: keyof TransactionFormData, value: string) {
     setForm((prev) => {
@@ -160,6 +178,11 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Request failed");
+      // The transaction is saved either way; a failed rule is only reported
+      if (canRule && ruleOn) {
+        const r = await createQuickRule(rulePattern, form.categoryId);
+        if ("error" in r) { setError(t(r.error)); onSaved(); return; }
+      }
       onSaved();
       onClose();
     } catch (err: unknown) {
@@ -283,6 +306,15 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
               </div>
             )}
             {catError && <p className="text-xs text-red-700 dark:text-red-400 mt-1">{catError}</p>}
+            {canRule && (
+              <label className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 cursor-pointer">
+                <input type="checkbox" checked={ruleOn} onChange={(e) => setRuleOn(e.target.checked)} className="mt-0.5 accent-amber-600" />
+                <span>
+                  ⚡ {t("Make it a rule: description contains \"{pattern}\" → {category}", { pattern: rulePattern, category: ruleCat!.name })}
+                  <span className="block text-amber-800/80 dark:text-amber-300/80">{t("Also sorts saved transactions still uncategorized. You can rename it later in the rules.")}</span>
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Type (optional) */}
@@ -390,6 +422,12 @@ export default function TransactionModal({ open, initial, onClose, onSaved }: Pr
           {form.id
             ? <AttachmentsPanel transactionId={form.id} />
             : <p className="text-xs text-slate-500 dark:text-slate-400"><Icon name="paperclip" size={13} className="mr-1 -mt-0.5" />{t("Save the transaction first to attach its invoice.")}</p>}
+
+          {/* Part of a debt — saved at once, like the attachments */}
+          {form.id && !hideDebt && (
+            <DebtLinkPanel transactionId={form.id} amount={parseFloat(initial?.amount ?? form.amount) || 0} linked={debt}
+              onChange={(d) => { setDebt(d); onSaved(); }} />
+          )}
 
           {/* Actions */}
           <div className="flex gap-2 pt-1">

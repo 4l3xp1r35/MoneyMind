@@ -24,6 +24,8 @@ import { formatMoney } from "@/lib/money";
 import BackToClose from "@/components/BackToClose";
 import { noticeDialog } from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
+import RowDebtDialog from "@/components/transactions/RowDebtDialog";
+import { driveConnected, invoiceProblem, uploadInvoice } from "@/lib/attachmentsClient";
 
 /** One statement in a multi-file import, with the account it belongs to. */
 interface QueueItem {
@@ -302,6 +304,17 @@ export default function ImportPage() {
 
   /** Rule dialog (create a rule with a live preview) + the confirmation shown after saving. */
   const [ruleDialog, setRuleDialog] = useState<RuleSeed | null>(null);
+  /** Row whose "part of a debt?" dialog is open, and whether invoices can go to Google Drive */
+  const [debtRow, setDebtRow] = useState<number | null>(null);
+  const [driveOk, setDriveOk] = useState(false);
+  useEffect(() => { void driveConnected().then(setDriveOk); }, []);
+
+  function pickInvoice(i: number, file: File | undefined) {
+    if (!file) return;
+    const problem = invoiceProblem(file);
+    if (problem) { void noticeDialog(t(problem)); return; }
+    setReviewRows((rows) => rows.map((x, idx) => (idx === i ? { ...x, invoice: file } : x)));
+  }
   const [ruleNotice, setRuleNotice] = useState<string | null>(null);
   const [ruleUndo, setRuleUndo] = useState<ApplyUndo | null>(null);
   async function saveFromDialog(patterns: string[], target: RuleTarget, apply?: RuleApply) {
@@ -734,7 +747,7 @@ export default function ImportPage() {
    */
   async function handleImport(source: ReviewRow[] = reviewRows): Promise<boolean> {
     const importable = (r: ReviewRow) => r.selected && !r.imported && !!r.amount && parseFloat(r.amount) > 0 && !!r.date;
-    const validSelected = source.filter(importable);
+    const validSelected = source.map((r, i) => ({ r, i })).filter(({ r }) => importable(r));
     if (validSelected.length === 0) { void noticeDialog(t("No valid rows selected. Each selected row needs a date and an amount.")); return false; }
 
     // track which original indices are being imported
@@ -751,7 +764,10 @@ export default function ImportPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rows: validSelected.map((r) => ({
+          rows: validSelected.map(({ r, i }) => ({
+            // Debt and invoice: regular rows only (a transfer is money between the user's own accounts)
+            ...(!isTransferRow(r) && r.debt ? { debtId: r.debt.id, debtPurpose: r.debt.purpose } : {}),
+            ...(!isTransferRow(r) && r.invoice ? { ref: String(i) } : {}),
             date:        new Date(r.date).toISOString(),
             amount:      parseFloat(r.amount),
             description: r.description,
@@ -786,6 +802,18 @@ export default function ImportPage() {
         setCategories((prev) => (prev.some((c) => c.id === bucket.id) ? prev : [...prev, bucket]));
       }
       setQueue((q) => q.map((x) => x.status === "current" ? { ...x, imported: x.imported + n } : x));
+
+      // Invoices go to Google Drive one by one now that the transactions exist
+      const refs: Record<string, string> = data.refs ?? {};
+      const failed: string[] = [];
+      for (const [ref, txId] of Object.entries(refs)) {
+        const row = source[Number(ref)];
+        if (!row?.invoice) continue;
+        const up = await uploadInvoice(txId, row.invoice);
+        if ("error" in up) failed.push(`${row.description || row.date}: ${t(up.error)}`);
+        else setReviewRows((rows) => rows.map((x, idx) => (idx === Number(ref) ? { ...x, invoice: undefined } : x)));
+      }
+      if (failed.length) void noticeDialog(t("Imported, but some invoices couldn't be attached — attach them from the transaction:") + "\n" + failed.join("\n"));
       return true;
     } finally { setImporting(false); }
   }
@@ -2113,6 +2141,35 @@ export default function ImportPage() {
                             )}
                           </div>
                         )}
+                        {!r.imported && !isTransferRow(r) && (
+                          <div className={`flex flex-wrap items-center gap-1.5 px-1.5 mt-0.5 ${r.debt || r.invoice ? "" : "md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"} transition-opacity`}>
+                            <button type="button" onClick={() => setDebtRow(i)}
+                              title={t("Part of a debt?")}
+                              className={`inline-flex items-center gap-0.5 max-w-40 px-1.5 py-0.5 rounded-md text-[11px] font-medium border ${r.debt
+                                ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300"
+                                : "border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"}`}>
+                              {r.debt
+                                ? <><span aria-hidden>{r.debt.purpose === "INCREASE" || r.debt.purpose === "REPLACE" ? "↑" : r.debt.purpose === "DECREASE" ? "↓" : "⚲"}</span><span className="truncate">{r.debt.name}</span></>
+                                : t("+ Debt")}
+                            </button>
+                            {driveOk && (
+                              <label title={r.invoice ? r.invoice.name : t("Attach the invoice (PDF, sent to your Google Drive on import)")}
+                                className={`inline-flex items-center gap-0.5 max-w-40 px-1.5 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer focus-within:ring-2 focus-within:ring-emerald-500 ${r.invoice
+                                  ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300"
+                                  : "border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"}`}>
+                                <Icon name="paperclip" size={11} />
+                                <span className="truncate">{r.invoice ? r.invoice.name : t("Invoice")}</span>
+                                <input type="file" accept="application/pdf,.pdf" className="sr-only"
+                                  onChange={(e) => { pickInvoice(i, e.target.files?.[0]); e.target.value = ""; }} />
+                              </label>
+                            )}
+                            {r.invoice && (
+                              <button type="button" onClick={() => setReviewRows((rows) => rows.map((x, idx) => (idx === i ? { ...x, invoice: undefined } : x)))}
+                                aria-label={t("Remove invoice")} title={t("Remove invoice")}
+                                className="px-0.5 text-slate-500 dark:text-slate-400 hover:text-red-500"><Icon name="close" size={12} /></button>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       {/* Category — only categories of this row's direction; transfer legs need none */}
@@ -2284,6 +2341,15 @@ export default function ImportPage() {
         </div>
       )}
 
+      {debtRow !== null && reviewRows[debtRow] && (
+        <RowDebtDialog
+          description={reviewRows[debtRow].description}
+          amount={parseFloat(reviewRows[debtRow].amount) || 0}
+          value={reviewRows[debtRow].debt}
+          onSave={(d) => { const k = debtRow; setReviewRows((rows) => rows.map((x, idx) => (idx === k ? { ...x, debt: d } : x))); setDebtRow(null); }}
+          onClose={() => setDebtRow(null)}
+        />
+      )}
       {ruleDialog && (
         <RuleDialog seed={ruleDialog} rows={reviewRows} rules={rules} categories={categories} wallets={wallets} transferCatIds={transferCatIds}
           saving={savingRule} onSave={saveFromDialog} onClose={() => setRuleDialog(null)} />

@@ -19,6 +19,10 @@ import BackToClose from "@/components/BackToClose";
 import { noticeDialog } from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import LinkPurposePicker from "@/components/debts/LinkPurposePicker";
+import { loadDebts } from "@/components/transactions/RowDebtDialog";
+import { driveConnected, invoiceProblem } from "@/lib/attachmentsClient";
+import type { DebtSummary } from "@/lib/debts";
 
 /**
  * Mobile review step of the statement import: a bank-app style feed grouped by day,
@@ -573,6 +577,80 @@ function NewCategory({ direction, t, onCreate }: { direction: Dir; t: T; onCreat
   );
 }
 
+/**
+ * "Part of a debt?" and the invoice PDF for one row, kept on the row until Import
+ * (the debt link is made by the import, the invoice goes to Google Drive right after it).
+ */
+function RowExtras({ i, r, t, patch }: { i: number; r: ReviewRow; t: T; patch: (i: number, f: (r: ReviewRow) => ReviewRow) => void }) {
+  const [debts, setDebts] = useState<DebtSummary[] | null>(null);
+  const [open, setOpen] = useState(!!r.debt);
+  const [drive, setDrive] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  useEffect(() => { void driveConnected().then(setDrive); }, []);
+  useEffect(() => { if (open && !debts) void loadDebts().then(setDebts); }, [open, debts]);
+  // The debt picked here; the row is linked only once a purpose is chosen too (nothing is preselected)
+  const [pickId, setPickId] = useState(r.debt?.id ?? "");
+  const debt = debts?.find((d) => d.id === pickId);
+  const amount = num(r.amount);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{t("Debt")}</p>
+        {!open ? (
+          <button type="button" onClick={() => setOpen(true)} className="w-full h-12 rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            {t("+ Part of a debt?")}
+          </button>
+        ) : debts === null ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t("Loading…")}</p>
+        ) : debts.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t("No debts yet.")} <a href="/mobile/debts" className="text-emerald-700 dark:text-emerald-400 underline">{t("Create one in Debts")}</a></p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {debts.map((d) => (
+                <button key={d.id} type="button"
+                  onClick={() => { setPickId(pickId === d.id ? "" : d.id); patch(i, (x) => ({ ...x, debt: undefined })); }}
+                  className={`h-11 px-4 rounded-full text-sm font-semibold ${pickId === d.id ? "bg-amber-500 text-amber-950" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`}>
+                  {d.name}
+                </button>
+              ))}
+            </div>
+            {debt && (
+              <LinkPurposePicker id={`m-row-debt-${i}`} debt={debt} amount={amount} value={r.debt?.id === debt.id ? r.debt.purpose : null} large
+                onChange={(purpose) => patch(i, (x) => ({ ...x, debt: { id: debt.id, name: debt.name, purpose } }))} />
+            )}
+          </div>
+        )}
+      </div>
+
+      {drive && (
+        <div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">{t("Invoice")}</p>
+          <div className="flex items-center gap-2">
+            <label className="flex-1 min-w-0 flex items-center gap-2 h-12 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <Icon name="paperclip" size={16} />
+              <span className="truncate">{r.invoice ? r.invoice.name : t("Attach the invoice (PDF)")}</span>
+              <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => {
+                const f = e.target.files?.[0]; e.target.value = "";
+                if (!f) return;
+                const problem = invoiceProblem(f);
+                setFileError(problem ? t(problem) : null);
+                if (!problem) patch(i, (x) => ({ ...x, invoice: f }));
+              }} />
+            </label>
+            {r.invoice && (
+              <button type="button" onClick={() => patch(i, (x) => ({ ...x, invoice: undefined }))} aria-label={t("Remove invoice")}
+                className="h-12 w-12 rounded-2xl text-slate-500 dark:text-slate-400 active:bg-slate-100 dark:active:bg-slate-800 flex items-center justify-center"><Icon name="close" size={18} /></button>
+            )}
+          </div>
+          {fileError && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{fileError}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RuleToggle({ on, setOn, pattern, setPattern, t, label }: { on: boolean; setOn: (v: boolean) => void; pattern: string; setPattern: (v: string) => void; t: T; label: string }) {
   return (
     <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 px-4 py-3 space-y-2">
@@ -735,6 +813,9 @@ function EditorSheet({ i, r, t, p, onClose, assignCategory, assignTransfer, patc
               ? t("Always use \"{0}\" for similar descriptions", { 0: p.categories.find((c) => c.id === r.categoryId)?.name ?? "" })
               : t("Always treat similar descriptions as this transfer")} />
         )}
+
+        {/* Debt + invoice */}
+        {!locked && !transfer && <RowExtras i={i} r={r} t={t} patch={patch} />}
 
         {/* Details */}
         {!locked && (

@@ -533,7 +533,7 @@ function DebtCard({ debt, open, onToggle, onTap, selecting, selected, categories
       )}
     </div>
     {/* Outside the card: a settled (faded) card would fade the dialog too */}
-    <TransactionModal open={!!editTx} initial={editTx} onClose={() => setEditTx(null)} onSaved={() => void refresh()} />
+    <TransactionModal open={!!editTx} initial={editTx} onClose={() => setEditTx(null)} onSaved={() => void refresh()} hideDebt />
     </>
   );
 }

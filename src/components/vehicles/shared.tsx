@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
 
 export type Energy = "ELECTRIC" | "GASOLINE" | "DIESEL" | "LPG" | "HYBRID";
 
+/** `date` is "YYYY-MM-DD", null when unknown. */
+export interface TireChange { id: string; km: number; date: string | null }
+
 export interface Vehicle {
   id: string; name: string; energy: Energy; kwhPrice: number;
-  /** Last tyre change: odometer value and day ("YYYY-MM-DD"), when known */
-  tiresKm: number | null; tiresDate: string | null;
+  /** Tyre changes, latest (most km) first */
+  tires: TireChange[];
   sessions: number; totalKwh: number; totalMinutes: number;
   /** Sum of each session's cost (paid, or kWh × the tariff of its day) */
   totalChargingCost: number;
   refuels: number; totalLiters: number; totalFuelCost: number;
 }
-/** What the vehicle form submits; the tyre fields only when editing. */
-export interface VehicleInput { name: string; energy: Energy; tiresKm?: number | null; tiresDate?: string | null }
 /** `cost` = what was paid (`paid`, if typed in) or kWh × the tariff of that day. */
 export interface Session { id: string; startAt: string; endAt: string | null; durationMin: number; energyKwh: number; cardNo: string | null; source: string; cost: number; paid: number | null }
 /** `liters` is null on refuels linked from Transactions until filled in. */
@@ -63,6 +63,10 @@ export function odometerPoints(readings: Reading[], fuel: FuelEntry[]): { t: num
   ].sort((a, b) => a.t - b.t || a.km - b.km);
 }
 
+/** Km driven on the current tyres; 0 while no reading is past the change. Null when never recorded. */
+export const kmOnTires = (v: Vehicle, lastKm: number | null): number | null =>
+  v.tires.length ? Math.max(0, (lastKm ?? 0) - v.tires[0].km) : null;
+
 /** Km driven per month: last reading of the month minus the last reading before it. */
 export function kmByMonth(points: { t: number; km: number }[]): Map<string, number> {
   const out = new Map<string, number>();
@@ -79,24 +83,10 @@ export function kmByMonth(points: { t: number; km: number }[]): Map<string, numb
   return out;
 }
 
-/** One line with the last tyre change and the km driven on those tyres. Nothing when never recorded. */
-export function TiresInfo({ vehicle, lastKm, className = "" }: { vehicle: Vehicle; lastKm: number | null; className?: string }) {
-  const { t } = useI18n();
-  if (vehicle.tiresKm === null) return null;
+export function SafeStat({ label, value, sub, accent = false, action }: { label: string; value: string; sub?: React.ReactNode; accent?: boolean; action?: React.ReactNode }) {
   return (
-    <p className={`text-sm text-slate-500 dark:text-slate-400 ${className}`}>
-      {[
-        t("Tyres changed at {km}", { km: km(vehicle.tiresKm) }),
-        vehicle.tiresDate && dateOnly(dateInputToIso(vehicle.tiresDate)),
-        lastKm !== null && lastKm > vehicle.tiresKm && t("{km} ago", { km: km(lastKm - vehicle.tiresKm) }),
-      ].filter(Boolean).join(" · ")}
-    </p>
-  );
-}
-
-export function SafeStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {
-  return (
-    <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
+    <div className="relative rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3">
+      {action}
       <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-0.5">{label}</p>
       <p className={`text-lg font-semibold tabular-nums ${accent ? "text-emerald-700 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}>{value}</p>
       {sub && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{sub}</p>}

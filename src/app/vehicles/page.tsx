@@ -9,6 +9,7 @@ import { ChargingImportError, parseChargingExport, type ChargingExport } from "@
 import SpendingChart, { type MonthSpend } from "@/components/vehicles/SpendingChart";
 import FuelPanel from "@/components/vehicles/FuelPanel";
 import OdometerPanel from "@/components/vehicles/OdometerPanel";
+import TireHistory, { TireMenuButton } from "@/components/vehicles/TireHistory";
 import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import TariffsEditor from "@/components/vehicles/TariffsEditor";
 import { sessionCost, type Tariff } from "@/lib/vehicles/tariffs";
@@ -16,7 +17,7 @@ import VehicleForm from "@/components/vehicles/VehicleForm";
 import VehicleIcon, { ENERGY_TONE, TabIcon } from "@/components/vehicles/VehicleIcon";
 import {
   btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateTime, IconButton, useSelection, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
-  monthLabel, num, odometerPoints, SafeStat as Stat, TiresInfo, toDateInput, type VehicleInput,
+  monthLabel, num, odometerPoints, SafeStat as Stat, toDateInput, kmOnTires, dateInputToIso, dateOnly,
   type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet, ActionCard, ListTitle,
 } from "@/components/vehicles/shared";
 
@@ -64,6 +65,7 @@ export default function VehiclesPage() {
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [showTariffs, setShowTariffs] = useState(false);
+  const [showTires, setShowTires] = useState(false);
   const [showManualCharge, setShowManualCharge] = useState(false);
   const sessionSel = useSelection(useMemo(() => sessions.map((s) => s.id), [sessions]));
   const [deletingSessions, setDeletingSessions] = useState(false);
@@ -121,7 +123,7 @@ export default function VehiclesPage() {
     fetch("/api/category").then((r) => (r.ok ? r.json() : [])).then((c: Category[]) => setCategories(c.filter((x) => categoryFits(x, "EXPENSE")))).catch(() => {});
     fetch("/api/wallets").then((r) => (r.ok ? r.json() : { wallets: [] })).then((d: { wallets: Wallet[] }) => setWallets(d.wallets ?? [])).catch(() => {});
   }, []);
-  useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setTab("overview"); }, [activeId, loadDetails]);
+  useEffect(() => { void loadDetails(activeId); setPreview(null); setNotice(null); setPostMonth(null); setShowTires(false); setTab("overview"); }, [activeId, loadDetails]);
 
   /** Opens a vehicle (from the list, or switching with the pills). The address keeps it for a refresh. */
   function openVehicle(id: string) {
@@ -142,7 +144,7 @@ export default function VehiclesPage() {
   }
 
   // ── vehicle CRUD ──────────────────────────────────────────────────────────
-  async function createVehicle(data: VehicleInput): Promise<string | null> {
+  async function createVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
     setNotice(null);
     const res = await fetch("/api/vehicles", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -157,8 +159,8 @@ export default function VehiclesPage() {
     return null;
   }
 
-  /** Edit form (name, type, tyres): returns an error message or null. */
-  async function saveVehicle(id: string, data: VehicleInput): Promise<string | null> {
+  /** Edit form (name + type): returns an error message or null. */
+  async function saveVehicle(id: string, data: { name: string; energy: Energy }): Promise<string | null> {
     const res = await fetch(`/api/vehicles/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) return out.error ?? "Unknown error";
@@ -289,6 +291,8 @@ export default function VehiclesPage() {
   const points = useMemo(() => odometerPoints(readings, fuel), [readings, fuel]);
   const lastKm = points.length ? points[points.length - 1].km : null;
   const kmTotal = points.length > 1 ? Math.max(0, points[points.length - 1].km - points[0].km) : 0;
+  const tireKm = active ? kmOnTires(active, lastKm) : null;
+  const lastTires = active?.tires[0] ?? null;
   const kmMonths = useMemo(() => kmByMonth(points), [points]);
 
   const months = useMemo(() => {
@@ -433,7 +437,6 @@ export default function VehiclesPage() {
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">{active.name}</h1>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{t(meta.label)}</p>
-                  <TiresInfo vehicle={active} lastKm={lastKm} />
                 </div>
                 <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
               </div>
@@ -457,10 +460,13 @@ export default function VehiclesPage() {
           {/* ── Overview ── */}
           {tab === "overview" && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
                 <Stat label={t("Total cost")} value={eur(totalCost)} accent
                   sub={meta.charging && meta.fuel ? `⚡ ${eur(chargingCost)} · ⛽ ${eur(fuelCost)}` : undefined} />
-                <Stat label={t("Km driven")} value={kmTotal ? km(kmTotal) : "—"} sub={lastKm !== null ? t("Odometer: {km}", { km: km(lastKm) }) : t("Add odometer readings")} />
+                <Stat label={t("Km driven")} value={kmTotal ? km(kmTotal) : "—"} sub={<>
+                  {lastKm !== null ? t("Odometer: {km}", { km: km(lastKm) }) : t("Add odometer readings")}
+                  {lastTires && <span className="block">{t("Tyre change: {km}", { km: km(lastTires.km) })}</span>}
+                </>} />
                 <Stat label={t("Cost per km")} value={kmTotal ? eur(totalCost / kmTotal) : "—"} sub={kmTotal ? t("{n} € per 100 km", { n: num((totalCost / kmTotal) * 100) }) : undefined} />
                 <Stat label={t("Consumption")}
                   value={kmTotal ? [
@@ -468,7 +474,17 @@ export default function VehiclesPage() {
                     meta.fuel && litersSum && !missingLiters ? `${num((litersSum / kmTotal) * 100, 1)} L` : null,
                   ].filter(Boolean).join(" · ") || "—" : "—"}
                   sub={meta.fuel && missingLiters ? t("{n} refuels without liters", { n: missingLiters }) : kmTotal ? t("per 100 km (average)") : undefined} />
+                <Stat label={t("Tyres")} value={tireKm !== null ? t("{km} ago", { km: km(tireKm) }) : "—"}
+                  sub={lastTires?.date ? dateOnly(dateInputToIso(lastTires.date)) : undefined}
+                  action={<TireMenuButton expanded={showTires} onClick={() => setShowTires((s) => !s)} className="absolute top-1 right-1 w-9 h-9" />} />
               </div>
+
+              {showTires && (
+                <div className={`${cardCls} p-5 space-y-4`}>
+                  <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("Tyre history")}</h2>
+                  <TireHistory key={active.id} vehicle={active} onChanged={loadVehicles} />
+                </div>
+              )}
 
               <SpendingChart data={chartData} />
 

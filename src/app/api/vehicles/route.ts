@@ -12,7 +12,10 @@ export async function GET() {
   const userId = session.user.id;
 
   const [vehicles, totals, fuel, sessionRows, tariffRows] = await Promise.all([
-    prisma.vehicle.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    prisma.vehicle.findMany({
+      where: { userId }, orderBy: { createdAt: "asc" },
+      include: { tireChanges: { select: { id: true, km: true, date: true }, orderBy: { km: "desc" } } },
+    }),
     prisma.chargingSession.groupBy({
       by: ["vehicleId"],
       where: { userId },
@@ -50,8 +53,7 @@ export async function GET() {
       totalLiters: Number(f?._sum.liters ?? 0),
       totalFuelCost: Number(f?._sum.totalCost ?? 0),
       kwhPrice: Number(v.kwhPrice),
-      tiresKm: v.tiresKm,
-      tiresDate: v.tiresDate,
+      tires: v.tireChanges,
       sessions: t?._count._all ?? 0,
       totalKwh: Number(t?._sum.energyKwh ?? 0),
       totalMinutes: t?._sum.durationMin ?? 0,
@@ -77,7 +79,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const v = await prisma.vehicle.create({ data: { userId: session.user.id, name, kwhPrice, energy } });
-    return NextResponse.json({ id: v.id, name: v.name, energy: v.energy, kwhPrice: Number(v.kwhPrice), tiresKm: v.tiresKm, tiresDate: v.tiresDate, sessions: 0, totalKwh: 0, totalMinutes: 0, totalChargingCost: 0, refuels: 0, totalLiters: 0, totalFuelCost: 0 }, { status: 201 });
+    return NextResponse.json({ id: v.id, name: v.name, energy: v.energy, kwhPrice: Number(v.kwhPrice), tires: [], sessions: 0, totalKwh: 0, totalMinutes: 0, totalChargingCost: 0, refuels: 0, totalLiters: 0, totalFuelCost: 0 }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "A vehicle with that name already exists" }, { status: 409 });
   }

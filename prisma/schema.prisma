@@ -575,7 +575,7 @@ model Vehicle {
   energy   VehicleEnergy @default(ELECTRIC)
   /// Current price per kWh (EUR) — kept in sync with the latest tariff; sessions are costed with `tariffs`
   kwhPrice Decimal       @default(0) @db.Decimal(10, 4)
-  /// Last tyre change: odometer value, and the day ("YYYY-MM-DD", local) when known
+  /// Unused: replaced by `tireChanges` (kept so versions already deployed keep working)
   tiresKm   Int?
   tiresDate String?
 
@@ -587,6 +587,7 @@ model Vehicle {
   expenses         ChargingExpense[]
   fuelEntries      FuelEntry[]
   odometerReadings OdometerReading[]
+  tireChanges      TireChange[]
 
   @@unique([userId, name])
   @@index([userId])
@@ -693,6 +694,22 @@ model FuelEntry {
   @@index([vehicleId, date])
   @@index([userId])
   @@map("fuel_entries")
+}
+
+/// One tyre change of a vehicle; the one with the most km is the current set
+model TireChange {
+  id        String  @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  km   Int
+  /// "YYYY-MM-DD" (local), when known
+  date String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([vehicleId, km])
+  @@map("tire_changes")
 }
 
 /// Odometer reading (km) — for electric and combustion vehicles alike

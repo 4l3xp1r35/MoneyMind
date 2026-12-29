@@ -12,11 +12,12 @@ import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMont
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
 import VehicleForm from "@/components/vehicles/VehicleForm";
+import TireHistory, { TireMenuButton } from "@/components/vehicles/TireHistory";
 import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import { ChargeSheet, ChartDetailSheet, VehicleSettingsSheet, type MonthDetail } from "@/components/vehicles/MobileVehicleSheets";
 import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import {
-  dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, TiresInfo, toDateInput, type VehicleInput,
+  dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput, kmOnTires, dateOnly,
   type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
 } from "@/components/vehicles/shared";
 
@@ -27,7 +28,7 @@ const ENERGY_ORDER = Object.keys(ENERGY_META) as Energy[];
 
 interface Posted { month: string; transactionId: string; amount: number; categoryId: string; walletId: string | null; occurredAt: string }
 
-type SheetMode = null | "fuel" | "km" | "charge" | "charge-expense" | "chart";
+type SheetMode = null | "fuel" | "km" | "charge" | "charge-expense" | "chart" | "tires";
 
 const FUEL_CATEGORY_RE = /combust|fuel|gas[oó]l|gasolin|diesel|gpl|lpg|ve[ií]cul|vehic|carro|auto|transport/i;
 const CHARGING_CATEGORY_RE = /carreg|charg|el[eé]tric|electric|energ|combust|fuel|ve[ií]cul|vehic|carro|auto|transport/i;
@@ -438,7 +439,7 @@ export default function MobileVehiclesPage() {
     else setActiveId("");
   }
 
-  async function saveVehicle(data: VehicleInput): Promise<string | null> {
+  async function saveVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
     const editing = vehicleSheet && vehicleSheet !== "new" ? vehicleSheet : null;
     const res = await fetch(editing ? `/api/vehicles/${encodeURIComponent(editing.id)}` : "/api/vehicles", {
       method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
@@ -496,6 +497,8 @@ export default function MobileVehiclesPage() {
   // ── figures ───────────────────────────────────────────────────────────────
   const points = useMemo(() => odometerPoints(readings, fuel), [readings, fuel]);
   const lastKm = points.length ? points[points.length - 1].km : null;
+  const tireKm = active ? kmOnTires(active, lastKm) : null;
+  const lastTires = active?.tires[0] ?? null;
   const kmMonths = useMemo(() => kmByMonth(points), [points]);
 
   const byMonth = useMemo(() => {
@@ -671,7 +674,7 @@ export default function MobileVehiclesPage() {
               {meta.charging && meta.fuel && (
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">⚡ {eur(chargeCost)} · ⛽ {eur(cur.fuelCost)}</p>
               )}
-              <div className="grid grid-cols-3 gap-2 mt-3">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-3 mt-3">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">{t("Km driven")}</p>
                   <p className="text-base font-semibold tabular-nums">{kmMonth ? `${num(kmMonth, 0)} km` : "—"}</p>
@@ -686,9 +689,17 @@ export default function MobileVehiclesPage() {
                     {meta.charging ? (cur.kwh ? kwh(cur.kwh) : "—") : (cur.liters ? liters(cur.liters) : "—")}
                   </p>
                 </div>
+                <div className="flex items-start justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">{t("Tyres")}</p>
+                    <p className="text-base font-semibold tabular-nums">{tireKm !== null ? t("{km} ago", { km: `${num(tireKm, 0)} km` }) : "—"}</p>
+                    {lastTires?.date && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{dateOnly(dateInputToIso(lastTires.date))}</p>}
+                  </div>
+                  <TireMenuButton expanded={sheet === "tires"} onClick={() => { setNotice(null); setSheet("tires"); }} className="shrink-0 w-11 h-11 -mt-2" />
+                </div>
               </div>
               {lastKm !== null && <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">{t("Odometer: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
-              <TiresInfo vehicle={active} lastKm={lastKm} className={lastKm !== null ? "mt-0.5" : "mt-3"} />
+              {lastTires && <p className={`text-sm text-slate-500 dark:text-slate-400 ${lastKm !== null ? "mt-0.5" : "mt-3"}`}>{t("Tyre change: {km}", { km: `${num(lastTires.km, 0)} km` })}</p>}
             </div>
           </>
         )}
@@ -860,6 +871,11 @@ export default function MobileVehiclesPage() {
       )}
       {active && sheet === "km" && (
         <KmSheet vehicle={active} month={month} lastKm={lastKm} onClose={() => setSheet(null)} onSaved={(m) => void refresh(m)} />
+      )}
+      {active && sheet === "tires" && (
+        <Sheet onClose={() => setSheet(null)} title={`${t("Tyre history")} · ${active.name}`}>
+          <TireHistory vehicle={active} variant="sheet" onChanged={loadVehicles} />
+        </Sheet>
       )}
       {vehicleSheetEl}
       {picker && (

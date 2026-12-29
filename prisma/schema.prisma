@@ -575,6 +575,9 @@ model Vehicle {
   energy   VehicleEnergy @default(ELECTRIC)
   /// Current price per kWh (EUR) — kept in sync with the latest tariff; sessions are costed with `tariffs`
   kwhPrice Decimal       @default(0) @db.Decimal(10, 4)
+  /// Last tyre change: odometer value, and the day ("YYYY-MM-DD", local) when known
+  tiresKm   Int?
+  tiresDate String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

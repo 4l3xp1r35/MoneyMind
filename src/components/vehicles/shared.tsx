@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/money";
 
@@ -6,11 +7,15 @@ export type Energy = "ELECTRIC" | "GASOLINE" | "DIESEL" | "LPG" | "HYBRID";
 
 export interface Vehicle {
   id: string; name: string; energy: Energy; kwhPrice: number;
+  /** Last tyre change: odometer value and day ("YYYY-MM-DD"), when known */
+  tiresKm: number | null; tiresDate: string | null;
   sessions: number; totalKwh: number; totalMinutes: number;
   /** Sum of each session's cost (paid, or kWh × the tariff of its day) */
   totalChargingCost: number;
   refuels: number; totalLiters: number; totalFuelCost: number;
 }
+/** What the vehicle form submits; the tyre fields only when editing. */
+export interface VehicleInput { name: string; energy: Energy; tiresKm?: number | null; tiresDate?: string | null }
 /** `cost` = what was paid (`paid`, if typed in) or kWh × the tariff of that day. */
 export interface Session { id: string; startAt: string; endAt: string | null; durationMin: number; energyKwh: number; cardNo: string | null; source: string; cost: number; paid: number | null }
 /** `liters` is null on refuels linked from Transactions until filled in. */
@@ -72,6 +77,21 @@ export function kmByMonth(points: { t: number; km: number }[]): Map<string, numb
     prev = last;
   }
   return out;
+}
+
+/** One line with the last tyre change and the km driven on those tyres. Nothing when never recorded. */
+export function TiresInfo({ vehicle, lastKm, className = "" }: { vehicle: Vehicle; lastKm: number | null; className?: string }) {
+  const { t } = useI18n();
+  if (vehicle.tiresKm === null) return null;
+  return (
+    <p className={`text-sm text-slate-500 dark:text-slate-400 ${className}`}>
+      {[
+        t("Tyres changed at {km}", { km: km(vehicle.tiresKm) }),
+        vehicle.tiresDate && dateOnly(dateInputToIso(vehicle.tiresDate)),
+        lastKm !== null && lastKm > vehicle.tiresKm && t("{km} ago", { km: km(lastKm - vehicle.tiresKm) }),
+      ].filter(Boolean).join(" · ")}
+    </p>
+  );
 }
 
 export function SafeStat({ label, value, sub, accent = false }: { label: string; value: string; sub?: string; accent?: boolean }) {

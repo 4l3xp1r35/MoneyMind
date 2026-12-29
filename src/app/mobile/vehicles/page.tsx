@@ -16,7 +16,7 @@ import ManualChargeForm from "@/components/vehicles/ManualChargeForm";
 import { ChargeSheet, ChartDetailSheet, VehicleSettingsSheet, type MonthDetail } from "@/components/vehicles/MobileVehicleSheets";
 import VehicleIcon, { ENERGY_TONE } from "@/components/vehicles/VehicleIcon";
 import {
-  dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, toDateInput,
+  dateInputToIso, ENERGY_META, eur, hm, kmByMonth, kwh, liters, monthKey, num, odometerPoints, TiresInfo, toDateInput, type VehicleInput,
   type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet,
 } from "@/components/vehicles/shared";
 
@@ -438,7 +438,7 @@ export default function MobileVehiclesPage() {
     else setActiveId("");
   }
 
-  async function saveVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
+  async function saveVehicle(data: VehicleInput): Promise<string | null> {
     const editing = vehicleSheet && vehicleSheet !== "new" ? vehicleSheet : null;
     const res = await fetch(editing ? `/api/vehicles/${encodeURIComponent(editing.id)}` : "/api/vehicles", {
       method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
@@ -688,6 +688,7 @@ export default function MobileVehiclesPage() {
                 </div>
               </div>
               {lastKm !== null && <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">{t("Odometer: {km}", { km: `${num(lastKm, 0)} km` })}</p>}
+              <TiresInfo vehicle={active} lastKm={lastKm} className={lastKm !== null ? "mt-0.5" : "mt-3"} />
             </div>
           </>
         )}

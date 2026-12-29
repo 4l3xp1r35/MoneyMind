@@ -16,7 +16,7 @@ import VehicleForm from "@/components/vehicles/VehicleForm";
 import VehicleIcon, { ENERGY_TONE, TabIcon } from "@/components/vehicles/VehicleIcon";
 import {
   btnCls, BulkBar, bulkDelete, cardCls, checkboxCls, dateTime, IconButton, useSelection, ENERGY_META, eur, ghostCls, hm, inputCls, km, kmByMonth, kwh, labelCls, liters, monthKey,
-  monthLabel, num, odometerPoints, SafeStat as Stat, toDateInput,
+  monthLabel, num, odometerPoints, SafeStat as Stat, TiresInfo, toDateInput, type VehicleInput,
   type Category, type Energy, type FuelEntry, type Reading, type Session, type Vehicle, type Wallet, ActionCard, ListTitle,
 } from "@/components/vehicles/shared";
 
@@ -142,7 +142,7 @@ export default function VehiclesPage() {
   }
 
   // ── vehicle CRUD ──────────────────────────────────────────────────────────
-  async function createVehicle(data: { name: string; energy: Energy }): Promise<string | null> {
+  async function createVehicle(data: VehicleInput): Promise<string | null> {
     setNotice(null);
     const res = await fetch("/api/vehicles", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -157,8 +157,8 @@ export default function VehiclesPage() {
     return null;
   }
 
-  /** Edit form (name + type): returns an error message or null. */
-  async function saveVehicle(id: string, data: { name: string; energy: Energy }): Promise<string | null> {
+  /** Edit form (name, type, tyres): returns an error message or null. */
+  async function saveVehicle(id: string, data: VehicleInput): Promise<string | null> {
     const res = await fetch(`/api/vehicles/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) return out.error ?? "Unknown error";
@@ -433,6 +433,7 @@ export default function VehiclesPage() {
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">{active.name}</h1>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{t(meta.label)}</p>
+                  <TiresInfo vehicle={active} lastKm={lastKm} />
                 </div>
                 <button onClick={() => setEditingId(active.id)} className={ghostCls}>{t("Edit")}</button>
               </div>

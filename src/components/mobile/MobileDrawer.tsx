@@ -12,11 +12,9 @@ import { isInModule, moduleHue } from "@/lib/modules";
 import ModuleIcon from "@/components/layout/ModuleIcon";
 import { useScrollLock } from "@/hooks/useScrollLock";
 
-/** Touches that start this close to the left edge open the menu instead of swiping the page. */
-export const EDGE_SWIPE_PX = 24;
-
 /**
- * Module switcher of the phone app: a bottom sheet sized to its content, opened from the bar's switcher.
+ * Module switcher of the desktop pages in a narrow window (the phone app has its bottom bar and More page):
+ * a bottom sheet sized to its content, opened from the top bar.
  * The account and Settings sit in its header; below, the module families (Overview, Finances, Personal…)
  * as compact two-column rows, every module two taps from anywhere. A new module is one more row;
  * a new family is one more heading. Closes on the close button, Escape, Back, a tap outside, a drag down, or after navigating.

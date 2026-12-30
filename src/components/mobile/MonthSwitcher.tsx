@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import { EDGE_SWIPE_PX } from "@/components/mobile/MobileDrawer";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 
@@ -29,12 +28,15 @@ export function formatMonth(key: string, style: "long" | "short" = "long"): stri
   return new Date(y, m - 1, 1).toLocaleDateString(intlLocale(), style === "long" ? { month: "long", year: "numeric" } : { month: "short" });
 }
 
+/** Touches that start this close to the screen's edge belong to the system's back gesture. */
+const EDGE_SWIPE_PX = 24;
+
 /** Swipe left → next month, swipe right → previous month. Spread the result onto any element. */
 export function useMonthSwipe(month: string, onChange: (m: string) => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const isCurrent = month >= currentMonthKey();
   return {
-    // Swipes from the screen's left edge open the side menu, not the previous month
+    // Swipes from the screen's left edge are the system's Back, not the previous month
     onTouchStart: (e: React.TouchEvent) => { const p = e.touches[0]; start.current = p.clientX <= EDGE_SWIPE_PX ? null : { x: p.clientX, y: p.clientY }; },
     // An interrupted gesture (system swipe, incoming call) must not leave a stale start point
     onTouchCancel: () => { start.current = null; },

@@ -3,7 +3,8 @@
 export const dynamic = "force-dynamic";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { isMobilePath } from "@/lib/mobileRoutes";
 import SetupChecklist from "@/components/onboarding/SetupChecklist";
 import DeleteAccount from "@/components/settings/DeleteAccount";
 import ProfileSettings from "@/components/settings/ProfileSettings";
@@ -12,6 +13,8 @@ import CategoryManager from "@/components/settings/CategoryManager";
 import RulesManager from "@/components/settings/RulesManager";
 import MatchToleranceSettings from "@/components/settings/MatchToleranceSettings";
 import IntegrationsSettings from "@/components/settings/IntegrationsSettings";
+import NavigationBarSettings from "@/components/settings/NavigationBarSettings";
+import { useKeptState } from "@/hooks/useKeptState";
 import { useI18n } from "@/components/I18nProvider";
 import BackToClose from "@/components/BackToClose";
 
@@ -52,12 +55,17 @@ function SettingsContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [types, setTypes] = useState<TxType[]>([]);
   const [platforms, setPlatforms] = useState<ConnectedPlatform[]>([]);
-  const TABS = ["setup", "categories", "rules", "types", "platforms", "integrations", "account"] as const;
+  const TABS = ["setup", "categories", "rules", "types", "platforms", "integrations", "navigation", "account"] as const;
   type Tab = (typeof TABS)[number];
+  // The bottom bar exists only in the phone app
+  const phone = isMobilePath(usePathname());
+  const tabs = TABS.filter((tb) => phone || tb !== "navigation");
   const { t } = useI18n();
   const tabParam = searchParams.get("tab");
-  const initialTab: Tab = (TABS as readonly string[]).includes(tabParam ?? "") ? (tabParam as Tab) : "categories";
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const initialTab: Tab | null = (tabs as readonly string[]).includes(tabParam ?? "") ? (tabParam as Tab) : null;
+  const [tab, setTab] = useKeptState<Tab>("settings.tab", initialTab ?? "categories");
+  // An address that names a section wins over the one left open
+  useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab, setTab]);
   const [newTypeAppliesTo, setNewTypeAppliesTo] = useState<"INCOME" | "EXPENSE" | "BOTH">("BOTH");
 
   // Connect platform modal state
@@ -148,7 +156,7 @@ function SettingsContent() {
       {/* Tabs */}
       {/* Sections: every one visible (they wrap on a phone instead of hiding off-screen) */}
       <nav aria-label={t("settings.title")} className="flex flex-wrap gap-x-1 gap-y-1 mb-6 pb-3 border-b border-slate-200 dark:border-slate-800">
-        {TABS.map((tb) => (
+        {tabs.map((tb) => (
           <button key={tb} onClick={() => setTab(tb)} aria-current={tab === tb ? "page" : undefined}
             className={`px-3 min-h-10 [@media(pointer:coarse)]:min-h-11 text-sm rounded-lg whitespace-nowrap transition-colors ${tab === tb ? "bg-slate-200/80 dark:bg-white/[0.08] text-slate-900 dark:text-slate-100 font-semibold" : "font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"}`}>
             {t(`settings.tab.${tb}`)}
@@ -172,6 +180,8 @@ function SettingsContent() {
       )}
 
       {tab === "rules" && <><RulesManager /><MatchToleranceSettings /></>}
+
+      {tab === "navigation" && <NavigationBarSettings />}
 
       {tab === "integrations" && <IntegrationsSettings />}
 

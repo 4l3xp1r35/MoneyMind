@@ -2,6 +2,7 @@
 
 import { amountTone } from "@/lib/amountTone";
 import { useCallback, useEffect, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -510,7 +511,7 @@ export default function MobileDebtsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [view, setView] = useState<View>(null);
-  const [showSettled, setShowSettled] = useState(false);
+  const [showSettled, setShowSettled] = useKeptState("debts.showSettled", false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const tap = useDoubleTap();

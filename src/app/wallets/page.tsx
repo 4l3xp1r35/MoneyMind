@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
+import { useDataChanged } from "@/hooks/useDataChanged";
 import DeleteTransactionsDialog from "@/components/wallets/DeleteTransactionsDialog";
 import MonthlyBudget from "@/components/budget/MonthlyBudget";
 
@@ -77,10 +79,10 @@ export default function WalletsPage() {
   const [transferring, setTransferring] = useState(false);
   const [tError, setTError]           = useState("");
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useKeptState<string | null>("wallets.selected", null);
   const [txs, setTxs]               = useState<Tx[]>([]);
   const [txLoading, setTxLoading]   = useState(false);
-  const [hideTransfers, setHideTransfers] = useState(false);
+  const [hideTransfers, setHideTransfers] = useKeptState("wallets.hideTransfers", false);
   const [reloadKey, setReloadKey]   = useState(0);
   const [deleteTxWallet, setDeleteTxWallet] = useState<Wallet | null>(null);
   const [main, setMain]             = useState<MainLeftover | null>(null);
@@ -89,10 +91,11 @@ export default function WalletsPage() {
   const [renameError, setRenameError] = useState("");
 
   useEffect(() => {
-    if (!selectedId && wallets.length > 0) {
+    // None chosen yet, or the remembered one was deleted
+    if (wallets.length > 0 && !wallets.some(w => w.id === selectedId)) {
       setSelectedId((wallets.find(w => w.isDefault) ?? wallets[0]).id);
     }
-  }, [wallets, selectedId]);
+  }, [wallets, selectedId, setSelectedId]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -125,6 +128,7 @@ export default function WalletsPage() {
   }
 
   useEffect(() => { fetchWallets(); }, []);
+  useDataChanged(fetchWallets);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();

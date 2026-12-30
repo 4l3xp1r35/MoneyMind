@@ -9,6 +9,9 @@ import BrandMark from "@/components/layout/BrandMark";
 import AllAccountsGlyph from "@/components/layout/AllAccountsGlyph";
 import dynamic from "next/dynamic";
 import MobileNav, { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import { useQuickAddHandler } from "@/components/mobile/MobileShell";
+import { useKeptState } from "@/hooks/useKeptState";
+import { useDataChanged } from "@/hooks/useDataChanged";
 import Sheet from "@/components/mobile/Sheet";
 import CategoryManagerSheet from "@/components/mobile/CategoryManagerSheet";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
@@ -162,7 +165,7 @@ export default function MobilePage() {
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // New entries saved on this phone while offline, waiting to be sent
   const [outbox, setOutbox] = useState<OutboxEntry[]>([]);
-  const [month, setMonth]               = useState(currentMonthKey);
+  const [month, setMonth]               = useKeptState("tx.month", currentMonthKey);
   const [summary, setSummary]           = useState({ income: 0, expenses: 0 });
   const [page, setPage]                 = useState(1);
   const [totalPages, setTotalPages]     = useState(1);
@@ -173,16 +176,16 @@ export default function MobilePage() {
   const [accountSheet, setAccountSheet] = useState(false);
   const [catSheet, setCatSheet]         = useState(false);
   // search across all months (debounced)
-  const [searchOpen, setSearchOpen]     = useState(false);
-  const [search, setSearch]             = useState("");
-  const [query, setQuery]               = useState("");
+  const [searchOpen, setSearchOpen]     = useKeptState("tx.searchOpen", false);
+  const [search, setSearch]             = useKeptState("tx.search", "");
+  const [query, setQuery]               = useState(search);
   const [resultCount, setResultCount]   = useState(0);
   // "To categorize": every month's transactions still in "Unknown" (e.g. left there by an import)
-  const [toCategorize, setToCategorize] = useState(false);
+  const [toCategorize, setToCategorize] = useKeptState("tx.toCategorize", false);
   const [uncategorizedCount, setUncategorizedCount] = useState(0);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("uncategorized")) setToCategorize(true);
-  }, []);
+  }, [setToCategorize]);
   useEffect(() => {
     const id = setTimeout(() => setQuery(search.trim().slice(0, 100)), 350);
     return () => clearTimeout(id);
@@ -321,6 +324,10 @@ export default function MobilePage() {
   useEffect(() => {
     if (status === "authenticated") loadChart();
   }, [status, loadChart]);
+
+  // The bar's "+": expense and income open this screen's own sheet (its month, account and undo)
+  useQuickAddHandler((direction) => setSheet({ type: "add", direction }));
+  useDataChanged(() => { void load(); void loadChart(); });
 
   // Back online after a failed load → fetch again without making the user ask
   useEffect(() => {
@@ -660,7 +667,7 @@ export default function MobilePage() {
 
         {searchOpen && (
           <div className="mt-3">
-            <input autoFocus type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+            <input autoFocus={!search} type="search" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder={t("Search description in every month…")} aria-label={t("Search")}
               className="w-full px-4 py-3 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-base placeholder-slate-600 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-brand dark:focus:ring-brand-lit" />
             {query && !loading && (
@@ -925,7 +932,7 @@ export default function MobilePage() {
       </div>
 
       {/* ── Notice above the bottom bar ── */}
-      <div role="status" aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
+      <div role="status" aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: MOBILE_NAV_PADDING }}>
         {notice && (
           <div className="mm-dialog pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 dark:bg-slate-100 pl-4 pr-2 py-2 min-h-12 shadow-xl">
             <p className="flex-1 min-w-0 text-base text-white dark:text-slate-900">{notice.text}</p>
@@ -941,28 +948,13 @@ export default function MobilePage() {
         )}
       </div>
 
-      {/* ── Bottom bar: the switcher, then one quiet split control to log an entry ── */}
+      {/* ── On top of the bar's tabs, only while selecting (new entries come from its "+") ── */}
       <MobileNav>
-        {selecting ? (
+        {selecting && (
           <button type="button" onClick={() => setBulkSheet(true)} disabled={bulkBusy || (!allMatching && picked.size === 0)} aria-haspopup="dialog"
             className="flex-1 h-12 rounded-xl bg-brand text-white text-[16px] font-semibold active:opacity-90 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             {bulkBusy ? t("Applying…") : t("Change category")}
           </button>
-        ) : (
-        <div role="group" aria-label={t("Add")} className="flex-1 flex h-12 rounded-xl bg-white dark:bg-slate-900 overflow-hidden">
-          {([
-            { dir: "EXPENSE" as const, label: t("Expense"), aria: t("Add Expense"), tone: "bg-red-600", path: "M6 12h12" },
-            { dir: "INCOME" as const, label: t("Income"), aria: t("Add Income"), tone: "bg-emerald-600", path: "M12 6v12M6 12h12" },
-          ]).map((a, i) => (
-            <button key={a.dir} type="button" aria-label={a.aria} onClick={() => setSheet({ type: "add", direction: a.dir })}
-              className={`flex-1 inline-flex items-center justify-center gap-2 text-[16px] font-semibold text-slate-800 dark:text-slate-100 active:bg-slate-200 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${i > 0 ? "border-l border-slate-200 dark:border-slate-800" : ""}`}>
-              <span aria-hidden className={`w-5 h-5 rounded-full ${a.tone} text-white flex items-center justify-center`}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><path d={a.path} /></svg>
-              </span>
-              {a.label}
-            </button>
-          ))}
-        </div>
         )}
       </MobileNav>
 

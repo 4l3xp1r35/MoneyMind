@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
 import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
@@ -104,7 +105,7 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useKeptState<string | null>("budget.plan", null);
   const [planModal, setPlanModal] = useState<"new" | "edit" | null>(null);
   /** index of the item being edited; -1 = adding one */
   const [itemModal, setItemModal] = useState<number | null>(null);
@@ -125,7 +126,7 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setSelectedId]);
   useEffect(() => { load(); }, [load]);
 
   const plan = plans.find((p) => p.id === selectedId) ?? null;

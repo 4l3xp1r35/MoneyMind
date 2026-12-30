@@ -2,6 +2,8 @@
 
 import { useAppHref } from "@/hooks/useAppHref";
 import { useEffect, useMemo, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
+import { useDataChanged } from "@/hooks/useDataChanged";
 import Link from "next/link";
 import Figure from "@/components/ui/Figure";
 import MonthSwitcher from "@/components/mobile/MonthSwitcher";
@@ -78,7 +80,7 @@ export default function DashboardPage() {
   useEffect(() => { if (walletId && wallets.length && !wallets.some((w) => w.id === walletId)) chooseWallet(""); }, [wallets, walletId]);
   const activeWallet = wallets.find((w) => w.id === walletId) ?? null;
 
-  const [activeMonth, setActiveMonth] = useState<Date>(() => {
+  const [activeMonth, setActiveMonth] = useKeptState<Date>("dashboard.month", () => {
     const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
@@ -88,6 +90,7 @@ export default function DashboardPage() {
   // A failed load shows an error with a retry, never zeros that look like real figures
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  useDataChanged(() => setAttempt((n) => n + 1));
   useEffect(() => {
     setLoading(true);
     Promise.all([

@@ -366,11 +366,14 @@ export default function MobileListsPage() {
   }, []);
 
   function open(id: string) {
-    window.history.pushState(null, "", `?list=${encodeURIComponent(id)}`);
+    window.history.pushState({ mmOpened: true }, "", `?list=${encodeURIComponent(id)}`);
     setOpenId(id);
   }
   function back() {
-    if (listFromUrl()) window.history.back(); else setOpenId(null);
+    // Opened from the overview → Back; reached through the navigation bar → there is no overview behind it
+    if (window.history.state?.mmOpened) { window.history.back(); return; }
+    window.history.replaceState(null, "", window.location.pathname);
+    setOpenId(null);
   }
 
   const current = lists?.find((l) => l.id === openId) ?? null;

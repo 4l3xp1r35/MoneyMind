@@ -6,8 +6,8 @@ import { useBarActionHost } from "@/components/mobile/BarAction";
 /**
  * Phone frame for the sections that share their screen with the desktop app
  * (dashboard, accounts, budget, goals, investments, settings, reports):
- * safe areas, the phone type scale and table→card rules (`.mobile-shell`, see globals.css) and the bottom bar with the menu.
- * A screen's <BarAction> lands in the bottom bar.
+ * safe areas, the phone type scale and table→card rules (`.mobile-shell`, see globals.css) and room for the bottom bar.
+ * A screen's <BarAction> lands on top of the bar's tabs.
  */
 export default function MobileScreen({ children }: { children: React.ReactNode }) {
   const { action, provider } = useBarActionHost();

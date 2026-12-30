@@ -49,6 +49,7 @@ const en = {
   "settings.tab.integrations": "Integrations",
   "settings.tab.types": "Types",
   "settings.tab.platforms": "Platforms",
+  "settings.tab.navigation": "Navigation Bar",
   "settings.tab.account": "Account",
   "settings.searchCategories": "Search categories…",
 
@@ -195,6 +196,7 @@ const pt: Record<MessageKey, string> = {
   "settings.tab.integrations": "Integrações",
   "settings.tab.types": "Tipos",
   "settings.tab.platforms": "Plataformas",
+  "settings.tab.navigation": "Barra de navegação",
   "settings.tab.account": "Conta",
   "settings.searchCategories": "Pesquisar categorias…",
 

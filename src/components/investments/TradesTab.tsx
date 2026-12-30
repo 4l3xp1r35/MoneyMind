@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
 
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
@@ -346,11 +347,11 @@ export default function TradesTab() {
   const [totalPages, setTotalPages] = useState(1);
 
   // Filters
-  const [filterAsset,     setFilterAsset]     = useState("");
-  const [filterDirection, setFilterDirection] = useState("");
-  const [filterPlatform,  setFilterPlatform]  = useState("");
-  const [filterFrom,      setFilterFrom]      = useState("");
-  const [filterTo,        setFilterTo]        = useState("");
+  const [filterAsset,     setFilterAsset]     = useKeptState("trades.asset", "");
+  const [filterDirection, setFilterDirection] = useKeptState("trades.direction", "");
+  const [filterPlatform,  setFilterPlatform]  = useKeptState("trades.platform", "");
+  const [filterFrom,      setFilterFrom]      = useKeptState("trades.from", "");
+  const [filterTo,        setFilterTo]        = useKeptState("trades.to", "");
 
   const fetchAll = useCallback(async (p = 1) => {
     setLoading(true);

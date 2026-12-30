@@ -2,7 +2,7 @@ import type { MessageKey } from "@/lib/i18n/dictionaries";
 
 /**
  * The module registry: every area of MoneyMind, described once.
- * Navigation (desktop sidebar, phone module sheet, bottom-bar switcher), phone routing,
+ * Navigation (desktop sidebar, phone bottom bar and More page), phone routing,
  * the module's identity colour and the dashboard all read from here.
  * Plain data (no JSX), so the middleware can import the routes; glyphs live in <ModuleIcon>.
  *

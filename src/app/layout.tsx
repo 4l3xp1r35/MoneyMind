@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { navCookieName } from "@/lib/navBar";
 import Providers from "@/components/Providers";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n/dictionaries";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -44,8 +47,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieLocale = (await cookies()).get(LOCALE_COOKIE)?.value;
+  const jar = await cookies();
+  const cookieLocale = jar.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(cookieLocale) ? cookieLocale : DEFAULT_LOCALE;
+  // The user's bottom bar, so the first paint already has it (the session is a signed cookie: no database)
+  const userId = (await getServerSession(authOptions))?.user?.id;
+  const navBar = userId ? jar.get(navCookieName(userId))?.value : undefined;
 
   return (
     <html lang={locale} className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
@@ -58,7 +65,7 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} navBar={navBar}>{children}</Providers>
       </body>
     </html>
   );

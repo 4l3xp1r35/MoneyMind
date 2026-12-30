@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
 import { categoryFits } from "@/lib/categories";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -380,7 +381,7 @@ export default function MobileVehiclesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [wallets, setWallets] = useState<Wallet[]>([]);
 
-  const [month, setMonth] = useState(currentMonthKey);
+  const [month, setMonth] = useKeptState("vehicles.month", currentMonthKey);
   const [sheet, setSheet] = useState<SheetMode>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -430,13 +431,15 @@ export default function MobileVehiclesPage() {
   function openVehicle(id: string) {
     if (id === activeId) return;
     const url = `?v=${encodeURIComponent(id)}`;
-    if (activeId) window.history.replaceState(null, "", url); else window.history.pushState(null, "", url);
+    if (activeId) window.history.replaceState(window.history.state, "", url); else window.history.pushState({ mmOpened: true }, "", url);
     setActiveId(id); setNotice(null);
   }
 
   function backToList() {
-    if (new URLSearchParams(window.location.search).get("v")) window.history.back();
-    else setActiveId("");
+    // Opened from the list → Back; reached through the navigation bar → there is no list behind it
+    if (window.history.state?.mmOpened) { window.history.back(); return; }
+    window.history.replaceState(null, "", window.location.pathname);
+    setActiveId("");
   }
 
   async function saveVehicle(data: { name: string; energy: Energy }): Promise<string | null> {

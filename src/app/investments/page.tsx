@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKeptState } from "@/hooks/useKeptState";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import TradesTab from "@/components/investments/TradesTab";
 import { useLivePrices } from "@/hooks/useLivePrices";
@@ -392,7 +393,7 @@ function HoldingModal({ initial, onClose, onSaved }: ModalProps) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function InvestmentsPage() {
   const { t } = useI18n();
-  const [tab,        setTab]        = useState<"portfolio" | "trades">("portfolio");
+  const [tab,        setTab]        = useKeptState<"portfolio" | "trades">("investments.tab", "portfolio");
   const [holdings,   setHoldings]   = useState<Holding[]>([]);
   const [loading,    setLoading]    = useState(true);
   const [refreshing, setRefreshing] = useState(false);

@@ -26,18 +26,20 @@ const MoreGlyph = (
 
 /**
  * The tabs of the bottom bar: two modules, "+", one module, More.
- * Without `onAdd` it is an inert picture of the bar (the preview in Settings).
+ * `add: null` (a screen with nothing to create) leaves the "+" out and the others spread evenly.
+ * Without `onModule` it is an inert picture of the bar (the preview in Settings).
  */
-export default function BottomBar({ items, activeId, addOpen = false, onAdd, onModule }: {
+export default function BottomBar({ items, activeId, add, addOpen = false, onModule }: {
   items: ModuleDef[];
   /** Module id, or "more". */
   activeId: string | null;
+  /** What "+" does here; without `run` the screen is still getting ready. */
+  add?: { label: string; run?: () => void } | null;
   addOpen?: boolean;
-  onAdd?: () => void;
   onModule?: (m: ModuleDef, e: React.MouseEvent) => void;
 }) {
   const { t } = useI18n();
-  const live = !!onAdd;
+  const live = !!onModule;
 
   const tab = (m: ModuleDef) => {
     const active = m.id === activeId;
@@ -58,10 +60,10 @@ export default function BottomBar({ items, activeId, addOpen = false, onAdd, onM
   return (
     <div className="flex items-center px-1 max-w-lg mx-auto">
       {items.slice(0, 2).map(tab)}
-      {live ? (
-        <button type="button" onClick={onAdd} aria-haspopup="dialog" aria-expanded={addOpen} aria-label={addOpen ? t("Close") : t("Quick add")}
-          className={`${TAB} mm-press`}>{plus}</button>
-      ) : <span className={TAB}>{plus}</span>}
+      {!live ? <span className={TAB}>{plus}</span> : add && (
+        <button type="button" onClick={add.run} aria-disabled={!add.run || undefined} aria-haspopup="dialog" aria-expanded={addOpen}
+          aria-label={addOpen ? t("Close") : add.label} className={`${TAB} mm-press`}>{plus}</button>
+      )}
       {items.slice(2).map(tab)}
       {live
         ? <Link href="/mobile/more" scroll={false} aria-current={activeId === "more" ? "page" : undefined} className={TAB}>{more}</Link>

@@ -6,7 +6,8 @@ import { useKeptState } from "@/hooks/useKeptState";
 import { categoryFits } from "@/lib/categories";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
-import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barSecondary, barDanger } from "@/components/mobile/MobileNav";
+import MobileNav, { MOBILE_NAV_PADDING, barSecondary, barDanger } from "@/components/mobile/MobileNav";
+import { useAddActions } from "@/components/mobile/AddActions";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import TransactionSheet, { type EditableTransaction } from "@/components/mobile/TransactionSheet";
 import { balanceAfterLink, directionFor, isSettled, nextRole, type CountingRole, type DebtEntry, type DebtKind, type DebtRole, type DebtSummary, type LinkPurpose } from "@/lib/debts";
@@ -516,6 +517,7 @@ export default function MobileDebtsPage() {
   const [deleting, setDeleting] = useState(false);
   const tap = useDoubleTap();
   const selecting = selected.size > 0;
+  useAddActions([{ id: "debt", label: t("New debt"), run: () => setView({ type: "new" }) }]);
 
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -625,7 +627,7 @@ export default function MobileDebtsPage() {
         ) : debts.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-base text-slate-500 dark:text-slate-400">{t("No debts yet")}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Tap “New debt” below to add one.")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t("Tap + to add one.")}</p>
           </div>
         ) : (
           <>
@@ -652,7 +654,7 @@ export default function MobileDebtsPage() {
       </div>
 
       <MobileNav>
-        {selecting ? (
+        {selecting && (
           <>
             <button onClick={() => setSelected(new Set())} className={`${barSecondary} flex-none text-slate-700 dark:text-slate-200`}>
               {t("Cancel")}
@@ -661,10 +663,6 @@ export default function MobileDebtsPage() {
               <Icon name="trash" />{deleting ? t("Deleting…") : `${t("Delete")} ${selected.size}`}
             </button>
           </>
-        ) : (
-          <button onClick={() => setView({ type: "new" })} className={barPrimary}>
-            + {t("New debt")}
-          </button>
         )}
       </MobileNav>
 

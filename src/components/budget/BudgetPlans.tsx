@@ -6,6 +6,8 @@ import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
+import Icon from "@/components/Icon";
+import { DesktopOnly, useAddActions } from "@/components/mobile/AddActions";
 import MoreMenu from "@/components/MoreMenu";
 import LoadError from "@/components/ui/LoadError";
 import PlanWheel from "@/components/budget/PlanWheel";
@@ -213,6 +215,12 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
     if (r === "downloaded") flash(t("This browser can't share images — the image was downloaded instead."));
   });
 
+  // The phone's "+": a new plan, or an item in the plan on show
+  useAddActions(loading ? null : failed ? [] : [
+    { id: "plan", label: t("New plan"), run: () => setPlanModal("new") },
+    ...(plan && plan.items.length < PLAN_LIMITS.items ? [{ id: "item", label: t("Add an item"), run: () => setItemModal(-1), icon: <Icon name="list" /> }] : []),
+  ]);
+
   if (loading) return <div className="h-80 max-w-3xl rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse motion-reduce:animate-none" />;
   if (failed) return <LoadError title={t("Couldn't load your plans")} onRetry={() => { setLoading(true); void load(); }} />;
 
@@ -232,10 +240,12 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
             <span className="max-w-[12rem] truncate">{p.name}</span>
           </button>
         ))}
-        <button onClick={() => setPlanModal("new")}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
-          <span aria-hidden>+</span> {t("New plan")}
-        </button>
+        <DesktopOnly>
+          <button onClick={() => setPlanModal("new")}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30">
+            <span aria-hidden>+</span> {t("New plan")}
+          </button>
+        </DesktopOnly>
       </div>
 
       {!plan ? (
@@ -286,7 +296,7 @@ export default function BudgetPlans({ groups }: { groups: PlanSourceGroup[] }) {
                   </ul>
                 )}
                 {plan.items.length < PLAN_LIMITS.items && (
-                  <button onClick={() => setItemModal(-1)} className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">+ {t("Add an item")}</button>
+                  <DesktopOnly><button onClick={() => setItemModal(-1)} className="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">+ {t("Add an item")}</button></DesktopOnly>
                 )}
               </div>
 

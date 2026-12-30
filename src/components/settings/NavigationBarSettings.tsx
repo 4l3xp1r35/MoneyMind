@@ -51,7 +51,7 @@ export default function NavigationBarSettings() {
     <div className="space-y-6">
       <div>
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">{t("Navigation Bar")}</h2>
-        <p className="text-[13px] text-slate-600 dark:text-slate-400">{t("Choose the three areas in the phone's bottom bar and drag them into order. The + button and More always stay.")}</p>
+        <p className="text-[13px] text-slate-600 dark:text-slate-400">{t("Choose the three areas in the phone's bottom bar and drag them into order. More always stays; the + adds what belongs to the screen you are on.")}</p>
       </div>
 
       <div role="img" aria-label={`${t("Preview")}: ${shown.map((m) => t(m.label)).join(", ")}`}

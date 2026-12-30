@@ -6,7 +6,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { formatMoney } from "@/lib/money";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
-import BarAction from "@/components/mobile/BarAction";
+import { DesktopOnly, useAddActions } from "@/components/mobile/AddActions";
 import MoreMenu from "@/components/MoreMenu";
 import LoadError from "@/components/ui/LoadError";
 interface Goal {
@@ -186,6 +186,7 @@ export default function GoalsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useAddActions([{ id: "goal", label: t("New Goal"), run: () => setModal(true) }]);
 
   async function handleDelete(id: string) {
     if (!(await confirmDialog(t("Delete this goal?")))) return;
@@ -212,12 +213,12 @@ export default function GoalsPage() {
           <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{t("Goals")}</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t("Track your savings targets")}</p>
         </div>
-        <BarAction label={t("New Goal")} onClick={() => setModal(true)}>
+        <DesktopOnly>
           <button onClick={() => setModal(true)} className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors shadow-sm">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             {t("New Goal")}
           </button>
-        </BarAction>
+        </DesktopOnly>
       </div>
 
       {/* Summary */}

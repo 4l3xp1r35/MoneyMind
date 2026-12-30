@@ -12,7 +12,8 @@ import { formatMoney } from "@/lib/money";
 import { amountTone } from "@/lib/amountTone";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
-import BarAction from "@/components/mobile/BarAction";
+import { DesktopOnly, useAddActions } from "@/components/mobile/AddActions";
+import Icon from "@/components/Icon";
 import MoreMenu from "@/components/MoreMenu";
 import LoadError from "@/components/ui/LoadError";
 interface Wallet {
@@ -200,6 +201,15 @@ export default function WalletsPage() {
 
   const totalBalance = wallets.reduce((s, w) => s + w.balance, 0);
 
+  function openTransfer() { setShowTransfer(true); setFromId(wallets.find(w => w.isDefault)?.id ?? ""); }
+
+  // The phone's "+": the same two actions as the header
+  useAddActions([
+    { id: "account", label: t("New Account"), run: () => setShowCreate(true) },
+    // A transfer needs two accounts
+    ...(wallets.length > 1 ? [{ id: "transfer", label: t("Transfer"), run: openTransfer, icon: <Icon name="transfer" /> }] : []),
+  ]);
+
   return (
     <div className="p-4 sm:p-6 md:p-8 max-w-5xl mx-auto">
       {/* Header */}
@@ -210,16 +220,16 @@ export default function WalletsPage() {
         </div>
         <div className="flex gap-2">
           {/* A transfer needs two accounts */}
-          {wallets.length > 1 && <button
-            onClick={() => { setShowTransfer(true); setFromId(wallets.find(w => w.isDefault)?.id ?? ""); }}
+          {wallets.length > 1 && <DesktopOnly><button
+            onClick={openTransfer}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
             </svg>
             {t("Transfer")}
-          </button>}
-          <BarAction label={t("New Account")} onClick={() => setShowCreate(true)}>
+          </button></DesktopOnly>}
+          <DesktopOnly>
             <button
               onClick={() => setShowCreate(true)}
               className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white transition-colors"
@@ -229,7 +239,7 @@ export default function WalletsPage() {
               </svg>
               {t("New Account")}
             </button>
-          </BarAction>
+          </DesktopOnly>
         </div>
       </div>
 

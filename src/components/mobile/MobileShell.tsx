@@ -6,8 +6,10 @@ import { useSession } from "next-auth/react";
 import { useI18n } from "@/components/I18nProvider";
 import { useNavBar } from "@/components/NavBarProvider";
 import BottomBar from "@/components/mobile/BottomBar";
-import { QuickAddSheets, QuickMenu, type QuickKind } from "@/components/mobile/QuickAdd";
+import { AddActionsProvider, useAddActionsHost, type AddAction } from "@/components/mobile/AddActions";
+import { QuickMenu, QuickTransfer, TRANSACTION_ACTIONS } from "@/components/mobile/QuickAdd";
 import { moduleForPath, type ModuleDef } from "@/lib/modules";
+import { routeHasAdd } from "@/lib/navBar";
 
 type AddHandler = (direction: "EXPENSE" | "INCOME") => void;
 interface Shell {
@@ -22,7 +24,7 @@ interface Shell {
 const ShellContext = createContext<Shell | null>(null);
 export const useMobileShell = () => useContext(ShellContext);
 
-/** Lets the screen open its own entry sheet for the bar's "+" (the transactions list: its month, account and undo). */
+/** The transactions list opens its own entry sheet for the bar's "+" (its month, account and undo). */
 export function useQuickAddHandler(fn: AddHandler) {
   const set = useMobileShell()?.setAddHandler;
   const latest = useRef(fn);
@@ -64,7 +66,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const { items } = useNavBar();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [adding, setAdding] = useState<QuickKind | null>(null);
+  const [transfer, setTransfer] = useState(false);
   const closeMenu = useRef<(() => void) | null>(null);
   const addHandler = useRef<AddHandler | null>(null);
   const setAddHandler = useCallback((fn: AddHandler | null) => { addHandler.current = fn; }, []);
@@ -72,7 +74,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const current = moduleForPath(pathname)?.id ?? null;
   const [lastModule, setLastModule] = useState<string | null>(current);
   useEffect(() => { if (current) setLastModule(current); }, [current]);
-  useEffect(() => { setMenuOpen(false); setAdding(null); }, [pathname]);
+  useEffect(() => { setMenuOpen(false); setTransfer(false); }, [pathname]);
   const visible = !isFocused(pathname) && status !== "unauthenticated";
 
   // ── Each module as it was left ──
@@ -148,10 +150,22 @@ export default function MobileShell({ children }: { children: React.ReactNode })
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  function pick(kind: QuickKind) {
-    if (kind !== "TRANSFER" && addHandler.current) addHandler.current(kind);
-    else setAdding(kind);
-  }
+  // ── The "+": what the screen on show can create ──
+  const { register, actions: registered } = useAddActionsHost(pathname);
+  const actions: AddAction[] | null = pathname !== "/mobile" ? registered : TRANSACTION_ACTIONS.map((a) => ({
+    ...a, label: t(a.label),
+    run: () => (a.id === "TRANSFER" ? setTransfer(true) : addHandler.current?.(a.id)),
+  }));
+  const several = (actions?.length ?? 0) > 1;
+  const showMenu = menuOpen && several;
+  useEffect(() => { if (!several) setMenuOpen(false); }, [several]);
+  const add = actions === null
+    ? (routeHasAdd(pathname) ? { label: t("Add") } : null)
+    : actions.length === 0 ? null
+    : {
+        label: several ? t("Quick add") : actions[0].label,
+        run: !several ? actions[0].run : () => (showMenu ? closeMenu.current?.() : setMenuOpen(true)),
+      };
 
   // A module that isn't in the bar is reached through More
   const activeId = current && items.some((m) => m.id === current) ? current : "more";
@@ -159,7 +173,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
 
   return (
     <ShellContext.Provider value={shell}>
-      {children}
+      <AddActionsProvider value={register}>{children}</AddActionsProvider>
       {visible && (
         <>
           <nav ref={nav} aria-label={t("Menu")}
@@ -168,12 +182,11 @@ export default function MobileShell({ children }: { children: React.ReactNode })
             <div ref={setSlot} data-slot="actions" className="flex gap-2 px-4 pt-2.5 empty:hidden" />
             <div ref={tabs} className={keyboard ? "invisible h-2.5 overflow-hidden" : "pt-1"}
               style={keyboard ? undefined : { paddingBottom: "calc(0.25rem + env(safe-area-inset-bottom))" }}>
-              <BottomBar items={items} activeId={activeId} addOpen={menuOpen} onModule={openModule}
-                onAdd={() => (menuOpen ? closeMenu.current?.() : setMenuOpen(true))} />
+              <BottomBar items={items} activeId={activeId} add={add} addOpen={showMenu} onModule={openModule} />
             </div>
           </nav>
-          {menuOpen && <QuickMenu closeRef={closeMenu} onClose={() => setMenuOpen(false)} onPick={pick} />}
-          <QuickAddSheets kind={adding} onClose={() => setAdding(null)} />
+          {showMenu && <QuickMenu actions={actions!} closeRef={closeMenu} onClose={() => setMenuOpen(false)} />}
+          <QuickTransfer open={transfer} onClose={() => setTransfer(false)} />
         </>
       )}
     </ShellContext.Provider>

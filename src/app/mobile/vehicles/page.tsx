@@ -8,7 +8,8 @@ import { useSession } from "next-auth/react";
 import { BarChart, Bar, Cell, XAxis, ResponsiveContainer } from "recharts";
 import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
-import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barSecondary } from "@/components/mobile/MobileNav";
+import { MOBILE_NAV_PADDING } from "@/components/mobile/MobileNav";
+import { useAddActions } from "@/components/mobile/AddActions";
 import MonthSwitcher, { currentMonthKey, formatMonth, recentMonthKeys, shiftMonth, useMonthSwipe } from "@/components/mobile/MonthSwitcher";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import { readOdometerPhoto, readReceiptFile } from "@/lib/vehicles/receiptOcr";
@@ -553,6 +554,18 @@ export default function MobileVehiclesPage() {
 
   const itemId = (i: Item) => i.kind === "fuel" ? i.entry.id : i.kind === "charge" ? i.session.id : i.reading.id;
 
+  // ── the bar's "+": a new vehicle on the list, records on an open one ───────
+  const record = (id: "fuel" | "charge" | "km" | "tires", label: string, icon: "fuel" | "bolt" | "road" | "tyre", ink?: string) => ({
+    id, label, icon: <Icon name={icon} />, tone: ink && `bg-slate-200/80 dark:bg-slate-800 ${ink}`,
+    run: () => { setNotice(null); setSheet(id); },
+  });
+  useAddActions(vehicles === null ? (failed ? [] : null) : active && meta ? [
+    ...(meta.fuel ? [record("fuel", t("Refuel"), "fuel", "text-amber-700 dark:text-amber-400")] : []),
+    ...(meta.charging ? [record("charge", t("Charge"), "bolt", "text-sky-700 dark:text-sky-400")] : []),
+    record("km", t("Km"), "road"),
+    record("tires", t("Tyre change"), "tyre"),
+  ] : [{ id: "vehicle", label: t("New vehicle"), run: () => setVehicleSheet("new") }]);
+
   // ── states ────────────────────────────────────────────────────────────────
   if (status === "unauthenticated") {
     return (
@@ -562,8 +575,6 @@ export default function MobileVehiclesPage() {
       </div>
     );
   }
-
-  const actionBtn = barSecondary;
 
   const vehicleSheetEl = vehicleSheet && (
     <Sheet onClose={() => setVehicleSheet(null)} title={vehicleSheet === "new" ? t("New vehicle") : t("Edit vehicle")}>
@@ -629,9 +640,6 @@ export default function MobileVehiclesPage() {
             </ul>
           )}
         </div>
-        <MobileNav>
-          <button onClick={() => setVehicleSheet("new")} className={barPrimary}>+ {t("New vehicle")}</button>
-        </MobileNav>
         {vehicleSheetEl}
         {menuEl}
       </div>
@@ -783,7 +791,7 @@ export default function MobileVehiclesPage() {
             ) : items.length === 0 ? (
               <div className="text-center py-12">
                 <p className="text-slate-500 dark:text-slate-400 text-base">{t("Nothing recorded this month")}</p>
-                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t("Use the buttons below to add a refuel or the km")}</p>
+                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t(meta.fuel ? "Tap + to add a refuel or the km" : "Tap + to add a charge or the km")}</p>
                 {month !== currentMonthKey() && (
                   <button onClick={() => changeMonth(shiftMonth(month, -1))} className="mt-3 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                     ‹ {formatMonth(shiftMonth(month, -1))}
@@ -849,21 +857,6 @@ export default function MobileVehiclesPage() {
           </div>
         </>
       )}
-
-      {/* ── Bottom bar: quick actions for the vehicle + section tabs ── */}
-      <MobileNav>
-        {active && meta && (
-          <>
-            {meta.fuel && (
-              <button onClick={() => { setNotice(null); setSheet("fuel"); }} className={`${actionBtn} text-amber-700 dark:text-amber-400`}><Icon name="fuel" size={20} />{t("Refuel")}</button>
-            )}
-            {meta.charging && (
-              <button onClick={() => { setNotice(null); setSheet("charge"); }} className={`${actionBtn} text-sky-700 dark:text-sky-400`}><Icon name="bolt" size={20} />{t("Charge")}</button>
-            )}
-            <button onClick={() => { setNotice(null); setSheet("km"); }} className={`${actionBtn} text-slate-800 dark:text-slate-100`}><Icon name="road" size={20} />{t("Km")}</button>
-          </>
-        )}
-      </MobileNav>
 
       {active && sheet === "fuel" && (
         <FuelSheet vehicle={active} month={month} lastKm={lastKm} categories={categories} wallets={wallets}

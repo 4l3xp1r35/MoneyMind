@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useKeptState } from "@/hooks/useKeptState";
 
 import { useI18n } from "@/components/I18nProvider";
+import { DesktopOnly, useAddActions } from "@/components/mobile/AddActions";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
@@ -425,6 +426,9 @@ export default function TradesTab() {
     }).catch(() => {});
   }, []);
 
+  // The phone's "+". A trade needs an asset to be about, as the form does
+  useAddActions(assetOptions.length > 0 ? [{ id: "trade", label: t("Log Trade"), run: () => setModal("add") }] : loading ? null : []);
+
   if (loading && trades.length === 0) {
     return <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">{t("Loading trade history…")}</div>;
   }
@@ -488,13 +492,15 @@ export default function TradesTab() {
           <button onClick={resetFilters} className="px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-600 underline">{t("Reset")}</button>
         )}
 
-        <button
-          onClick={() => setModal("add")}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors"
-        >
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          {t("Log Trade")}
-        </button>
+        <DesktopOnly>
+          <button
+            onClick={() => setModal("add")}
+            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            {t("Log Trade")}
+          </button>
+        </DesktopOnly>
       </div>
 
       {trades.length === 0 ? (

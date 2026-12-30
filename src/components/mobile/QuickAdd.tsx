@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import Icon from "@/components/Icon";
+import type { AddAction } from "@/components/mobile/AddActions";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
-import TransactionSheet from "@/components/mobile/TransactionSheet";
 import { notifyDataChanged } from "@/hooks/useDataChanged";
 import { useDialog } from "@/hooks/useDialog";
 import { useSheetClose } from "@/hooks/useSheetClose";
@@ -12,37 +13,43 @@ import { amountToInput, formatMoney, localDateKey, parseAmount } from "@/lib/mon
 
 export type QuickKind = "EXPENSE" | "INCOME" | "TRANSFER";
 
-interface Category { id: string; name: string; direction: "INCOME" | "EXPENSE" | "BOTH" }
 interface Wallet { id: string; name: string; icon: string; isDefault: boolean }
-interface Meta { wallets: Wallet[]; categories: Category[] }
+interface Meta { wallets: Wallet[] }
 
-/** Same cache the transactions screen keeps, so entries can be added offline from any screen. */
+/** Same cache the transactions screen keeps, for the account names when offline. */
 const META_CACHE_KEY = "mm.mobile.meta";
 
 async function loadMeta(): Promise<Meta | null> {
   try {
-    const [c, w] = await Promise.all([fetch("/api/category"), fetch("/api/wallets")]);
-    if (!c.ok || !w.ok) throw new Error("accounts/categories");
-    return { categories: await c.json(), wallets: (await w.json()).wallets ?? [] };
+    const res = await fetch("/api/wallets");
+    if (!res.ok) throw new Error("accounts");
+    return { wallets: (await res.json()).wallets ?? [] };
   } catch {
     try {
       const cached = JSON.parse(localStorage.getItem(META_CACHE_KEY) ?? "null") as Meta | null;
-      return cached?.wallets && cached?.categories ? cached : null;
+      return cached?.wallets ? cached : null;
     } catch { return null; }
   }
 }
 
-const ACTIONS: { kind: QuickKind; label: string; tone: string; path: string }[] = [
-  { kind: "EXPENSE", label: "Expense", tone: "bg-red-600 text-white", path: "M6 12h12" },
-  { kind: "INCOME", label: "Income", tone: "bg-emerald-600 text-white", path: "M12 6v12M6 12h12" },
-  { kind: "TRANSFER", label: "Transfer", tone: "bg-slate-600 text-white", path: "M4 9h15l-4-4M20 15H5l4 4" },
+export const TRANSACTION_ACTIONS: { id: QuickKind; label: string; tone: string; icon: React.ReactNode }[] = [
+  { id: "EXPENSE", label: "Expense", tone: "bg-red-600 text-white", icon: <Glyph d="M6 12h12" /> },
+  { id: "INCOME", label: "Income", tone: "bg-emerald-600 text-white", icon: <Glyph d="M12 6v12M6 12h12" /> },
+  { id: "TRANSFER", label: "Transfer", tone: "bg-slate-600 text-white", icon: <Glyph d="M4 9h15l-4-4M20 15H5l4 4" /> },
 ];
 
+function Glyph({ d }: { d: string }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+}
+
+const PLAIN_TONE = "bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-slate-100";
+
 /** The small menu that grows out of the "+". */
-export function QuickMenu({ closeRef, onClose, onPick }: {
+export function QuickMenu({ actions, closeRef, onClose }: {
+  actions: AddAction[];
   /** Lets the "+" itself close the menu with its animation. */
   closeRef: React.RefObject<(() => void) | null>;
-  onClose: () => void; onPick: (kind: QuickKind) => void;
+  onClose: () => void;
 }) {
   const { t } = useI18n();
   const { closing, close, onAnimationEnd } = useSheetClose(onClose, () => ref.current);
@@ -57,14 +64,12 @@ export function QuickMenu({ closeRef, onClose, onPick }: {
       <div className="fixed inset-x-0 z-40 flex justify-center pointer-events-none" style={{ bottom: "calc(var(--mm-tabs-h, 5rem) + 0.5rem)" }}>
         <div ref={ref} role="dialog" aria-modal="true" aria-label={t("Quick add")} tabIndex={-1}
           data-closing={closing || undefined} onAnimationEnd={onAnimationEnd}
-          className="mm-quick pointer-events-auto w-56 p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 outline-none">
-          {ACTIONS.map((a) => (
-            <button key={a.kind} type="button" onClick={() => close(() => { onClose(); onPick(a.kind); })}
+          className="mm-quick pointer-events-auto min-w-56 max-w-[calc(100vw-2rem)] p-1.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 outline-none">
+          {actions.map((a) => (
+            <button key={a.id} type="button" onClick={() => close(() => { onClose(); a.run(); })}
               className="w-full h-[52px] flex items-center gap-3 px-3 rounded-xl text-left text-base font-medium text-slate-900 dark:text-slate-100 active:bg-slate-100 dark:active:bg-slate-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
-              <span aria-hidden className={`w-8 h-8 rounded-full flex items-center justify-center ${a.tone}`}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={a.path} /></svg>
-              </span>
-              {t(a.label)}
+              <span aria-hidden className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${a.tone ?? PLAIN_TONE}`}>{a.icon ?? <Icon name="plus" />}</span>
+              <span className="truncate">{a.label}</span>
             </button>
           ))}
         </div>
@@ -152,8 +157,8 @@ function TransferSheet({ wallets, onClose, onSaved }: { wallets: Wallet[]; onClo
   );
 }
 
-/** The entry sheets behind the "+", on any screen. The transactions screen brings its own for expense and income. */
-export function QuickAddSheets({ kind, onClose }: { kind: QuickKind | null; onClose: () => void }) {
+/** The transfer form behind the "+" of the transactions screen (which brings its own for expense and income). */
+export function QuickTransfer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [notice, setNotice] = useState("");
@@ -168,7 +173,7 @@ export function QuickAddSheets({ kind, onClose }: { kind: QuickKind | null; onCl
   const latestClose = useRef(onClose);
   useEffect(() => { latestClose.current = onClose; });
   useEffect(() => {
-    if (!kind) return;
+    if (!open) return;
     let live = true;
     setMeta(null);
     void loadMeta().then((m) => {
@@ -177,26 +182,13 @@ export function QuickAddSheets({ kind, onClose }: { kind: QuickKind | null; onCl
       else { latestClose.current(); say(t("Couldn't reach MoneyMind. Check your connection and try again.")); }
     });
     return () => { live = false; };
-  }, [kind, say, t]);
+  }, [open, say, t]);
 
   const done = (text: string) => { onClose(); say(text); notifyDataChanged(); };
 
   return (
     <>
-      {kind && meta && (kind === "TRANSFER" ? (
-        <TransferSheet wallets={meta.wallets} onClose={onClose} onSaved={done} />
-      ) : (
-        <TransactionSheet
-          mode={{ type: "add", direction: kind }}
-          defaultDate={localDateKey()}
-          categories={meta.categories}
-          wallets={meta.wallets}
-          defaultWalletId={(meta.wallets.find((w) => w.isDefault) ?? meta.wallets[0])?.id ?? ""}
-          onClose={onClose}
-          onSaved={(i) => done(t("{amount} added to {category}", { amount: formatMoney(i.direction === "INCOME" ? i.amount : -i.amount, { sign: "always" }), category: i.categoryName }))}
-          onQueued={() => { onClose(); say(t("Saved on this phone. It will be sent when you're back online.")); }}
-        />
-      ))}
+      {open && meta && <TransferSheet wallets={meta.wallets} onClose={onClose} onSaved={done} />}
       <div role="status" aria-live="polite" className="fixed inset-x-4 z-30 pointer-events-none" style={{ bottom: "calc(var(--mm-nav-h, 5rem) + 0.75rem)" }}>
         {notice && <p className="mm-dialog rounded-2xl bg-slate-900 dark:bg-slate-100 px-4 py-3 text-base text-white dark:text-slate-900">{notice}</p>}
       </div>

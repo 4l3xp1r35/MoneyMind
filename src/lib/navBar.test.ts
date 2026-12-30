@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_NAV, cleanNav, moveSlot, parseNav, replaceSlot, serializeNav } from "./navBar.ts";
+import { DEFAULT_NAV, cleanNav, moveSlot, parseNav, replaceSlot, serializeNav, routeHasAdd } from "./navBar.ts";
 
 const known = ["overview", "accounts", "transactions", "budget", "vehicles"];
 
@@ -29,4 +29,9 @@ test("replaceSlot: replaces, or swaps when already in the bar", () => {
 test("moveSlot: reorders", () => {
   assert.deepEqual(moveSlot(["a", "b", "c"], 0, 2), ["b", "c", "a"]);
   assert.deepEqual(moveSlot(["a", "b", "c"], 2, 1), ["a", "c", "b"]);
+});
+
+test("routeHasAdd: phone screens with something to create", () => {
+  for (const p of ["/mobile", "/mobile/wallets", "/mobile/budget", "/mobile/vehicles", "/mobile/shopping"]) assert.equal(routeHasAdd(p), true, p);
+  for (const p of ["/mobile/dashboard", "/mobile/more", "/mobile/settings", "/mobile/reports/2026-12", "/wallets"]) assert.equal(routeHasAdd(p), false, p);
 });

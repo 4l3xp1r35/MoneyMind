@@ -4,6 +4,7 @@ import { haptic } from "@/lib/haptics";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import MobileNav, { MOBILE_NAV_PADDING, barPrimary, barDanger, barSecondary } from "@/components/mobile/MobileNav";
+import { useAddActions } from "@/components/mobile/AddActions";
 import Sheet, { sheetInputCls, sheetLabelCls } from "@/components/mobile/Sheet";
 import VoiceListPanel, { MicIcon, VoiceAddButton } from "@/components/shopping/VoiceListPanel";
 import type { VoiceItem } from "@/lib/voiceList";
@@ -281,7 +282,7 @@ function ListScreen({ list, lists, onBack, onEdit, onRename, onItemsChanged }: {
       </div>
 
       <MobileNav>
-        <form onSubmit={quickAdd} className="flex-1 flex gap-2">
+        <form onSubmit={quickAdd} className="flex-1 min-w-0 flex gap-2">
           <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={130} enterKeyHint="enter"
             aria-label={t("Add an item")} placeholder={t("Add an item…")}
             className="flex-1 min-w-0 h-12 px-4 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-lg placeholder-slate-500 dark:placeholder-slate-400 outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -377,6 +378,11 @@ export default function MobileListsPage() {
   }
 
   const current = lists?.find((l) => l.id === openId) ?? null;
+  // The phone's "+". An open list has its own add field in the bar, so no "+" there
+  useAddActions(openId && (current || !lists) ? [] : [
+    { id: "list", label: t("New list"), run: () => setSheet("new") },
+    { id: "voice", label: t("Create by voice"), run: () => setVoice(true), icon: <MicIcon /> },
+  ]);
   const voiceEl = voice && (
     <Sheet onClose={() => setVoice(false)} title={`🎤 ${t("New list by voice")}`}>
       <VoiceListPanel mobile inputCls={`${sheetInputCls} text-lg`}
@@ -492,19 +498,11 @@ export default function MobileListsPage() {
       </div>
 
       <MobileNav>
-        {selecting ? (
+        {selecting && (
           <button onClick={() => void deletePicked()} disabled={!picked.size || deleting}
             className={barDanger}>
             <Icon name="trash" />{deleting ? t("Deleting…") : t("Delete {n} lists", { n: picked.size })}
           </button>
-        ) : (
-          <>
-            <button onClick={() => setSheet("new")} className={barPrimary}>
-              + {t("New list")}
-            </button>
-            <button onClick={() => setVoice(true)} aria-label={t("Create by voice")} title={t("Create by voice")}
-              className={`${barSecondary} flex-none w-14 px-0 text-emerald-700 dark:text-emerald-400`}><MicIcon /></button>
-          </>
         )}
       </MobileNav>
       {sheetEl}

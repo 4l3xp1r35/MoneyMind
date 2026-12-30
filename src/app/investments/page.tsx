@@ -10,7 +10,7 @@ import { useI18n } from "@/components/I18nProvider";
 import { intlLocale } from "@/lib/i18n/dictionaries";
 import { confirmDialog } from "@/components/ConfirmDialog";
 import BackToClose from "@/components/BackToClose";
-import BarAction from "@/components/mobile/BarAction";
+import { DesktopOnly, useAddActions } from "@/components/mobile/AddActions";
 import MoreMenu from "@/components/MoreMenu";
 import LoadError from "@/components/ui/LoadError";
 type AssetClass = "CRYPTO" | "STOCK" | "ETF" | "BOND" | "COMMODITY" | "CASH" | "OTHER";
@@ -425,6 +425,8 @@ export default function InvestmentsPage() {
   }, [fetchHoldings]);
 
   useEffect(() => { load(); }, [load]);
+  // The phone's "+" follows the tab: the trades tab registers its own
+  useAddActions(tab !== "portfolio" || loading ? null : [{ id: "holding", label: t("Add Holding"), run: () => setModal("add") }]);
 
   // ── Computed ──
   const rows = holdings.map((h) => {
@@ -516,7 +518,7 @@ export default function InvestmentsPage() {
                   </svg>
                   {refreshing ? t("Refreshing…") : t("Reload Holdings")}
                 </button>
-                <BarAction label={t("Add Holding")} onClick={() => setModal("add")}>
+                <DesktopOnly>
                   <button
                     onClick={() => setModal("add")}
                     className="flex items-center gap-2 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium rounded-lg transition-colors"
@@ -526,7 +528,7 @@ export default function InvestmentsPage() {
                     </svg>
                     {t("Add Holding")}
                   </button>
-                </BarAction>
+                </DesktopOnly>
               </>
             )}
           </div>

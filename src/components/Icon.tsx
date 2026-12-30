@@ -16,6 +16,10 @@ const PATHS = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   fuel: <><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" /><path d="M3 21h12" /><path d="M7 8h4" /><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3" /></>,
   bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  transfer: <path d="M4 9h15l-4-4M20 15H5l4 4" />,
+  list: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+  tyre: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" /></>,
   road: <><path d="M5 21L9 3M19 21L15 3" /><path d="M12 5v2M12 11v2M12 17v2" /></>,
 } as const;
 

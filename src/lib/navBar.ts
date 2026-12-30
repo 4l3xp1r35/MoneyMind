@@ -1,5 +1,5 @@
 /**
- * The three modules a user keeps in the phone's bottom bar (the central "+" and "More" are fixed).
+ * The three modules a user keeps in the phone's bottom bar ("More" is fixed; the central "+" depends on the screen).
  * Saved in a cookie per user, so the server already renders the right bar.
  */
 export const NAV_SLOTS = 3;
@@ -32,3 +32,7 @@ export function moveSlot(ids: readonly string[], from: number, to: number): stri
   out.splice(to, 0, x);
   return out;
 }
+
+/** Phone screens with something to create. The bar draws their "+" at once, before the screen registers what it does. */
+const ADD_ROUTES: readonly string[] = ["", "/wallets", "/budget", "/goals", "/investments", "/debts", "/vehicles", "/shopping"].map((r) => `/mobile${r}`);
+export const routeHasAdd = (pathname: string) => ADD_ROUTES.includes(pathname);

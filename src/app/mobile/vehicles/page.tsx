@@ -691,7 +691,7 @@ export default function MobileVehiclesPage() {
                 </div>
                 <div className="flex items-start justify-between">
                   <div className="min-w-0">
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">{t("Tyres")}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">{t("Tyre")}</p>
                     <p className="text-base font-semibold tabular-nums">{tireKm !== null ? t("{km} ago", { km: `${num(tireKm, 0)} km` }) : "—"}</p>
                     {lastTires?.date && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{dateOnly(dateInputToIso(lastTires.date))}</p>}
                   </div>

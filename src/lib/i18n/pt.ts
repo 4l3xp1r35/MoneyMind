@@ -701,7 +701,7 @@ export const ptPhrases: Record<string, string> = {
   "Nothing to update": "Nada para atualizar",
   "Odometer": "Quilómetros",
   "Odometer (km)": "Conta-quilómetros (km)",
-  "Tyres": "Pneus",
+  "Tyre": "Pneus",
   "Tyre change: {km}": "Troca de pneus: {km}",
   "Tyre history": "Histórico de pneus",
   "Changed at (km)": "Trocados aos (km)",

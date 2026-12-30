@@ -474,7 +474,7 @@ export default function VehiclesPage() {
                     meta.fuel && litersSum && !missingLiters ? `${num((litersSum / kmTotal) * 100, 1)} L` : null,
                   ].filter(Boolean).join(" · ") || "—" : "—"}
                   sub={meta.fuel && missingLiters ? t("{n} refuels without liters", { n: missingLiters }) : kmTotal ? t("per 100 km (average)") : undefined} />
-                <Stat label={t("Tyres")} value={tireKm !== null ? t("{km} ago", { km: km(tireKm) }) : "—"}
+                <Stat label={t("Tyre")} value={tireKm !== null ? t("{km} ago", { km: km(tireKm) }) : "—"}
                   sub={lastTires?.date ? dateOnly(dateInputToIso(lastTires.date)) : undefined}
                   action={<TireMenuButton expanded={showTires} onClick={() => setShowTires((s) => !s)} className="absolute top-1 right-1 w-9 h-9" />} />
               </div>
